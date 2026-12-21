@@ -39,12 +39,12 @@ floorRoutes.get('/gyms/:slug/floor', async (c) => {
     ? (
         await db
           .prepare(
-            `SELECT id, set_id, color_id, grade, pin_x, pin_y, date_set, setter_ids_json, tags_json, gem, benchmark FROM setter_climbs
+            `SELECT id, live_climb_id, set_id, color_id, grade, pin_x, pin_y, date_set, setter_ids_json, tags_json, gem, benchmark FROM setter_climbs
              WHERE deleted_at IS NULL AND stripped_at IS NULL AND set_id IN (${setIds.map(() => '?').join(',')})`,
           )
           .bind(...setIds)
           .all<{
-            id: string; set_id: string; color_id: string | null; grade: number | null; pin_x: number | null; pin_y: number | null;
+            id: string; live_climb_id: string | null; set_id: string; color_id: string | null; grade: number | null; pin_x: number | null; pin_y: number | null;
             date_set: number | null; setter_ids_json: string; tags_json: string; gem: number; benchmark: number;
           }>()
       ).results
@@ -73,6 +73,7 @@ floorRoutes.get('/gyms/:slug/floor', async (c) => {
       pending: w.pending === 1,
       climbs: (w.set_id ? (bySet.get(w.set_id) ?? []) : []).map((r) => ({
         id: r.id,
+        live: r.live_climb_id,
         colorId: r.color_id,
         grade: r.grade,
         pin: r.pin_x != null && r.pin_y != null ? ([r.pin_x, r.pin_y] as Pt) : null,

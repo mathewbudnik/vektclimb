@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { GymPayload, JobsRead } from '@vekt/shared';
-import { applyChange } from './jobs';
+import type { GymPayload, JobsRead, SetterJob } from '@vekt/shared';
+import { applyChange, applyToGym } from './jobs';
 import { lateJobs } from './late';
-import { emptySpots, gymLine, layOut, orderAt, partsOf, placeAt, shortNames, stretchOf, uOf, type LineClimb } from './line';
+import { emptySpots, gymLine, layOut, nextMarks, orderAt, partsOf, placeAt, shortNames, stretchOf, uOf, whyNot, type LineClimb, type Marks } from './line';
 
 // Two walls of one feature in a straight run; B's climbs are numbered the other way round.
 const wall = (id: string, name: string, x: number) => ({ id, name, regionId: 'r', polyline: [[x, 0], [x + 100, 0]], parts: null, zone: [[x, 0], [x + 100, 0], [x + 100, 60], [x, 60]] });
@@ -18,7 +18,7 @@ describe('the line of climbs', () => {
   });
 
   it('marks everything between two taps, and stops at climbs already down', () => {
-    const run = (a: string, b: string, gone: string[] = []) => stretchOf(line, a, b, new Set(gone)).map((c) => c.id).sort().join();
+    const run = (a: string, b: string, gone: string[] = []) => stretchOf(line, { a, b }, new Set(gone)).map((c) => c.id).sort().join();
     expect(run('a2', 'b2')).toBe('a2,a3,b2');
     expect(run('b2', 'a2')).toBe('a2,a3,b2');
     expect(run('a1', 'b1', ['a3'])).toBe('a1,a2');
@@ -39,11 +39,66 @@ describe('the line of climbs', () => {
   });
 
   it('spreads new boulders over the part that came down only', () => {
-    const parts = partsOf(line, stretchOf(line, 'a2', 'b2', new Set()));
+    const parts = partsOf(line, stretchOf(line, { a: 'a2', b: 'b2' }, new Set()));
     const places = layOut(line, parts, 8);
     expect(places).toHaveLength(8);
     for (const p of places) expect(parts.some((x) => x.wallId === p.wallId && p.u > x.from && p.u < x.to)).toBe(true);
     expect(new Set(emptySpots(line, places).map((s) => s.id)).size).toBe(8);
+  });
+});
+
+describe('a feature you can walk round', () => {
+  // Four walls in a square, climbs on the outside, numbered the same way round; the line is cut between wall 4 and wall 1.
+  const corners = [[0, 0], [100, 0], [100, 100], [0, 100]] as const;
+  const side = (i: number) => {
+    const [a, b] = [corners[i]!, corners[(i + 1) % 4]!];
+    return { a, b, out: [(b[1] - a[1]) / 100, -(b[0] - a[0]) / 100] as const };
+  };
+  const walls = [0, 1, 2, 3].map((i) => {
+    const { a, b, out } = side(i);
+    const off = (p: readonly [number, number]) => [p[0] + out[0] * 60, p[1] + out[1] * 60];
+    return { id: `w${i + 1}`, name: `Zone ${i + 1}`, regionId: 'r', polyline: [a, b], parts: null, zone: [a, b, off(b), off(a)] };
+  });
+  const list = [0, 1, 2, 3].flatMap((i) => {
+    const { a, b, out } = side(i);
+    return [0.1, 0.5, 0.9].map((t, k) => climb2(`${i + 1}${'abc'[k]}`, `w${i + 1}`, [a[0] + (b[0] - a[0]) * t + out[0] * 8, a[1] + (b[1] - a[1]) * t + out[1] * 8], k));
+  });
+  function climb2(id: string, wallId: string, pin: [number, number], index: number): LineClimb { return { id, wallId, grade: 'V1', hex: '#ff0000', pin, index }; }
+  const loop = gymLine({ walls } as unknown as GymPayload, list, () => true);
+  const taps = (...ids: string[]) => ids.reduce((m, id) => nextMarks(loop, m, id), { a: null, b: null } as Marks);
+  const run = (...ids: string[]) => stretchOf(loop, taps(...ids), new Set()).map((c) => c.id);
+  const sorted = (l: string[]) => [...l].sort().join();
+
+  it('takes the shorter way between two taps, over the join too', () => {
+    expect(sorted(run('4b', '1b'))).toBe('1a,1b,4b,4c');
+    expect(sorted(run('1b', '4b'))).toBe('1a,1b,4b,4c');
+    expect(sorted(run('1b', '2b'))).toBe('1b,1c,2a,2b');
+    expect(sorted(run('1a', '1c'))).toBe('1a,1b,1c');
+  });
+
+  it('grows past half way round with a third tap, and trims back', () => {
+    expect(sorted(run('4b', '1b', '3a'))).toBe('1a,1b,3a,3b,3c,4a,4b,4c');
+    expect(sorted(run('4b', '1b', '1a'))).toBe('1a,4b,4c');
+    expect(sorted(run('1a', '2c', '3b'))).toBe('1a,1b,1c,2a,2b,2c,3a,3b');
+  });
+
+  it('stops at climbs already down on its own way only', () => {
+    const got = (gone: string) => sorted(stretchOf(loop, taps('4a', '1c'), new Set([gone])).map((c) => c.id));
+    expect(got('1a')).toBe('4a,4b,4c');
+    expect(got('2b')).toBe('1a,1b,1c,4a,4b,4c');
+  });
+
+  it('lays new boulders in one run over the join, so a section is never split across the feature', () => {
+    const parts = partsOf(loop, stretchOf(loop, taps('4a', '1c'), new Set()));
+    expect(parts.map((p) => p.wallId)).toHaveLength(2);
+    const ends = parts.map((p) => loop.walls.findIndex((w) => w.id === p.wallId));
+    expect(ends).toEqual([3, 0]);
+    expect(layOut(loop, parts, 8).map((p) => p.wallId)).toEqual([...Array(4).fill('w4'), ...Array(4).fill('w1')]);
+  });
+
+  it('a straight feature has only one way', () => {
+    expect(line.loops.size).toBe(0);
+    expect(loop.loops.size).toBe(1);
   });
 });
 
@@ -74,6 +129,27 @@ describe('what shows before the server answers', () => {
     expect(applyChange(off, { do: 'open', job: 'j', was: made.jobs[0]! }).jobs[0]!.spots).toEqual(spots);
   });
 
+  it('a swap shows at once: the boulders trade, the sections stay, and a climb moved since is left alone', () => {
+    const j = { ...made.jobs[0]!, who: ['me', 'kai'], spots: spots.map((s, i) => (i === 1 ? { ...s, grade: 4, colorId: 'red' } : s)) };
+    const side = (i: number) => ({ job: 'j', id: j.spots[i]!.id, wallId: j.spots[i]!.wallId, order: j.spots[i]!.order, pin: j.spots[i]!.pin });
+    const swap = { do: 'swap' as const, swap: { a: side(1), b: side(6) }, live: { a: null, b: null } };
+    const now = applyChange({ ...read, jobs: [j] }, swap);
+    expect(now.jobs[0]!.spots[6]).toEqual({ ...spots[6], id: spots[1]!.id, grade: 4, colorId: 'red' });
+    expect(now.jobs[0]!.who).toEqual(['me', 'kai']);
+    expect(applyChange(now, swap)).toBe(now);
+  });
+
+  it('two climbs that are up trade places on the map, and a new grade shows, until the gym is read again', () => {
+    const c = (id: string, wallId: string, spatialIndex: number) => ({ id, wallId, setId: `s-${wallId}`, spatialIndex, grade: 'V1', gradeNumeric: 1, holdColor: '#f00', holdColor2: '#f00' });
+    const g = { walls: [{ id: 'a', setId: 's-a' }, { id: 'b', setId: 's-b' }], climbs: [c('x', 'a', 0), c('y', 'b', 3)] } as unknown as GymPayload;
+    const side = (id: string, wallId: string, order: number) => ({ job: null, id, wallId, order, pin: [0, 0] as [number, number] });
+    const swap = { do: 'swap' as const, swap: { a: side('x', 'a', 0), b: side('y', 'b', 3) }, live: { a: 'x', b: 'y' } };
+    const now = applyToGym(g, swap);
+    expect(now.climbs).toEqual([{ ...c('x', 'b', 3) }, { ...c('y', 'a', 0) }]);
+    expect(applyToGym(now, swap)).toEqual(now); // the read had it already
+    expect(applyToGym(g, { do: 'climb', id: 'x', set: { grade: 6 }, look: { grade: 'V6' } }).climbs[0]).toMatchObject({ grade: 'V6', gradeNumeric: 6, holdColor: '#f00' });
+  });
+
   it('asks about open work after 4 pm, and about yesterday’s at any hour', () => {
     const at = (iso: string) => ({ ...made.jobs[0]!, at: Date.parse(iso) });
     const tz = 'America/Chicago';
@@ -82,5 +158,24 @@ describe('what shows before the server answers', () => {
     expect(lateJobs([morning], Date.parse('2026-12-19T16:00:00-06:00'), tz).jobs).toHaveLength(1);
     expect(lateJobs([at('2026-12-19T17:00:00-06:00')], Date.parse('2026-12-19T18:00:00-06:00'), tz).jobs).toHaveLength(0);
     expect(lateJobs([morning], Date.parse('2026-12-20T08:00:00-06:00'), tz).text).toContain('Dec 19');
+  });
+});
+
+describe('why a set can’t go up yet', () => {
+  const spots = emptySpots(line, layOut(line, [{ wallId: 'a', from: 0, to: 1 }], 6));
+  const job = (who: (string | null)[], set: (i: number) => { grade: number | null; colorId: string | null }) =>
+    ({ id: 'j', kind: 'strip', who, spots: spots.map((s, i) => ({ ...s, ...set(i) })) }) as unknown as SetterJob;
+  const names = (id: string) => (id === 'kai' ? 'Kai' : id);
+  const blank = () => ({ grade: null, colorId: null });
+
+  it('names who is left, and the boulders nobody has claimed, in plain words', () => {
+    expect(whyNot(job(['me', null], (i) => (i === 0 ? { grade: 3, colorId: 'c' } : blank())), 'me', names)).toBe('You have 3 left to set, 2 boulders not claimed yet');
+    expect(whyNot(job(['me', 'kai'], (i) => (i < 4 ? { grade: 3, colorId: 'c' } : blank())), 'me', names)).toBe('Kai has 2 left to set');
+    expect(whyNot(job(['kai', 'me'], (i) => (i === 5 ? { grade: 3, colorId: 'c' } : blank())), 'me', names)).toBe('Kai has 4 left to set, you have 1 left to set');
+  });
+
+  it('says what one of yours still needs', () => {
+    expect(whyNot(job(['me', 'me'], (i) => (i === 2 ? { grade: 4, colorId: null } : { grade: 3, colorId: 'c' })), 'me', names)).toBe('1 boulder needs a color');
+    expect(whyNot(job(['me', 'kai'], (i) => (i < 2 ? { grade: null, colorId: 'c' } : i < 4 ? { grade: 3, colorId: 'c' } : blank())), 'me', names)).toBe('2 of yours need a grade, Kai has 2 left to set');
   });
 });

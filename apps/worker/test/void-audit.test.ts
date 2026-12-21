@@ -26,6 +26,7 @@ const GAME_READERS = new Set([
   'sets/fresh.ts', // fresh-set bar
   'sets/lifecycle.ts', // set close-out ledger
   'setter/climbs.ts', // a climb someone sent is not free to rewrite
+  'setter/jobs.ts', // a swapped climb takes every send of it along, deleted ones too
 ]);
 
 const files = (dir: string): string[] =>

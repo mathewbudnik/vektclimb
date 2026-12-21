@@ -361,10 +361,44 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const progress = setProgress(climbs);
   // On a phone the Map tab is the wall with its climbs to swipe along (zone/WallSwipe). Picking many climbs and tagging
   // them still use the cards and their filter.
-  const swiping = phone && tab === 'map' && !selecting && !tagMode && climbs.length > 0;
+  // Select mode stays on it too (owner 2026-12-20, "A"): the same wall and cards, picks ringed in pink, a bottom bar.
+  // The Assignment page's embedded wall has no header of its own for × and Select all, so it keeps the cards there.
+  const swiping = phone && tab === 'map' && !tagMode && climbs.length > 0 && !(selecting && embedded);
+  const picking = swiping && selecting;
   const spots = swiping ? faceSpots(w, climbs, WALL_HEIGHT) : [];
   const walk = swiping ? inWallOrder(sortClimbs(climbs, 'wall', 'asc', colors), spots, w, turnFor(w, spots, WALL_HEIGHT, PLASTIC_ANGLE)) : [];
   const walkAt = walk.find((c) => c.id === swipeAt)?.id ?? walk[0]?.id;
+  const pickedSet = new Set(picked);
+  const pickOne = (id: string) => setPicked(toggleId(picked, id));
+  const plain = 'inline-flex min-h-11 items-center px-3 text-[17px] font-semibold disabled:opacity-40';
+  // Select mode's bottom bar on the phone wall page: one glass bar, four plain words, Delete in red.
+  const pickBar = (
+    <div role="toolbar" aria-label="Selected climbs" className="vekt-glass flex h-11 items-center justify-around rounded-full px-2">
+      <button type="button" className={plain} disabled={busy || picked.length === 0} onClick={() => setTagging(true)}>
+        Tag
+      </button>
+      <button type="button" className={plain} disabled={busy || picked.length === 0} onClick={() => strip(picked)}>
+        Strip
+      </button>
+      <WallSelectionActions
+        slug={slug}
+        role={g.role}
+        wall={w}
+        set={shown}
+        selectedIds={picked}
+        clearSelection={() => setPicked([])}
+        refresh={() => void refresh()}
+        trigger={(openEdit, none) => (
+          <button type="button" className={plain} disabled={busy || none} onClick={openEdit}>
+            Edit
+          </button>
+        )}
+      />
+      <button type="button" className={`${plain} text-ink-vermilion-text`} disabled={busy || picked.length === 0} onClick={() => remove(picked)}>
+        Delete
+      </button>
+    </div>
+  );
   /** Saves a status. Resolves to the refusal's line, or null once saved. The list is re-read either way. */
   const saveStatus = async (c: SetterClimb, status: number): Promise<string | null> => {
     let line: string | null = null;
@@ -406,8 +440,22 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     </>
   );
   return (
-    <Shell gym={{ slug: g.slug, name: g.name, role: g.role }} title={name} back={back} action={actions}>
-      {phone && publishable && (
+    <Shell
+      gym={{ slug: g.slug, name: g.name, role: g.role }}
+      title={name}
+      back={back}
+      close={picking ? { label: 'Leave select mode', onTap: leaveSelect } : undefined}
+      action={
+        picking ? (
+          <button type="button" className="min-h-11 px-1 text-[17px] font-semibold text-[var(--setter-accent)]" onClick={() => setPicked(picked.length === walk.length ? [] : walk.map((c) => c.id))}>
+            {picked.length === walk.length ? 'Deselect all' : 'Select all'}
+          </button>
+        ) : (
+          actions
+        )
+      }
+    >
+      {phone && publishable && !picking && (
         <BottomAction>
           {/* Pink once every boulder is finished; until then the swipe's own "Mark complete", just above, is the pink one. */}
           <button type="button" className={`${finished < pendingClimbs.length ? secondary : primary} w-full`} disabled={busy} onClick={() => publish()}>
@@ -453,7 +501,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
           {kind === 'current' && <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} limitWeeks={w.limitWeeks} where="wall" />}
           {swiping && (
             <p className="ml-auto text-[15px] text-fg-muted" aria-live="polite">
-              {progress.done === progress.total ? `All ${progress.total} complete` : `${progress.done} of ${progress.total} complete`}
+              {picking ? `${picked.length} selected` : progress.done === progress.total ? `All ${progress.total} complete` : `${progress.done} of ${progress.total} complete`}
             </p>
           )}
         </div>
@@ -471,7 +519,8 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
         )}
         {!g.runByVekt && <Note>Read only: this gym’s climbs still come from Plastic.</Note>}
 
-        {selecting && (
+        {/* A phone picks on the swipe page; with every climb deleted there is nothing to pick, so no bar. */}
+        {selecting && !picking && !(phone && climbs.length === 0) && (
           <SelectBar count={picked.length} total={rows.length} onAll={() => setPicked(rows.map((c) => c.id))} onNone={() => setPicked([])} onClose={leaveSelect}>
             <button type="button" className={secondary} disabled={busy || picked.length === 0} onClick={() => setTagging(true)}>
               Tag
@@ -506,9 +555,10 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
                   angle={swiping ? turnFor(w, spots, WALL_HEIGHT, PLASTIC_ANGLE, walkAt) : PLASTIC_ANGLE}
                   accent={zoneAccent(slug, w.name)}
                   climbs={climbs.map((c) => ({ id: c.id, pin: c.pin, hex: colors.get(c.colorId ?? '')?.hex ?? '#888888', hex2: colors.get(c.colorId ?? '')?.hex2 ?? null, label: gradeLabel(c.grade, wallKind) }))}
-                  selectedId={swiping ? walkAt : undefined}
-                  swipe={swiping ? { done: new Set(climbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).map((c) => c.id)), spots } : undefined}
-                  onSelect={swiping ? setSwipeAt : tagMode ? showCard : selecting ? (id) => setPicked(toggleId(picked, id)) : open}
+                  selectedId={swiping && !picking ? walkAt : undefined}
+                  // While picking, the finished checks step aside so pink means picked and nothing else.
+                  swipe={swiping ? { done: picking ? new Set() : new Set(climbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).map((c) => c.id)), spots, picked: picking ? pickedSet : undefined } : undefined}
+                  onSelect={picking ? pickOne : swiping ? setSwipeAt : tagMode ? showCard : selecting ? (id) => setPicked(toggleId(picked, id)) : open}
                 />
                 {swiping && walkAt && (
                   <WallSwipe
@@ -524,6 +574,9 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
                     onComplete={editable ? (id) => void complete(id) : undefined}
                     onStatus={editable ? setStatusFor : undefined}
                     busy={busy}
+                    picking={picking ? pickedSet : undefined}
+                    onPick={pickOne}
+                    bar={pickBar}
                   />
                 )}
                 {climbs.some((c) => !c.pin) && (

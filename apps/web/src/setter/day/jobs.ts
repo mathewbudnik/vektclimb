@@ -3,7 +3,7 @@
 // packages/shared/src/setterJobs.ts). Others' changes arrive every 3 seconds.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { editJob, JobsReadSchema, sectionsIn, type DownClimb, type JobEdit, type JobsRead, type NewJob, type SetterJob } from '@vekt/shared';
+import { editJob, JobsReadSchema, sectionsIn, swapDocs, swapStands, type DownClimb, type GymPayload, type JobEdit, type JobsRead, type NewJob, type SetClimb, type SetterJob, type Swap } from '@vekt/shared';
 import { KEYS, SetterError, call } from '../api';
 import { isNoConnection } from '../live/offlineQueue';
 
@@ -13,10 +13,16 @@ export type Change =
   | { do: 'off'; job: string }
   /** `was`: the job as it stood, to show it again at once after it was put back. */
   | { do: 'open'; job: string; was?: SetterJob }
-  | { do: 'publish'; job: string };
+  | { do: 'publish'; job: string }
+  /** A climb that is up and not one of today's boulders. `look`: how the map shows it until the gym is read again. */
+  | { do: 'climb'; id: string; set: SetClimb; look: { grade?: string; hex?: string } }
+  /** `live`: the two climbs' ids on the climber map, when they are up there. */
+  | { do: 'swap'; swap: Swap; live: { a: string | null; b: string | null } };
 
 /** What the screen shows before the server has answered: the same rules the server runs (editJob). */
 export function applyChange(read: JobsRead, c: Change): JobsRead {
+  if (c.do === 'climb') return read;
+  if (c.do === 'swap') return applySwap(read, c.swap);
   const at = read.jobs.findIndex((j) => j.id === c.job);
   const put = (j: SetterJob): JobsRead => ({ ...read, jobs: at < 0 ? [...read.jobs, j] : read.jobs.map((x, i) => (i === at ? j : x)) });
   const job = read.jobs[at];
@@ -41,8 +47,32 @@ export function applyChange(read: JobsRead, c: Change): JobsRead {
   }
 }
 
+function applySwap(read: JobsRead, swap: Swap): JobsRead {
+  const { a, b } = swap;
+  const mine = read.jobs.filter((j) => j.id === a.job || j.id === b.job);
+  const spotAt = (id: string) => mine.flatMap((j) => j.spots).find((s) => s.id === id);
+  if (swapStands({ a: a.job ? spotAt(a.id) : a, b: b.job ? spotAt(b.id) : b }, swap) !== 'ready') return read;
+  const live = Object.assign({}, ...mine.map((j) => j.live)) as Record<string, string>;
+  const next = new Map(swapDocs(mine, swap).map((j) => [j.id, { ...j, live: Object.fromEntries(j.spots.flatMap((s) => (live[s.id] ? [[s.id, live[s.id]!]] : []))) }]));
+  return { ...read, jobs: read.jobs.map((j) => next.get(j.id) ?? j) };
+}
+
+/** The climber map's gym with a change on it, until it is read again. A change already in the read changes nothing. */
+export function applyToGym(gym: GymPayload, c: Change): GymPayload {
+  if (c.do === 'climb') {
+    const { grade, hex } = c.look;
+    return { ...gym, climbs: gym.climbs.map((x) => (x.id === c.id ? { ...x, ...(grade ? { grade, gradeNumeric: c.set.grade ?? null } : {}), ...(hex ? { holdColor: hex, holdColor2: hex } : {}) } : x)) };
+  }
+  if (c.do !== 'swap') return gym;
+  const { a, b } = c.swap;
+  const setOf = new Map(gym.walls.map((w) => [w.id, w.setId]));
+  const move = (x: GymPayload['climbs'][number], from: typeof a, to: typeof a) =>
+    x.wallId === from.wallId && x.spatialIndex === from.order ? { ...x, wallId: to.wallId, setId: setOf.get(to.wallId) ?? x.setId, spatialIndex: to.order } : x;
+  return { ...gym, climbs: gym.climbs.map((x) => (x.id === c.live.a ? move(x, a, b) : x.id === c.live.b ? move(x, b, a) : x)) };
+}
+
 const send = (slug: string, c: Change) =>
-  c.do === 'new' ? call('POST', `/gyms/${slug}/jobs`, c.body) : c.do === 'edit' ? call('POST', `/jobs/${c.job}/edit`, c.edit) : call('POST', `/jobs/${c.job}/${c.do}`, {});
+  c.do === 'climb' ? call('POST', `/gyms/${slug}/climbs/${encodeURIComponent(c.id)}/set`, c.set) : c.do === 'swap' ? call('POST', `/gyms/${slug}/swap`, c.swap) : c.do === 'new' ? call('POST', `/gyms/${slug}/jobs`, c.body) : c.do === 'edit' ? call('POST', `/jobs/${c.job}/edit`, c.edit) : call('POST', `/jobs/${c.job}/${c.do}`, {});
 
 async function readJobs(qc: QueryClient, slug: string): Promise<JobsRead> {
   const key = KEYS.jobs(slug);
@@ -92,6 +122,9 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
     keep(slug, me.current, queue.current);
     setWaiting(queue.current);
   };
+  const readGym = () => {
+    for (const k of [['gym', slug], KEYS.floor(slug), KEYS.gym(slug)]) void qc.invalidateQueries({ queryKey: k });
+  };
   const run = async () => {
     if (running.current) return;
     running.current = true;
@@ -103,7 +136,14 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
         const fresh = JobsReadSchema.parse(await send(slug, c));
         await qc.cancelQueries({ queryKey: key });
         qc.setQueryData(key, fresh);
+        const onMap = c.do === 'climb' || (c.do === 'swap' && !!(c.live.a ?? c.live.b));
+        if (onMap) {
+          await qc.cancelQueries({ queryKey: ['gym', slug] });
+          // The same reading with the change on it, so it keeps the time it was read.
+          qc.setQueryData<GymPayload>(['gym', slug], (g) => g && applyToGym(g, c), { updatedAt: qc.getQueryState(['gym', slug])?.dataUpdatedAt });
+        }
         drop((x) => x === c);
+        if (onMap) readGym();
         setOffline(false);
         tries = 0;
       } catch (e) {
@@ -116,8 +156,9 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
         tries = 0;
         if (!(e instanceof SetterError)) console.error(e);
         // What was built on a refused start goes with it.
-        drop((x) => x === c || (c.do === 'new' && x.job === c.job));
+        drop((x) => x === c || (c.do === 'new' && (x.do === 'swap' ? x.swap.a.job === c.job || x.swap.b.job === c.job : x.do !== 'climb' && x.job === c.job)));
         await qc.refetchQueries({ queryKey: key }).catch(() => {});
+        if (c.do === 'climb' || c.do === 'swap') readGym();
         refused.current(c, e instanceof SetterError ? e.code : '', e instanceof SetterError ? e.holder : undefined);
       }
     }
@@ -138,12 +179,12 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
   }); // runs once, on the first read
 
   const data = useMemo(() => (query.data ? waiting.reduce(applyChange, query.data) : undefined), [query.data, waiting]);
-  // Climbs went down or came up, here or on another phone: the gym map, the climber side's too, is read again.
-  const moved = query.data?.jobs.map((j) => `${j.id}${j.state}${Object.keys(j.live).length}`).join();
+  // Climbs went down or came up, or one that is up was changed, here or on another phone: the gym map, the climber side's too, is read again.
+  const moved = query.data?.jobs.map((j) => `${j.id}${j.state}${Object.keys(j.live).length}${j.state === 'up' ? j.version : ''}`).join();
   const was = useRef(moved);
   useEffect(() => {
-    if (was.current !== undefined && was.current !== moved) for (const k of [['gym', slug], KEYS.floor(slug), KEYS.gym(slug)]) void qc.invalidateQueries({ queryKey: k });
+    if (was.current !== undefined && was.current !== moved) readGym();
     was.current = moved;
-  }, [moved, qc, slug]);
-  return { data, failed: query.isError && !query.data, change, saving: waiting.length > 0, offline };
+  }, [moved, qc, slug]); // eslint-disable-line react-hooks/exhaustive-deps -- readGym is made of these
+  return { data, waiting, failed: query.isError && !query.data, change, saving: waiting.length > 0, offline };
 }

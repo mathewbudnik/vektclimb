@@ -1,5 +1,5 @@
 // The wall screen's selection bar (track A): "Edit" opens bulk edit for the picked climbs.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { SetterRole, SetterSet, SetterWall } from '@vekt/shared';
 import { SetterError, useSetterGym } from '../api';
 import { editMany } from '../apiAdmin';
@@ -7,7 +7,7 @@ import { Btn } from '../fields';
 import { BulkEditSheet, type Change } from './BulkEditSheet';
 import { useWallKind } from '../apiRopes';
 
-type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; selectedIds: string[]; clearSelection: () => void; refresh: () => void };
+type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; selectedIds: string[]; clearSelection: () => void; refresh: () => void; /** Its own button in place of "Edit picked" (the phone wall page's bottom bar). */ trigger?: (open: () => void, disabled: boolean) => ReactNode };
 
 
 export const editError = (e: unknown): string => {
@@ -19,7 +19,7 @@ export const editError = (e: unknown): string => {
   return 'That didn’t save. Try again.';
 };
 
-export function WallSelectionActions({ slug, wall, set, selectedIds, clearSelection, refresh }: Props) {
+export function WallSelectionActions({ slug, wall, set, selectedIds, clearSelection, refresh, trigger }: Props) {
   const gym = useSetterGym(slug);
   const kind = useWallKind(slug, wall.id);
   const [open, setOpen] = useState(false);
@@ -45,9 +45,13 @@ export function WallSelectionActions({ slug, wall, set, selectedIds, clearSelect
 
   return (
     <>
-      <Btn disabled={picked.length === 0} onClick={() => { setError(null); setOpen(true); }}>
-        Edit picked
-      </Btn>
+      {trigger ? (
+        trigger(() => (setError(null), setOpen(true)), picked.length === 0)
+      ) : (
+        <Btn disabled={picked.length === 0} onClick={() => { setError(null); setOpen(true); }}>
+          Edit picked
+        </Btn>
+      )}
       {open && (
         <BulkEditSheet
           count={picked.length}

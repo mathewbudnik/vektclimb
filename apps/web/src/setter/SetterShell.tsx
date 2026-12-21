@@ -35,6 +35,8 @@ type Props = {
   title: string;
   /** Where the back arrow goes, when the screen has one. */
   back?: { to: string; search?: Record<string, string>; label: string };
+  /** In its place, a round × that leaves a mode on this screen (the phone wall page's select mode). */
+  close?: { label: string; onTap: () => void };
   /** Round buttons beside the title (+, ⋮). The main button goes at the foot (design/foot.tsx BottomAction). */
   action?: ReactNode;
   /** No large title: the screen runs edge to edge under the corners (the map). The title stays for screen readers. */
@@ -252,7 +254,7 @@ function useKnownGym(gym: Props['gym'], pathname: string): Props['gym'] {
 
 let preloaded = false;
 
-export function SetterShell({ gym: given, title, back: ownBack, action, bare = false, under, side, float, children }: Props) {
+export function SetterShell({ gym: given, title, back: ownBack, close, action, bare = false, under, side, float, children }: Props) {
   const me = useSetterMe();
   const navigate = useNavigate();
   const settings = useContext(SettingsContext);
@@ -298,7 +300,13 @@ export function SetterShell({ gym: given, title, back: ownBack, action, bare = f
         <HeadContext.Provider value={headEnd}>{children}</HeadContext.Provider>
       </>
     );
-  const lead = back ? (
+  const lead = close ? (
+    <Glass className="grid size-11 shrink-0 place-items-center rounded-full">
+      <button type="button" onClick={close.onTap} aria-label={close.label} className="grid size-11 place-items-center rounded-full">
+        <RemixIcon name="close" className="size-5" />
+      </button>
+    </Glass>
+  ) : back ? (
     <Glass className="grid size-11 shrink-0 place-items-center rounded-full">
       <Link to={back.to} search={back.search} aria-label={back.label} className="grid size-11 place-items-center rounded-full">
         <RemixIcon name="arrowLeftS" className="size-6" />
@@ -334,7 +342,7 @@ export function SetterShell({ gym: given, title, back: ownBack, action, bare = f
           <header className="shrink-0 px-4 pt-[max(10px,env(safe-area-inset-top))] pb-2 lg:px-8 lg:pt-4">
             <div className="flex h-11 items-center gap-2">
               {lead}
-              {back ? (
+              {back || close ? (
                 <h1 className="type-title min-w-0 flex-1 truncate">{title}</h1>
               ) : (
                 <p aria-hidden="true" className={`min-w-0 flex-1 truncate text-center text-[16px] font-semibold transition-opacity duration-200 ${scrolled ? '' : 'opacity-0'}`}>

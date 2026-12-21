@@ -159,7 +159,7 @@ type Props = {
 /** What the map-first screen can ask the camera to do. */
 export type MapApi = {
   /** Glide back to the home view (every wall on screen, the opening turn). `swoop`: as one smooth pan, zoom and turn. */
-  home(swoop?: boolean): void;
+  home(swoop?: boolean, /** The way they are facing: the opening turn or the one from the other side, whichever is nearer, as both fill the screen. */ from?: number): void;
   /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. `nearer`: `atLeast` may pass the usual closest zoom (the setter board's opened wall only). `angle`: turn to it on the way, as one move. */
   toWalls(list: GymWall[], rect: Box, atLeast?: number, opts?: { nearer?: boolean; angle?: number }): void;
   /** Slide the drawing (dx, dy) px at once; answers how far it really moved. */
@@ -867,10 +867,11 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   useImperativeHandle(
     api,
     () => ({
-      home(swoop) {
+      home(swoop, from = home) {
+        const facing = home + Math.round((from - home) / Math.PI) * Math.PI;
         nearest.current = 0;
         if (!size) return;
-        const to = cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size);
+        const to = cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: facing }), size, tv, reserve).fit, size), facing, size);
         if (swoop) swoopTo(to);
         else glide(to, true);
       },

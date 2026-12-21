@@ -189,23 +189,29 @@ export function useCamera(options: Options) {
           const far = (Math.hypot(end.cx - start.cx, end.cy - start.cy) * Math.min(start.k, end.k)) / Math.hypot(...o.current.screen);
           const level = Math.max(0, 1 - Math.abs(Math.log2(r)) / 1.5);
           const dip = Math.min(0.45, 0.3 * (Math.abs(end.angle - start.angle) / Math.PI) + 0.3 * Math.min(1, far)) * level;
+          // The place it is going to is what everything turns about: it slides straight from where it is on screen to the
+          // middle, and never swings off (owner 2026-12-20: "it'll zoom into the wrong zone and then pivot"). Going in, the
+          // turn leads and the zoom follows; coming out, the other way round.
+          const size = o.current.screen;
+          const [v0, v1] = [viewOf(start, size), viewOf({ ...start, cx: end.cx, cy: end.cy }, size)];
+          const away: Pt = [v0.x - v1.x, v0.y - v1.y];
+          const lag = Math.abs(Math.log2(r)) < 0.4 ? 0 : 0.3 * Math.min(1, Math.abs(end.angle - start.angle) / (Math.PI / 2));
+          const ez = typeof ease === 'function' ? ease : gsap.parseEase(ease);
+          const first = (t: number) => ez(Math.min(1, t / (1 - lag)));
+          const second = (t: number) => ez(Math.max(0, (t - lag) / (1 - lag)));
           const q = { t: 0 };
           const s = gsap.to(q, {
             t: 1,
             duration,
-            ease,
+            ease: 'none',
             onUpdate: () => {
+              const [zoom, turn] = r > 1 ? [second(q.t), first(q.t)] : [first(q.t), second(q.t)];
               // The zoom grows by the same factor each moment; the pan keeps pace with it, so the target never slides off.
-              const u = Math.abs(r - 1) < 0.02 ? q.t : (1 - r ** -q.t) / (1 - 1 / r);
-              apply(
-                {
-                  cx: start.cx + (end.cx - start.cx) * u,
-                  cy: start.cy + (end.cy - start.cy) * u,
-                  k: start.k * r ** q.t * (1 - dip * Math.sin(Math.PI * q.t) ** 2),
-                  angle: end.angle === start.angle ? start.angle : start.angle + (end.angle - start.angle) * q.t,
-                },
-                false,
-              );
+              const u = Math.abs(r - 1) < 0.02 ? zoom : (1 - r ** -zoom) / (1 - 1 / r);
+              const grow = r ** zoom * (1 - dip * Math.sin(Math.PI * zoom) ** 2);
+              const angle = end.angle === start.angle ? start.angle : start.angle + (end.angle - start.angle) * turn;
+              const at: Pt = [size[0] / 2 + away[0] * grow * (1 - u), size[1] / 2 + away[1] * grow * (1 - u)];
+              apply(hold(size, [end.cx, end.cy], at, start.k * grow, angle), false);
             },
             onComplete: () => {
               tw.current = null;

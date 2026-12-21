@@ -1,29 +1,36 @@
-// The setting day (docs/plan/setting-day.md; the owner's pick of 2026-12-19). One map for the whole day: tap the first and
-// the last climb coming down, strip them, take a section, set your four, publish. The map says what is marked, down and
-// set; one line at the top says where the day stands, with the way back under it; one bar at the foot has the next step.
+// The setting day (docs/plan/setting-day.md; the owner's pick of 2026-12-19). One map for the whole day: tap a climb to
+// change it, or the first and the last coming down to strip them; take a section, set your four, publish; hold a climb and
+// drag it onto another to swap the two. The map says what is marked, down and set; one line at the top says where the day stands, with the way back under it; one bar at the foot has the next step.
 // Nothing stripped is lost until Publish, every step can be undone, and the map is always free to pan, zoom and turn.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { isSpotSet, PER_SECTION, pieceName, type DownClimb, type GymPayload, type GymSlug, type JobEdit, type JobSpot, type NewJob, type ResetWall, type SetterColor, type SetterFloor, type SetterJob } from '@vekt/shared';
-import { pressFeedback } from '../../design/haptics';
+import { isSpotSet, PER_SECTION, pieceName, type DownClimb, type GymPayload, type GymSlug, type JobEdit, type JobSpot, type NewJob, type ResetWall, type SetClimb, type SetterColor, type SetterFloor, type SetterJob, type SwapSide } from '@vekt/shared';
+import { haptic, haptics, pressFeedback } from '../../design/haptics';
+import { Glass } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
 import { ClimbRows } from '../../map/ClimbRows';
 import type { MapOverlay } from '../../map/GymMap';
 import { holdLook } from '../../map/holdLook';
 import type { LeftClimb } from '../../map/leftClimbs';
-import { liveAttrs, screenOf } from '../../map/liveOverlay';
+import { liveAttrs, planAt3, screenOf, type Cam } from '../../map/liveOverlay';
 import { markWidth, type Placed } from '../../map/rowLayout';
 import { resetWords } from '../board/ResetPlan';
+import { liftTarget } from '../board/useLift';
 import { GymFloorMap } from '../GymFloorMap';
 import { boardRows, hiddenFloor, shown as seenOf, squareness, type BoardRows } from './tagRows';
 import { Brackets, OVER_MAP, PLATE_H, bitsOf, layZones, type Section } from './Brackets';
-import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, partsFor, partsOf, placeAt, placesFor, shortNames, stretchOf, wallsFor, type Part, type Place } from './line';
-import { useJobs, type Change } from './jobs';
+import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, nextMarks, partsFor, partsOf, placeAt, placesFor, shortNames, stretchOf, uOf, wallsFor, whyNot, type Marks, type Part, type Place } from './line';
+import { applyToGym, useJobs, type Change } from './jobs';
 import { lateJobs } from './late';
 import { LensRow } from './lens/LensRow';
+import { Belt } from './Belt';
+import { BeltInfo } from './BeltInfo';
 import './day.css';
 
+/** MOCK ONLY: ?belt=1 turns the belt on for this browser. */
+const inBrowser = typeof window !== 'undefined';
+if (inBrowser && new URLSearchParams(location.search).get('belt')) localStorage.setItem('vekt.mock.cards', '1');
+const BELT = (inBrowser && !!localStorage.getItem('vekt.mock.cards')) || import.meta.env.VITE_BELT === '1';
 type Pt = [number, number];
 const PINK = '#FF4FA3';
 const TAKEN = '#FF5A4F';
@@ -36,12 +43,11 @@ const boulders = (n: number) => `${n} boulder${n === 1 ? '' : 's'}`;
 const climbs = (n: number) => `${n} climb${n === 1 ? '' : 's'}`;
 /** A boulder's id on the map, apart from a climb's. No colons: the map cuts its own ids at them. */
 const sid = (j: SetterJob, i: number) => `n_${j.id}_${i}`;
-const parse = (id: string): [string, number] => [id.split('_')[1]!, Number(id.split('_')[2])];
+const parse = (id: string): [string, number] => [id.split('_')[1] ?? '', Number(id.split('_')[2])];
 const isNew = (id: string) => id.startsWith('n_');
 
 type Sel = { job: string; i: number };
-type Ask = { job: string; kind: 'back' | 'publish' } | { job: string; kind: 'give'; i: number };
-type Marks = { a: string | null; b: string | null };
+type Ask = { job: string; kind: 'back' } | { job: string; kind: 'give'; i: number };
 type Mode = 'grade' | 'color';
 /** Something done, and the one change that takes it back: undo never touches anyone else's work. */
 type Act = { text: string; back: () => void; sel?: Sel | null; mode?: Mode; /** The job this act made: undoing it would take the whole job off. */ made?: string };
@@ -58,6 +64,8 @@ const REFUSED: Record<string, string> = {
   started: 'Someone has started, so the count stays.',
   gone: 'That was taken off.',
   job_not_found: 'That was taken off.',
+  climb_gone: 'That one just came down.',
+  not_up: 'One of those isn’t up yet, so they can’t swap.',
   not_yours: 'That section isn’t yours anymore.',
   full: 'That’s as many as one area holds.',
 };
@@ -73,24 +81,36 @@ type Props = {
   boulder: (wallId: string) => boolean;
   /** The climbs as plan points, by id. */
   pins: Map<string, Pt>;
-  /** Today was planned the old way: a link to that plan. */
-  plans: string | null;
+  /** Today was planned the old way: the old plans' reset waits for that board. */
+  plans: boolean;
   /** Walls left with an earlier day's plan, or bare: reset from here. */
   old: ResetWall[];
   lookOld: () => Promise<ResetWall[]>;
   resetOld: (walls: ResetWall[]) => Promise<string | null>;
-  date: string;
   desktop: boolean;
   onOpen: (open: boolean) => void;
   /** Other days: the list of set days, and planning ahead. */
   onDays?: () => void;
+  /** Plastic still runs this gym, and the server refuses changes: the map is to look at. */
+  viewOnly?: boolean;
 };
 
-export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, date, desktop, onOpen, onDays }: Props) {
+export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, desktop, onOpen, onDays, viewOnly = false }: Props) {
+  // Silver Street only until it has been tried at the other gyms.
+  const MOCK = BELT && slug === 'sst';
   const reduced = useReducedMotion() ?? false;
-  const [marks, setMarks] = useState<Marks>({ a: null, b: null });
+  /** One climb marked and no second: it is picked, to change it, and may be where a strip starts. */
+  const [marks, setMarks] = useState<Marks>(none);
+  /** The picked climb was changed: the next tap opens another climb, and strips nothing. */
+  const [edited, setEdited] = useState(false);
+  const [card, setCard] = useState<string | null>(null);
+  const [info, setInfo] = useState(false);
+  /** Which way along the line is to the right, for someone facing the wall: fixed while the belt is up. */
+  const [flip, setFlip] = useState(false);
+  /** A climb held off the wall, the one it would trade places with, and whether that one can't. */
+  const [lift, setLift] = useState<{ id: string; to: string | null; no: boolean } | null>(null);
   const [wall, setWall] = useState<string | null>(null);
-  const [near, setNear] = useState<{ points: Pt[]; atLeast: number; angle: number; n: number } | null>(null);
+  const [near, setNear] = useState<{ points: Pt[]; atLeast: number; angle?: number; n: number } | null>(null);
   const [takenBy, setTakenBy] = useState<Sel | null>(null);
   const [cur, setCur] = useState<string | null>(null);
   const [selected, setSel] = useState<Sel | null>(null);
@@ -106,6 +126,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   const needAt = useRef<(angle: number) => BoardRows['need']>(() => new Map());
   const over = useRef<MapOverlay | null>(null);
   const tapped = useRef<Pt>([0, 0]);
+  const touching = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -119,21 +140,22 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     if (c.do === 'new' || c.do === 'off') calm();
     setNote(code === 'taken' ? 'Someone else has that section now.' : (REFUSED[code] ?? 'That didn’t go through. Try again.'));
   };
-  const { data, failed, change, offline } = useJobs(slug, refused);
+  const { data, waiting, failed, change, offline } = useJobs(slug, refused);
+  const gym = useMemo(() => waiting.reduce(applyToGym, gymRead), [waiting, gymRead]);
   const me = data?.me ?? '';
   const jobs = useMemo(() => data?.jobs ?? [], [data]);
   const short = useMemo(() => shortNames(data?.names ?? {}), [data?.names]);
   const hexOf = useMemo(() => new Map(colors.map((c) => [c.id, c.hex])), [colors]);
 
   // ----- the gym: one copy for the map, so a climb coming down never moves the camera -----
-  const [climber, setClimber] = useState(gym);
+  const [climber, setClimber] = useState(gymRead);
   /** Old climbs went back up on a bare wall: the map takes the gym's next read, so the wall stands full again. */
   const refill = useRef(0);
   useEffect(() => {
     if (!refill.current || gymAt <= refill.current) return;
     refill.current = 0;
-    setClimber(gym);
-  }, [gym, gymAt]);
+    setClimber(gymRead);
+  }, [gymRead, gymAt]);
   const mapFloor = useMemo(() => floor, [floor.walls.map((w) => `${w.id}${w.setDate}`).join()]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Climbs put back a moment ago, until the gym's next read has them again. */
   const lag = useRef(new Map<string, { c: DownClimb; at: number }>());
@@ -156,22 +178,30 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     for (const id of ours.current) if (!down.has(id)) list.delete(id);
     return [...list.values()];
   }, [gym, gymAt, jobs, pins]);
-  const baseKey = base.map((c) => `${c.id}${c.index}`).sort().join();
+  const baseKey = base.map((c) => `${c.id} ${c.wallId} ${c.index} ${c.grade}${c.hex}`).sort().join();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt when the climbs change, not on every read of the same ones
   const line = useMemo(() => gymLine(climber, base, boulder), [climber, baseKey, boulder]);
   const regionOf = useMemo(() => new Map(line.walls.map((w) => [w.id, w.region])), [line]);
   const nameOf = (id: string) => pieceName(slug as GymSlug, climber.walls.find((w) => w.id === id)?.name ?? '');
 
   const gone = useMemo(() => new Set(jobs.flatMap((j) => j.down)), [jobs]);
-  const stretch = useMemo(() => stretchOf(line, marks.a, marks.b, gone), [line, marks, gone]);
+  const stretch = useMemo(() => stretchOf(line, marks, gone), [line, marks, gone]);
+  const picked = marks.a && !marks.b ? (line.byId.get(marks.a) ?? null) : null;
   const marked = useMemo(() => new Set(stretch.map((c) => c.id)), [stretch]);
   const job = jobs.find((j) => j.id === cur) ?? null;
-  // Someone may have taken the section, or put the climbs back, since it was picked.
+  // Someone may have given the section up, or put the climbs back, since it was picked.
   const selJob = selected ? jobs.find((j) => j.id === selected.job) : undefined;
-  const sel = selected && selJob && heldBy(selJob, selected.i) === me && selJob.spots[selected.i] && (selJob.state === 'open' || isSpotSet(selJob.spots[selected.i]!)) ? selected : null;
+  const sel = selected && selJob?.spots[selected.i] && (selJob.state === 'open' ? !!heldBy(selJob, selected.i) : isSpotSet(selJob.spots[selected.i]!)) ? selected : null;
   /** It went up from another phone with this setter's boulder still to do. */
   const cutOff = !sel && !!selected && selJob?.state === 'up';
   const spot = sel ? selJob!.spots[sel.i]! : undefined;
+  /** What the slider lights: the climb's own grade and color. A grade climbers don't see yet comes from the setters' floor. */
+  const own = useMemo(() => {
+    if (!picked) return null;
+    const known = floor.walls.flatMap((w) => w.climbs).find((c) => c.live === picked.id);
+    const like = colors.filter((c) => c.hex.toLowerCase() === picked.hex.toLowerCase());
+    return { grade: /^V\d+$/.test(picked.grade) ? Number(picked.grade.slice(1)) : (known?.grade ?? null), colorId: (like.find((c) => c.id === known?.colorId) ?? like[0])?.id ?? known?.colorId ?? null };
+  }, [picked, floor, colors]);
   const open = jobs.filter((j) => j.state === 'open');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -180,6 +210,10 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   }, []);
   const late = data ? lateJobs(open, now, data.timezone) : { jobs: [], text: '' };
 
+  // The picked climb was stripped on another phone: there is nothing left to change.
+  useEffect(() => {
+    if (marks.a && !marks.b && gone.has(marks.a)) setMarks(none);
+  }, [marks, gone]);
   useEffect(() => {
     if (!note) return;
     const t = setTimeout(() => setNote(null), 4000);
@@ -208,8 +242,6 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   };
   /** Everyone else with a section of it, or a boulder to their name. */
   const others = (j: SetterJob) => [...new Set(j.who.filter((w): w is string => !!w && w !== me))];
-  /** Boulders someone else holds and has not finished. */
-  const waiting = (j: SetterJob) => j.spots.flatMap((s, i) => { const w = heldBy(j, i); return w && w !== me && !isSpotSet(s) ? [w] : []; });
   const ed = (j: SetterJob, edit: JobEdit): Change => ({ do: 'edit', job: j.id, edit });
   const undo = () => {
     const last = acts.at(-1);
@@ -227,6 +259,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     setAsk(null);
     setAdding(null);
     setTakenBy(null);
+    if (last.sel || picked) setMarks(none);
     setSel(last.sel ?? null);
     if (last.sel) setCur(last.sel.job);
     setMode(last.mode ?? 'grade');
@@ -235,22 +268,64 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   };
 
   // The last of the crew finished (or someone published) while it asked whether to wait: nothing left to ask.
-  if (ask?.kind === 'publish' && !jobs.some((j) => j.id === ask.job && j.state === 'open' && waiting(j).length)) setAsk(null);
 
   // ----- the camera: it moves when you open something, then it is yours -----
+  /** The turn the map itself last made: anything past it is theirs. */
+  const aimed = useRef(0);
+  /** The camera as it stands this frame, mid-glide too: `over` is only where it last came to rest. */
+  const camNow = useRef<{ from: MapOverlay['live']; at: Cam; rest: Cam['view'] } | null>(null);
+  const seeLive = (o: MapOverlay) => {
+    const at = { view: o.view, angle: o.angle };
+    // Drawn again part way through a glide, `o` still holds the last rest: only a new rest counts.
+    if (camNow.current?.from === o.live && camNow.current.rest === o.view) return;
+    if (camNow.current?.from === o.live) Object.assign(camNow.current, { at, rest: o.view });
+    else {
+      const mine = (camNow.current = { from: o.live, at, rest: o.view });
+      o.live.subscribe(({ cam }) => {
+        mine.at = cam;
+        if (import.meta.env.DEV) (window as unknown as { cam: Cam }).cam = cam;
+      });
+    }
+    if (import.meta.env.DEV) (window as unknown as { cam: Cam }).cam = at;
+  };
   /** The smallest turn, either way, that shows these bits of wall well enough to work on. None if they already are. */
   const facingAngle = (list: Part[]) => {
     const long = (p: Part) => line.faces.get(p.wallId)!.length * (p.to - p.from);
     const all = list.reduce((s, p) => s + long(p), 0) || 1;
     const score = (a: number) => list.reduce((s, p) => s + squareness(line.faces.get(p.wallId)!, a, p.from, p.to) * long(p), 0) / all;
     const seen = (a: number) => list.reduce((s, p) => s + seenOf(line.faces.get(p.wallId)!, a, p.from, p.to) * long(p), 0) / all;
-    const from = over.current?.angle ?? 0;
+    const from = camNow.current?.at.angle ?? 0;
     const turns = Array.from({ length: 121 }, (_, i) => from + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 60);
     // Every boulder in sight first, then square enough to read; the nearest such turn wins.
     const most = Math.max(...turns.map(seen)) - 0.02;
     const good = turns.filter((a) => seen(a) >= most);
     const enough = Math.min(0.6, 0.9 * Math.max(...good.map(score)));
-    return good.find((a) => score(a) >= enough) ?? from;
+    // Of those, the first where the whole stretch fits on screen with its grades readable; else the one that comes nearest to it.
+    const clear = good.filter((a) => score(a) >= enough);
+    let best = clear[0] ?? from;
+    let least = Infinity;
+    for (const a of clear.filter((_, i) => i % 4 === 0)) {
+      const over = closeAt(list, a) / fitAt(list, a);
+      if (over <= 1) return a;
+      if (over < least - 0.05) [best, least] = [a, over];
+    }
+    return best;
+  };
+  /** The zoom that fits this stretch in the free part of the screen, and the one its grades need to be readable. */
+  const spread = (list: Part[], angle: number) => {
+    const at = list.flatMap((p) => lineOf(line.faces.get(p.wallId)!, p.from, p.to)).map((q) => screenOf({ view: { k: 1, x: 0, y: 0 }, angle }, [q[0], q[1], 0]));
+    const [xs, ys] = [at.map((q) => q[0]), at.map((q) => q[1])];
+    return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] as const;
+  };
+  const fitAt = (list: Part[], angle: number) => {
+    const [w, h] = spread(list, angle);
+    const [sw, sh] = over.current?.size ?? [390, 844];
+    const inset = desktop ? DESK : PHONE;
+    return Math.min((sw - inset[0] - inset[2]) / (w || 1), (sh - inset[1] - inset[3]) / (h || 1));
+  };
+  const closeAt = (list: Part[], angle: number) => {
+    const need = needAt.current(angle);
+    return Math.max(...list.map((p) => need.get(p.wallId)?.k19 ?? 1.5));
   };
   const look = (bits: Part[], fits = false) => {
     const some = bits.filter((p) => line.faces.get(p.wallId)?.segs.length);
@@ -258,10 +333,54 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     // A bit of wall too short to place in the gym shows some wall either side of it.
     const list = some.length > 1 ? some : some.map((p) => { const pad = Math.max(0, 0.4 - (p.to - p.from)) / 2; return { ...p, from: Math.max(0, p.from - pad), to: Math.min(1, p.to + pad) }; });
     const angle = facingAngle(list);
-    const room = needAt.current(angle);
-    setNear({ points: list.flatMap((p) => lineOf(line.faces.get(p.wallId)!, p.from, p.to)), atLeast: fits ? 1.5 : Math.min(5.5, Math.max(...list.map((p) => room.get(p.wallId)?.k19 ?? 1.5))), angle, n: ++glides.current });
+    // This turn is the map's, not theirs.
+    if (gymAngle.current !== undefined && camNow.current) gymAngle.current += camNow.current.at.angle - aimed.current;
+    aimed.current = angle;
+    setNear({ points: list.flatMap((p) => lineOf(line.faces.get(p.wallId)!, p.from, p.to)), atLeast: fits ? 1.5 : Math.min(5.5, closeAt(list, angle)), angle, n: ++glides.current });
     setWall(list[0]!.wallId);
   };
+  /** The way the whole gym was facing when they went in, plus any turn of their own since: going back out keeps to it. */
+  const gymAngle = useRef<number | undefined>(undefined);
+  const goHome = () => setNear({ points: [], atLeast: 0, angle: gymAngle.current === undefined || !camNow.current ? undefined : gymAngle.current + camNow.current.at.angle - aimed.current, n: ++glides.current });
+  /** Brings one climb into sight above the belt, with as much of its zone as fits. Already in sight: the map stays put. */
+  const reach = (p: Place) => {
+    const f = line.faces.get(p.wallId);
+    const o = over.current;
+    if (!f || !o || !camNow.current) return;
+    const inSight = (a: number) => seenOf(f, a, Math.max(0, p.u - 0.03), Math.min(1, p.u + 0.03)) >= 0.5;
+    // Another zone comes into view whole, not hanging off the edge.
+    const there = Array.from({ length: 11 }, (_, i) => i / 10).filter((u) => !offScreen({ wallId: p.wallId, u }, 12, 200)).length;
+    if (inSight(camNow.current.at.angle) && !offScreen(p, 30, 230) && (p.wallId === wall || there >= 10)) return setWall(p.wallId);
+    // It faces them already: the map only slides, at the zoom and turn they have, to the whole zone or, too long for the
+    // screen, to the climb.
+    const { at } = camNow.current;
+    const k = at.view.k;
+    const whole: Part[] = [{ wallId: p.wallId, from: 0, to: 1 }];
+    if (inSight(at.angle)) {
+      const on = (q: Pt) => screenOf(at, [q[0], q[1], 0]);
+      const ends = lineOf(f, 0, 1).map(on);
+      const mid = (i: 0 | 1) => (Math.min(...ends.map((q) => q[i])) + Math.max(...ends.map((q) => q[i]))) / 2;
+      const [x, y] = fitAt(whole, at.angle) >= k ? [mid(0), mid(1)] : on(lineOf(f, p.u, Math.min(1, p.u + 1e-3))[0]!);
+      const inset = desktop ? DESK : PHONE;
+      const [w, h] = [(o.size[0] - inset[0] - inset[2]) / 2, (o.size[1] - inset[1] - inset[3]) / 2];
+      const points = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, j]): Pt => { const q = planAt3(at, [x + i * w, y + j * h], 0); return [q[0], q[1]]; });
+      setNear({ points, atLeast: k, angle: at.angle, n: ++glides.current });
+      return setWall(p.wallId);
+    }
+    const bits = [1, 0.7, 0.5, 0.4].map((w): Part => { const from = Math.max(0, Math.min(1 - w, p.u - w / 2)); return { wallId: p.wallId, from, to: from + w }; });
+    const fits = bits.find((b) => {
+      const angle = facingAngle([b]);
+      return inSight(angle) && closeAt([b], angle) <= fitAt([b], angle) * 1.05;
+    });
+    look([fits ?? bits.at(-1)!]);
+  };
+  // Pinched all the way out: nothing is open any more, so nothing old is waiting when the next zone opens.
+  useEffect(() => {
+    if (!far) return;
+    setCard(null);
+    setInfo(false);
+    setWall(null);
+  }, [far]);
   /** The bits of wall under some of a job's boulders. */
   const under = (j: SetterJob, is: number[]): Part[] => {
     const at = placesFor(line, j);
@@ -269,16 +388,19 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     for (const i of is) if (at[i]) by.set(at[i]!.wallId, [...(by.get(at[i]!.wallId) ?? []), at[i]!.u]);
     return [...by].map(([wallId, us]) => ({ wallId, from: Math.max(0, Math.min(...us) - 0.06), to: Math.min(1, Math.max(...us) + 0.06) }));
   };
-  const offScreen = (j: SetterJob, i: number) => {
-    const [o, p] = [over.current, placesFor(line, j)[i]];
+  /** Off the screen, or under the row at the foot. */
+  const offScreen = (p: Place | undefined, side = 10, foot = 150) => {
+    const o = over.current;
     const q = p && lineOf(line.faces.get(p.wallId)!, p.u, Math.min(1, p.u + 1e-3))[0];
-    if (!o || !q) return false;
-    const s = screenOf({ view: o.view, angle: o.angle }, [q[0], q[1], 0]);
-    return s[0] < 10 || s[0] > o.size[0] - 10 || s[1] < 90 || s[1] > o.size[1] - 170;
+    if (!o || !q || !camNow.current) return false;
+    const s = screenOf(camNow.current.at, [q[0], q[1], 0]);
+    return s[0] < side || s[0] > o.size[0] - side || s[1] < 90 || s[1] > o.size[1] - foot;
   };
   const calm = () => (clearTimeout(timer.current), setTakenBy(null), setSel(null), setAsk(null), setAdding(null));
   const openJob = (j: SetterJob, wallId = wallsFor(j)[0]!) => {
     calm();
+    setCard(null);
+    setInfo(false);
     setCur(j.id);
     const parts = partsFor(line, j);
     look(parts.length ? parts : [{ wallId, from: 0, to: 1 }]);
@@ -288,16 +410,20 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     const j = marks.a ? undefined : [...jobs].reverse().find((x) => x.state === 'open' && wallsFor(x).includes(id));
     if (j) return openJob(j, id);
     calm();
+    setCard(null);
+    setInfo(false);
     setCur(null);
     look([{ wallId: id, from: 0, to: 1 }]);
   };
 
   // ----- taps -----
+  /** Always opens on the grades, its own lit: a wrong one is put right by tapping the boulder off and on. */
   const choose = (j: SetterJob, i: number) => {
     calm();
+    setMarks(none);
     setCur(j.id);
     setSel({ job: j.id, i });
-    setMode(j.spots[i]!.grade === null ? 'grade' : 'color');
+    setMode('grade');
   };
   const claim = (j: SetterJob, i: number) => {
     const section = Math.floor(i / PER_SECTION);
@@ -307,46 +433,58 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     choose(j, g.find((k) => !isSpotSet(j.spots[k]!)) ?? i);
     look(under(j, g), true);
   };
+  const toBelt = (id: string) => {
+    const c = cardOf.get(id);
+    if (!c) return;
+    calm();
+    setCur(null);
+    setInfo(false);
+    pressFeedback('tick');
+    if (!cardAt || regionOf.get(cardOf.get(cardAt)!.wallId) !== regionOf.get(c.wallId)) {
+      const o = camNow.current?.at;
+      const f = line.faces.get(c.wallId);
+      const x = (u: number) => { const q = lineOf(f!, u, u + 1e-3)[0]!; return screenOf(o!, [q[0], q[1], 0])[0]; };
+      setFlip(!!o && !!f && x(0.02) > x(0.97));
+    }
+    setCard(id);
+    reach(c);
+  };
   const tapClimb = (id: string) => {
     if (id === 'add') return setAdding(null);
     if (isNew(id)) {
       const [jid, i] = parse(id);
       const j = jobs.find((x) => x.id === jid);
       if (!j) return;
+      if (MOCK && j.state === 'up' && isSpotSet(j.spots[i]!) && !marks.a) return toBelt(id);
       const who = heldBy(j, i);
-      if (who && who !== me) {
-        calm();
-        setCur(jid);
-        if (j.state === 'up') return setNote(`${short(who)} set this one`);
-        navigator.vibrate?.([20, 40, 20]);
-        return setTakenBy({ job: jid, i });
-      }
-      if (!who) return j.state === 'up' ? calm() : claim(j, i);
-      if (sel?.job !== jid || sel.i !== i) return choose(j, i);
-      // The same spot again: lets go of a section with nothing in it.
-      return j.state === 'open' && j.kind === 'strip' && !groupOf(j, i).some((k) => started(j.spots[k]!)) ? giveUp(j, i, true) : calm();
+      if (!who && j.state === 'open') return claim(j, i);
+      // Anyone's boulder: changing it for them leaves their section theirs.
+      if (sel?.job !== jid || sel.i !== i) return (choose(j, i), offScreen(placesFor(line, j)[i]) && look(under(j, groupOf(j, i)), true));
+      // The same spot again: puts it down, nothing more.
+      return calm();
     }
     const c = line.byId.get(id);
     if (!c) return;
+    if (MOCK && !marks.a && (!job || job.state === 'up')) return toBelt(id);
     const was = marks;
-    // A stretch stays on one feature: a climb somewhere else starts a new one.
-    const region = (x: string) => regionOf.get(line.byId.get(x)!.wallId);
-    const at = (x: string) => line.at.get(x)!;
-    const next: Marks =
-      !was.a || !line.byId.has(was.a) || region(id) !== region(was.a)
-        ? { a: id, b: null }
-        : !was.b
-          ? { a: was.a, b: id }
-          : was.a === id && was.b === id
-            ? { a: null, b: null }
-            : Math.abs(at(id) - at(was.a)) <= Math.abs(at(id) - at(was.b))
-              ? { a: id, b: was.b }
-              : { a: was.a, b: id };
     calm();
     setCur(null);
+    setEdited(false);
     pressFeedback('tick');
+    // It was changed, so it was not the start of a strip: it is put down, or another is picked.
+    if (picked && edited) return setMarks(id === was.a ? none : pick(c));
+    // A stretch stays on one feature: a climb somewhere else starts a new one.
+    const next = nextMarks(line, was, id);
+    if (next.a && !next.b) return setMarks(pick(c));
     setMarks(next);
     act('that climb', [], () => setMarks(was));
+  };
+  /** Picks one climb that is up: the slider opens on its grade. */
+  const pick = (c: DownClimb): Marks => {
+    setMode('grade');
+    const u = uOf(line, c.wallId, c.index);
+    if (offScreen({ wallId: c.wallId, u })) look([{ wallId: c.wallId, from: Math.max(0, u - 0.06), to: Math.min(1, u + 0.06) }], true);
+    return { a: c.id, b: null };
   };
   /** Where two walls meet, finger-sized targets overlap: the tag whose middle is nearest the finger is the one meant. */
   const nearestTag = (id: string): string => {
@@ -358,6 +496,17 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     };
     const hit = document.elementsFromPoint(x, y).filter((e): e is HTMLElement => e instanceof HTMLElement && !!e.dataset.tap);
     return hit.sort((m, n) => off(m) - off(n))[0]?.dataset.tap ?? id;
+  };
+  /** On the whole gym, finger-sized names overlap too: the name whose words are nearest the finger is the one meant. */
+  const nearestName = (id: string): string => {
+    const r = root.current!.getBoundingClientRect();
+    const [x, y] = [tapped.current[0] + r.x, tapped.current[1] + r.y];
+    const off = (e: Element) => {
+      const b = (e.firstElementChild ?? e).getBoundingClientRect();
+      return Math.hypot(b.x + b.width / 2 - x, b.y + b.height / 2 - y);
+    };
+    const hit = document.elementsFromPoint(x, y).filter((e) => e instanceof HTMLElement && !!e.dataset.setterLabel);
+    return hit.sort((m, n) => off(m) - off(n))[0]?.getAttribute('data-setter-label') ?? id;
   };
   /** The spot on a wall's foot nearest the last tap. */
   const spotAt = (ids: string[], reach: number): Place | null => {
@@ -383,12 +532,14 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     if (far || !wall) return;
     if (takenBy) return setTakenBy(null);
     if (sel || ask || adding) return calm();
-    if (marks.a) return;
+    if (picked) return setMarks(none);
+    if (cardAt) return info ? setInfo(false) : setCard(null);
+    if (marks.a || viewOnly) return;
     const at = spotAt(id ? [id] : line.walls.filter((w) => w.region === regionOf.get(wall)).map((w) => w.id), id ? 1e4 : 36);
     if (at) setAdding(at);
   };
   const tapWall = (raw: string) => {
-    const id = raw.replace(/^name:/, '');
+    const id = nearestName(raw.replace(/^name:/, ''));
     if (clearing) {
       const w = clearing.walls.find((x) => x.wallId === id);
       if (!w || clearing.busy) return;
@@ -430,7 +581,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     pressFeedback('tick');
     act(`strip ${climbs(stretch.length)}`, [{ do: 'new', job: body.id, body, climbs: stretch }], () => (change({ do: 'off', job: body.id }), setMarks(was)), undefined, undefined, body.id);
     calm();
-    setMarks({ a: null, b: null });
+    setMarks(none);
     setCur(body.id);
     look(parts);
   };
@@ -439,7 +590,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     calm();
     setCur(null);
   };
-  const started = (s: JobSpot) => s.grade !== null || s.colorId !== null;
+  const started = (s: JobSpot | undefined): s is JobSpot => !!s && (s.grade !== null || s.colorId !== null);
   const giveUp = (j: SetterJob, i: number, clear: boolean) => {
     const section = Math.floor(i / PER_SECTION);
     const spots = groupOf(j, i).map((k) => ({ id: j.spots[k]!.id, grade: j.spots[k]!.grade, colorId: j.spots[k]!.colorId }));
@@ -476,13 +627,28 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       setSel({ job: id, i: j?.spots.length ?? 0 });
       return setMode('color');
     }
+    const graded = 'grade' in patch;
+    if (picked && own) {
+      const id = picked.id;
+      const now = { ...own, ...patch };
+      if (now.grade !== own.grade || now.colorId !== own.colorId) {
+        const to = (set: SetClimb, look: { grade?: string; hex?: string }): Change => ({ do: 'climb', id, set, look });
+        const [does, back] = 'grade' in patch
+          ? [to(patch, { grade: `V${patch.grade}` }), to({ grade: own.grade }, { grade: picked.grade })]
+          : [to(patch, { hex: hexOf.get(patch.colorId) }), to({ colorId: own.colorId }, { hex: picked.hex })];
+        act('grade' in patch ? `V${patch.grade}` : 'that color', [does], () => (change(back), setMarks({ a: id, b: null }), setEdited(edited)), undefined, graded ? 'grade' : 'color');
+        setEdited(true);
+      }
+      return graded ? setMode('color') : undefined;
+    }
     if (!sel || !spot || !job) return;
     const was = spot;
     const next = { ...spot, ...patch };
-    const graded = 'grade' in patch;
+    if (next.grade === was.grade && next.colorId === was.colorId) return graded ? setMode('color') : undefined; // The same one again: nothing to save.
     act(graded ? `V${patch.grade}` : 'that color', [ed(job, { op: 'set', id: was.id, ...patch })], () => change(ed(job, { op: 'set', id: was.id, grade: was.grade, colorId: was.colorId })), sel, graded ? 'grade' : 'color');
-    if (!isSpotSet(next)) return setMode(next.grade === null ? 'grade' : 'color');
-    if (isSpotSet(was)) return; // A change to a finished boulder: stay on it.
+    if (graded) return setMode('color');
+    if (!isSpotSet(next)) return setMode('grade');
+    if (isSpotSet(was) || heldBy(job, sel.i) !== me) return; // A change to a finished boulder, or to someone else's: stay on it.
     const rest = job.spots.map((s, k) => (k === sel.i ? next : s));
     const g = groupOf(job, sel.i);
     const n = g.find((k) => !isSpotSet(rest[k]!) && heldBy(job, k) === me) ?? rest.findIndex((s, k) => !isSpotSet(s) && heldBy(job, k) === me);
@@ -491,21 +657,124 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       if (n < 0) return setSel(null);
       setSel({ job: job.id, i: n });
       setMode(rest[n]!.grade === null ? 'grade' : 'color');
-      if (!g.includes(n)) look(under(job, groupOf(job, n)), true);
+      if (!g.includes(n) || offScreen(placesFor(line, job)[n])) look(under(job, groupOf(job, n)), true);
     }, 260);
   };
-  const swap = (j: SetterJob, x: number, y: number) => {
-    const [a, b] = [j.spots[x]!, j.spots[y]!];
-    const held = (s: JobSpot) => ({ grade: s.grade, colorId: s.colorId });
-    act('the swap', [ed(j, { op: 'swap', a: a.id, b: b.id, first: held(a) })], () => change(ed(j, { op: 'swap', a: a.id, b: b.id, first: held(b) })), { job: j.id, i: x });
-    setSel({ job: j.id, i: y });
+
+  // ----- holding a climb and dragging it onto another -----
+  type Held = { side: SwapSide; live: string | null; up: boolean; tag: { text: string; hex: string } | null; place: Place };
+  const heldOf = (id: string): Held | null => {
+    if (isNew(id)) {
+      const [jid, i] = parse(id);
+      const j = jobs.find((x) => x.id === jid);
+      const s = j?.spots[i];
+      return j && s ? { side: { job: j.id, id: s.id, wallId: s.wallId, order: s.order, pin: s.pin }, live: j.live[s.id] ?? null, up: j.state === 'up', tag: started(s) ? { text: s.grade === null ? '' : `V${s.grade}`, hex: hexOf.get(s.colorId ?? '') ?? SOLID } : null, place: placesFor(line, j)[i]! } : null;
+    }
+    const c = line.byId.get(id);
+    return c ? { side: { job: null, id: c.id, wallId: c.wallId, order: c.index, pin: c.pin }, live: c.id, up: true, tag: { text: c.grade, hex: c.hex }, place: { wallId: c.wallId, u: uOf(line, c.wallId, c.index) } } : null;
+  };
+  const swap = (from: Held, to: Held) => {
+    const [a, b] = [from.side, to.side];
+    const live = { a: from.live, b: to.live };
+    // The way back: each from where it is now. Between two jobs, each boulder is in the other's job by then.
+    const at = (s: SwapSide, p: SwapSide): SwapSide => ({ ...p, id: s.id, job: a.job && b.job ? p.job : s.job });
+    act('the swap', [{ do: 'swap', swap: { a, b }, live }], () => change({ do: 'swap', swap: { a: at(a, b), b: at(b, a) }, live }));
+    haptic('commit');
+    calm();
+    setMarks(none);
+    setEdited(false);
+    if (wall && regionOf.get(b.wallId) !== regionOf.get(wall)) look([{ wallId: b.wallId, from: Math.max(0, to.place.u - 0.1), to: Math.min(1, to.place.u + 0.1) }], true);
+  };
+  const drag = useRef<{ from: Held; id: string; start: Pt; at: Pt; to: string | null; no: boolean; /** Since when it has been at an edge. */ edgeAt: number; raf: number } | null>(null);
+  const ghost = useRef<HTMLDivElement>(null);
+  const pan = useRef<((dx: number, dy: number) => Pt) | null>(null);
+  const live = useRef({ heldOf });
+  live.current = { heldOf };
+  /** Every frame it is held: the tag goes under the finger, the map slides along near an edge, and the nearest climb is the one it lands on. */
+  const carry = () => {
+    const d = drag.current;
+    const box = root.current?.getBoundingClientRect();
+    if (!d || !box) return;
+    const [x, y] = [d.at[0] - box.x, d.at[1] - box.y];
+    if (ghost.current) ghost.current.style.transform = `translate(${x}px, ${y}px)`;
+    // A climb picked up near an edge stays put until the finger heads for that edge.
+    const toward = (k: 0 | 1, size: number) => {
+      const [v, by] = [k ? y : x, d.at[k] - d.start[k]];
+      return v < EDGE && by < -8 ? 1 : v > size - EDGE && by > 8 ? -1 : 0;
+    };
+    const edge = [toward(0, box.width), toward(1, box.height)] as const;
+    const now = performance.now();
+    if (!edge[0] && !edge[1]) d.edgeAt = 0;
+    else if (!d.edgeAt) d.edgeAt = now;
+    // A moment first, so a climb right at the edge can be dropped on.
+    else if (now - d.edgeAt > EDGE_WAIT_MS) pan.current?.(edge[0] * EDGE_STEP, edge[1] * EDGE_STEP);
+    const tags = [...root.current!.querySelectorAll<HTMLElement>('[data-tap]:not([data-under])')].map((e) => {
+      const r = e.getBoundingClientRect();
+      return { key: e.dataset.tap!, x: r.x + r.width / 2, y: r.y + r.height / 2, w: 0 };
+    });
+    const to = liftTarget({ x: d.at[0], y: d.at[1] }, tags, d.id);
+    const no = !!to && live.current.heldOf(to)?.up !== d.from.up;
+    if (to !== d.to || no !== d.no) {
+      [d.to, d.no] = [to, no];
+      if (to && !no) haptics.selectionChanged();
+      setLift({ id: d.id, to, no });
+    }
+    d.raf = requestAnimationFrame(carry);
+  };
+  useEffect(() => () => cancelAnimationFrame(drag.current?.raf ?? 0), []);
+  const hold = {
+    onOpen: (raw: string, _wall: string, _tag: DOMRect, at: Pt) => {
+      const near = nearestTag(raw);
+      const [id, from] = [near, raw].map((k) => [k, heldOf(k)] as const).find(([, h]) => h?.tag) ?? [raw, null];
+      if (!from || ask || clearing) return false as const;
+      haptic('commit');
+      drag.current = { from, id, start: at, at, to: null, no: false, edgeAt: 0, raf: requestAnimationFrame(carry) };
+      setLift({ id, to: null, no: false });
+    },
+    onMove: (at: Pt) => {
+      if (drag.current) drag.current.at = at;
+    },
+    onEnd: (at: Pt | null) => {
+      const d = drag.current;
+      if (!d) return;
+      cancelAnimationFrame(d.raf);
+      drag.current = null;
+      setLift(null);
+      const to = at && d.to ? heldOf(d.to) : null;
+      if (!to) return;
+      if (d.no) return setNote(REFUSED.not_up!);
+      swap(d.from, to);
+    },
   };
 
+  // MOCK: every climb of the feature, left to right for someone facing it; round an island it has no end.
+  // Everything climbers have up, today's boulders with the rest, in the line's order.
+  const cardOf = useMemo(() => {
+    const today = jobs.filter((j) => j.state === 'up').flatMap((j) => placesFor(line, j).flatMap((p, i) => { const s = j.spots[i]!; return isSpotSet(s) ? [{ id: sid(j, i), live: j.live[s.id] ?? null, wallId: p.wallId, u: p.u, grade: `V${s.grade}`, hex: hexOf.get(s.colorId!) ?? '#888888' }] : []; }));
+    const old = line.all.filter((c) => !gone.has(c.id)).map((c) => ({ id: c.id, live: c.id as string | null, wallId: c.wallId, u: uOf(line, c.wallId, c.index), grade: c.grade, hex: c.hex }));
+    return new Map(line.walls.flatMap((w) => [...old, ...today].filter((c) => c.wallId === w.id).sort((a, b) => a.u - b.u)).map((c) => [c.id, c]));
+  }, [line, jobs, gone, hexOf]);
+  const cardAt = MOCK && !far && !job && !adding && card && cardOf.has(card) ? card : null;
+  const cardRegion = cardAt ? regionOf.get(cardOf.get(cardAt)!.wallId) : undefined;
+  const belt = useMemo(() => {
+    if (!cardRegion) return null;
+    const l = [...cardOf.values()].filter((c) => regionOf.get(c.wallId) === cardRegion);
+    return { loop: line.loops.has(cardRegion) && l.length > 9, cards: (flip ? [...l].reverse() : l).map((c) => ({ id: c.id, grade: c.grade, hex: c.hex, zone: nameOf(c.wallId) })) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line, cardOf, flip, cardRegion]);
+  /** The belt came to rest: the map turns or slides only if the climb can't be seen from here. */
+  const beltAt = (id: string, settled: boolean) => {
+    setCard(id);
+    if (!settled) return;
+    reach(cardOf.get(id)!);
+  };
   const pill = desktop ? { min: 18, max: 26 } : { min: 13, max: 24 };
   // ----- the map layer -----
   const layer = (o: MapOverlay) => {
     over.current = o;
+    seeLive(o);
     const whole = o.level === 'gym';
+    if (whole) gymAngle.current = aimed.current = o.angle;
     if (whole !== far) requestAnimationFrame(() => setFar(whole));
     const list = line.walls.map((w) => {
       const all = line.on(w.id);
@@ -522,17 +791,17 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     const mine = job?.kind === 'strip' && !marks.a ? new Set(wallsFor(job)) : null;
     const near1 = (id: string) => (mine ? mine.has(id) : !area || regionOf.get(id) === area);
     const fit = mine ?? new Set(stretch.length ? stretch.map((c) => c.wallId) : wall ? [wall] : []);
-    const first = new Set([marks.a, marks.b, 'add', ...stretch.map((c) => c.id), ...jobs.flatMap((j) => j.spots.map((_, i) => sid(j, i)))].filter((x): x is string => !!x));
+    const first = new Set([cardAt, marks.a, marks.b, 'add', ...stretch.map((c) => c.id), ...jobs.flatMap((j) => j.spots.map((_, i) => sid(j, i)))].filter((x): x is string => !!x));
     const opts = { first, fit, safe: [-400, -400, SW + 400, SH + 400] as [number, number, number, number], pill };
-    const R = boardRows(o, line.faces, list, { ...opts, only: near1 });
+    const R = boardRows(o, line.faces, list, { ...opts, only: lift ? () => true : near1 });
     needAt.current = (angle) => boardRows({ ...o, angle }, line.faces, list, opts).need;
     const shown = whole ? [] : R.rows.placed;
     const info = new Map<string, LeftClimb>(line.all.map((c) => [c.id, { id: c.id, grade: c.grade, hex: c.hex }]));
     for (const j of jobs) j.spots.forEach((s, i) => isSpotSet(s) && info.set(sid(j, i), { id: sid(j, i), grade: `V${s.grade}`, hex: hexOf.get(s.colorId!) ?? '#888888' }));
     const empty = shown.filter((m) => !info.has(m.id));
-    const picked = marks.a ? new Set([...info.keys()].filter((id) => !marked.has(id))) : null;
+    const faded = marks.b ? new Set([...info.keys()].filter((id) => !marked.has(id))) : null;
     const box = (m: Placed) => ({ left: m.at[0] - markWidth(m.d) / 2, top: m.at[1] - m.d / 2, width: markWidth(m.d), height: m.d, borderRadius: m.d * 0.34 });
-    const rings = new Set([marks.a, marks.b, sel && selJob ? sid(selJob, sel.i) : null]);
+    const rings = new Set([!marks.a && !sel && cardAt ? cardAt : null, marks.a, marks.b, sel && selJob ? sid(selJob, sel.i) : null]);
     // Each section's bracket: its share of the wall, up to half way to the next one, less a small gap.
     const hidden = hiddenFloor(o);
     const secs: Section[] = whole
@@ -554,7 +823,8 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
                 const on = is.filter((i) => at[i]!.wallId === w);
                 const [a, z] = [on[0]!, on.at(-1)!];
                 const edge = (i: number, n: number, end: number) => (at[n]?.wallId === w ? at[i]!.u + (at[n]!.u - at[i]!.u) * 0.43 : end);
-                const p = ends.get(w) ?? { from: 0, to: 1 };
+                // A wall the job stripped nothing on: a boulder swapped over to it.
+                const p = ends.get(w) ?? { from: at[a]!.u - 0.06, to: at[z]!.u + 0.06 };
                 const f = line.faces.get(w);
                 return f ? bitsOf(f, w, Math.max(0, edge(a, a - 1, p.from)), Math.min(1, edge(z, z + 1, p.to)), hidden) : [];
               }),
@@ -566,7 +836,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       <>
         {!whole && <Brackets o={o} secs={secs} pink={PINK} red={TAKEN} />}
         <div className="pointer-events-none absolute inset-0" style={{ zIndex: 4 }}>
-          <ClimbRows layout={{ runs: R.runs, rows: { ...R.rows, placed: shown.filter((m) => info.has(m.id)) }, info }} at={null} selected={null} hot={null} picked={picked} />
+          <ClimbRows layout={{ runs: R.runs, rows: { ...R.rows, placed: shown.filter((m) => info.has(m.id) && m.id !== lift?.id) }, info }} at={null} selected={null} hot={null} picked={faded} />
         </div>
         <div className="pointer-events-none absolute inset-0" style={{ zIndex: 5 }}>
           {empty.map((m) => {
@@ -588,22 +858,24 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
               </div>
             );
           })}
+          {/* Where the held climb came from, and the one it would trade places with. */}
+          {lift && shown.filter((m) => m.id === lift.id).map((m) => <div key={m.id} {...liveAttrs(m.p, `l:${m.id}`, m.n)} className="absolute" style={{ ...box(m), background: 'rgb(18 18 20 / 0.72)', boxShadow: 'inset 0 0 0 1.5px rgb(242 242 243 / 0.35)' }} />)}
           {shown
-            .filter((m) => rings.has(m.id))
+            .filter((m) => (lift ? m.id === lift.to && !lift.no : rings.has(m.id)))
             .map((m) => (
               <div key={m.id} data-ring={m.id} {...liveAttrs(m.p, `r:${m.id}`, m.n)} className="absolute" style={{ ...box(m), outline: `3px solid ${PINK}`, outlineOffset: 2 }} />
             ))}
         </div>
-        {/* What takes the taps: finger-sized, over the tags. */}
+        {/* What takes the taps: at least 44 px a side (a fingertip), over the tags; where two overlap, nearestTag picks. */}
         <div className="pointer-events-none absolute inset-0" style={{ zIndex: 6 }}>
           {shown.map((m) => {
-            const [w, h] = [Math.max(markWidth(m.d) + 2, 30), Math.max(m.d + 16, 38)];
-            return <div key={m.id} {...liveAttrs(m.p, `h:${m.id}`, m.n)} data-tap={m.id} data-climb-id={m.id} data-chip-wall={m.wallId} className="pointer-events-auto absolute cursor-pointer" style={{ left: m.at[0] - w / 2, top: m.at[1] - h / 2, width: w, height: h }} />;
+            const [w, h] = [Math.max(markWidth(m.d) + 2, 44), Math.max(m.d + 16, 44)];
+            return <div key={m.id} {...liveAttrs(m.p, `h:${m.id}`, m.n)} data-tap={m.id} data-sent-hit={info.has(m.id) || started(jobs.find((j) => j.id === parse(m.id)[0])?.spots[parse(m.id)[1]]) ? undefined : ''} data-climb-id={m.id} data-chip-wall={m.wallId} className="pointer-events-auto absolute cursor-pointer" style={{ left: m.at[0] - w / 2, top: m.at[1] - h / 2, width: w, height: h }} />;
           })}
         </div>
       </>
     );
-    const taken: [number, number, number, number][] = [[0, 0, 290, 112], ...plates.map((p): [number, number, number, number] => [p.x - p.w / 2, p.y - PLATE_H / 2, p.w, PLATE_H]), ...shown.map((m): [number, number, number, number] => [m.at[0] - markWidth(m.d) / 2, m.at[1] - m.d / 2, markWidth(m.d), m.d])];
+    const taken: [number, number, number, number][] = [[0, 0, 290, top + 98], ...plates.map((p): [number, number, number, number] => [p.x - p.w / 2, p.y - PLATE_H / 2, p.w, PLATE_H]), ...shown.map((m): [number, number, number, number] => [m.at[0] - markWidth(m.d) / 2, m.at[1] - m.d / 2, markWidth(m.d), m.d])];
     return { node, taken };
   };
 
@@ -612,38 +884,54 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   const upNow = sum(jobs.filter((j) => j.state === 'up'), doneOf);
   const whole = (far || !wall) && !marks.a && !sel && !ask && !adding && !takenBy && !clearing;
   useEffect(() => onOpen(!whole), [whole, onOpen]);
+  // Out to the whole gym, as the corner button does; the tab bar and gym chip come back. No work changes.
+  const zoomOut = () => (calm(), setCard(null), setInfo(false), picked && setMarks(none), setCur(null), goHome(), setWall(null));
+  // Marking a stretch and clearing old plans have their own way out (Start over, Cancel).
+  const canOut = !whole && (!marks.a || !!picked) && !clearing;
   let status: string;
   let hint: string | null = null;
   let link: { text: string; on: () => void } | null = null;
   if (!data) status = failed ? 'The day didn’t load' : '';
+  else if (lift) status = 'Drag onto another climb to swap';
+  else if (picked) {
+    status = `${picked.grade}, already up`;
+    hint = edited ? 'Tap another climb to change it' : 'To strip, tap the last one, or this one again';
+  }
   else if (clearing) {
     status = `${clearing.walls.length} old ${clearing.walls.length === 1 ? 'plan' : 'plans'}`;
     hint = clearing.walls.length > 1 ? 'Tap a wall to leave it out' : null;
     link = { text: 'Cancel', on: () => setClearing(null) };
   } else if (marks.a) {
-    status = marks.b ? `${climbs(stretch.length)} marked` : 'Now tap the last one';
-    if (!marks.b) hint = 'Or tap it again for just one';
+    status = `${climbs(stretch.length)} marked`;
     const was = marks;
-    link = { text: 'Start over', on: () => (setMarks({ a: null, b: null }), act('starting over', [], () => setMarks(was))) };
+    link = { text: 'Start over', on: () => (setMarks(none), act('starting over', [], () => setMarks(was))) };
   } else if (adding) {
     status = 'New boulder here';
     link = { text: 'Cancel', on: calm };
   } else if (whole) {
-    status = open.length ? `${open.length} ${open.length === 1 ? 'area' : 'areas'} open, ${sum(open, doneOf)} of ${sum(open, (j) => j.spots.length)} set` : upNow ? `${boulders(upNow)} up today` : 'Tap the wall you’re working on';
+    status = open.length ? `${open.length} ${open.length === 1 ? 'area' : 'areas'} open, ${sum(open, doneOf)} of ${sum(open, (j) => j.spots.length)} set` : upNow ? `${boulders(upNow)} up today` : (viewOnly ? 'Tap a wall' : 'Tap the wall you’re working on');
   } else if (job) {
     const n = doneOf(job);
     status = job.state === 'up' ? `${boulders(n)} up` : job.kind === 'fill' ? `${boulders(job.spots.length)} to add` : `Stripped ${job.down.length}, ${n} of ${job.spots.length} set`;
     if (takenBy) link = null;
     else if (ask) link = { text: 'Cancel', on: () => setAsk(null) };
     else if (job.state === 'up') link = { text: 'Take it back', on: () => takeBack(job) };
-    else if (sel && job.kind === 'fill') link = { text: 'Take this one off', on: () => removeOne(job, sel.i) };
+    else if (sel && heldBy(job, sel.i) && heldBy(job, sel.i) !== me) {
+      hint = `${short(heldBy(job, sel.i)!)}’s ${job.kind === 'fill' ? 'boulder' : 'section'}`;
+      if (data.admin && job.kind === 'strip') link = { text: 'Free it up', on: () => setAsk({ job: job.id, kind: 'give', i: sel.i }) };
+    } else if (sel && job.kind === 'fill') link = { text: 'Take this one off', on: () => removeOne(job, sel.i) };
     else if (sel) link = { text: 'Give up this section', on: () => (groupOf(job, sel.i).some((k) => started(job.spots[k]!)) ? setAsk({ job: job.id, kind: 'give', i: sel.i }) : giveUp(job, sel.i, true)) };
     else link = { text: job.kind === 'fill' ? 'Take them off' : 'Put climbs back', on: () => (job.spots.some(started) || others(job).length ? setAsk({ job: job.id, kind: 'back' }) : cancel(job)) };
     if (job.state === 'open' && !sel && !ask && !takenBy) hint = job.kind === 'fill' ? 'Tap bare wall to add more' : job.who.includes(null) ? 'Tap an open section to take it' : null;
     if (cutOff) hint = 'It went up before you finished. Take it back to keep setting.';
   } else {
-    status = 'Tap the first climb coming down';
-    hint = 'Or bare wall, to add a boulder';
+    status = MOCK && wall ? nameOf(cardAt ? cardOf.get(cardAt)!.wallId : wall) : 'Tap a climb to change or strip';
+    if (MOCK && wall) {
+      const on = cardAt ? cardOf.get(cardAt)!.wallId : wall;
+      const l = [...cardOf.values()].filter((c) => c.wallId === on);
+      const k = l.findIndex((c) => c.id === cardAt);
+      hint = cardAt ? `${flip ? l.length - k : k + 1} of ${l.length}` : `${climbs(l.length)}. Tap one`;
+    } else hint = 'Or bare wall, to add a boulder';
   }
   const lateHere = whole ? late.jobs.length > 0 : !!job && !sel && late.jobs.some((j) => j.id === job.id);
   const said = offline ? 'No connection. It’s saved here and sends when you’re back.' : (note ?? (lateHere ? late.text : hint));
@@ -660,21 +948,39 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       <div className="flex gap-2">{a}{b}</div>
     </div>
   );
-  const face = (g: number) => <span className="text-[17px] font-semibold tabular-nums"><span className="opacity-50">V</span>{g}</span>;
-  const gradeRow = <LensRow kind="grades" scroll={!desktop} barClass="vekt-glass g6-nav" itemW={desktop ? 46 : 38} selected={spot?.grade != null ? String(spot.grade) : null} items={GRADES.map((g) => ({ key: String(g), label: `V${g}`, face: face(g) }))} onPick={(g) => put({ grade: Number(g) })} />;
+  // A set goes up whole (owner, 2026-12-20): until every boulder has a grade and a color, Publish is grey with the reason over it.
+  const publishing = (j: SetterJob) => {
+    const ready = doneOf(j) === j.spots.length;
+    const why = ready ? null : whyNot(j, me, short);
+    const button = main(`Publish ${boulders(j.spots.length)}`, () => (why ? setNote(why) : publish(j)), ready || lateHere);
+    return why ? (
+      <div className="flex flex-col items-center gap-2">
+        <span data-why className="max-w-[calc(100vw-24px)] rounded-[18px] px-4 py-[9px] text-center text-[14px] leading-snug font-medium" style={{ background: '#1C1C20' }}>{why}</span>
+        {button}
+      </div>
+    ) : button;
+  };
+  const lit = picked ? own : spot;
+  const face = (g: number) => <span className="text-[19px] font-semibold tabular-nums"><span className="opacity-50">V</span>{g}</span>;
+  const gradeRow = <LensRow kind="grades" scroll={!desktop} barClass="vekt-glass g6-nav" height={ROW_H} itemW={desktop ? 50 : gradeW(innerWidth)} selected={lit?.grade != null ? String(lit.grade) : null} items={GRADES.map((g) => ({ key: String(g), label: `V${g}`, face: face(g) }))} onPick={(g) => put({ grade: Number(g) })} />;
+  // 50 wide on a computer: all fifteen fit beside the menu on a 1024 px screen.
   // On a phone the glass runs on past the edge of the screen, cut through a number, so it is plain there is more.
   const grades = desktop ? gradeRow : (
-    <div data-grade-scroll className="flex w-screen overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ paddingBlock: 20, marginBlock: -20 }}>
+    <div data-grade-scroll className="flex w-screen overflow-x-auto overscroll-x-contain px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ paddingBlock: 20, marginBlock: -20 }}>
       <div className="shrink-0">{gradeRow}</div>
-      <div aria-hidden className="w-3 shrink-0" />
+      <div aria-hidden className="w-2 shrink-0" />
     </div>
   );
-  const dot = (hex: string) => <span data-keep className="block size-[26px] rounded-full" style={{ background: holdLook(hex).background, boxShadow: `inset 0 0 0 1px ${holdLook(hex).edge}` }} />;
-  const colorRow = <LensRow kind="colors" barClass="vekt-glass g6-nav" itemW={desktop ? 48 : Math.min(44, Math.floor(362 / Math.max(1, colors.length)))} selected={spot?.colorId ?? null} items={colors.map((c) => ({ key: c.id, label: c.name, face: dot(c.hex) }))} onPick={(id) => put({ colorId: id })} />;
+  const colorW = desktop ? 52 : Math.min(44, Math.floor(352 / Math.max(1, colors.length)));
+  const dotW = Math.min(33, colorW - 10);
+  const dot = (hex: string) => <span data-keep className="block rounded-full" style={{ width: dotW, height: dotW, background: holdLook(hex).background, boxShadow: `inset 0 0 0 1px ${holdLook(hex).edge}` }} />;
+  const colorRow = <LensRow kind="colors" barClass="vekt-glass g6-nav" height={ROW_H} pad={11} itemW={colorW} selected={lit?.colorId ?? null} items={colors.map((c) => ({ key: c.id, label: c.name, face: dot(c.hex) }))} onPick={(id) => put({ colorId: id })} />;
 
   let bar: { key: string; node: ReactNode } | null = null;
-  if (!data) bar = null;
-  else if (marks.a) bar = marks.b && stretch.length ? { key: 'strip', node: main(`Strip ${climbs(stretch.length)}`, strip) } : null;
+  const slider = { key: 'boulder', node: <div data-mode={mode} key={mode}>{mode === 'grade' ? grades : colorRow}</div> };
+  if (!data || lift) bar = null;
+  else if (picked) bar = slider;
+  else if (marks.a) bar = stretch.length ? { key: 'strip', node: main(`Strip ${climbs(stretch.length)}`, strip) } : null;
   else if (adding) bar = { key: 'grade', node: grades };
   else if (takenBy && job && heldBy(job, takenBy.i) && heldBy(job, takenBy.i) !== me) {
     const g = groupOf(job, takenBy.i);
@@ -700,16 +1006,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         </div>
       ),
     };
-  } else if (sel && job && spot)
-    bar = {
-      key: 'boulder',
-      node: (
-        <div className="flex flex-col items-center gap-[10px]">
-          <Four job={job} is={groupOf(job, sel.i).filter((k) => heldBy(job, k) === me)} on={sel.i} hexOf={hexOf} pick={(i) => (i === sel.i ? setMode(mode === 'grade' ? 'color' : 'grade') : (choose(job, i), offScreen(job, i) && look(under(job, groupOf(job, i)), true)))} swap={(x, y) => swap(job, x, y)} />
-          <div data-mode={mode} key={mode}>{mode === 'grade' ? grades : colorRow}</div>
-        </div>
-      ),
-    };
+  } else if (sel && job && spot) bar = slider;
   else if (whole) bar = late.jobs[0] ? { key: 'late', node: main(`Open ${nameOf(wallsFor(late.jobs[0])[0]!)}`, () => openJob(late.jobs[0]!)) } : null;
   else if (job && job.state === 'open' && job.kind === 'strip' && !job.who.some(Boolean) && !job.spots.some(started))
     bar = {
@@ -726,11 +1023,25 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         </div>
       ),
     };
-  else if (job && job.state === 'open' && doneOf(job)) bar = { key: 'publish', node: main(`Publish ${boulders(doneOf(job))}`, () => (waiting(job).length ? setAsk({ job: job.id, kind: 'publish' }) : publish(job)), doneOf(job) === job.spots.length || lateHere) };
-  else if (job?.state === 'up')
-    bar = { key: 'again', node: main('Next area', () => (calm(), setCur(null), root.current?.querySelector<HTMLElement>('[data-control="whole-gym"]')?.click(), setWall(null)), false) };
+  else if (job && job.state === 'open') bar = { key: 'publish', node: publishing(job) };
+  else if (cardAt && belt) {
+    const c = cardOf.get(cardAt)!;
+    const fw = floor.walls.find((w) => w.id === c.wallId);
+    const known = fw?.climbs.find((k) => k.live === c.live);
+    const change = () => {
+      setInfo(false);
+      setEdited(false);
+      if (!isNew(c.id)) return setMarks(pick(line.byId.get(c.id)!));
+      const [jid, i] = parse(c.id);
+      choose(jobs.find((j) => j.id === jid)!, i);
+    };
+    bar = info
+      ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={viewOnly ? undefined : change} onClose={() => setInfo(false)} /> }
+      : { key: 'belt', node: <div style={{ width: root.current?.clientWidth ?? innerWidth }}><Belt key={cardRegion} cards={belt.cards} loop={belt.loop} at={cardAt} wide={(root.current?.clientWidth ?? innerWidth) >= 700} onAt={beltAt} onOpen={(id) => { setCard(id); setInfo(true); pressFeedback('tick'); }} /></div> };
+  }
   // A question waits over whatever else is open.
-  if (clearing) {
+  if (lift) bar = null;
+  else if (clearing) {
     const { ask: question, says, back } = resetWords(toClear);
     bar = {
       key: 'old',
@@ -752,15 +1063,16 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
           ? groupOf(job, ask.i).some((k) => started(job.spots[k]!))
             ? asks(`${boulders(groupOf(job, ask.i).filter((k) => started(job.spots[k]!)).length)} here. Leave for the next setter?`, main('Leave them', () => giveUp(job, ask.i, false)), main('Take them off', () => giveUp(job, ask.i, true), false))
             : asks(`Open ${short(heldBy(job, ask.i) ?? '')}’s section for someone else?`, main('Keep it', calm, false), main('Open it up', () => giveUp(job, ask.i, true)))
-          : ask.kind === 'publish'
-            ? asks(`${[...new Set(waiting(job))].map(short).join(' and ')} still ${new Set(waiting(job)).size === 1 ? 'has' : 'have'} ${waiting(job).length} to set`, main('Wait', () => setAsk(null)), main(`Publish ${doneOf(job)} now`, () => publish(job), false))
           : asks(job.spots.some(started) ? `${boulders(job.spots.filter(started).length)} already set will come off` : `${others(job).map(short).join(' and ')} ${others(job).length === 1 ? 'has' : 'have'} a section here`, main('Keep setting', () => setAsk(null), false), main(job.kind === 'strip' ? `Put ${job.down.length} back` : 'Take them off', () => cancel(job))),
     };
 
-  const top = whole && !desktop ? 64 : 14;
+  const lifted = lift ? drag.current?.from.tag : null;
+  const top = (whole && !desktop) || canOut ? 64 : 14;
   return (
-    <div ref={root} data-day-board data-job={job?.id ?? ''} className="absolute inset-0 overflow-hidden" onPointerDownCapture={(e) => { const r = root.current!.getBoundingClientRect(); tapped.current = [e.clientX - r.x, e.clientY - r.y]; }}>
+    <div ref={root} data-day-board data-far={far || undefined} data-job={job?.id ?? ''} className="absolute inset-0 overflow-hidden" onPointerDownCapture={(e) => { const r = root.current!.getBoundingClientRect(); tapped.current = [e.clientX - r.x, e.clientY - r.y]; touching.current = e.pointerType !== 'mouse'; }}>
       {/* An open wall's name would sit under the status line; you just tapped it, so it goes. */}
+      {/* On a phone, Back is the one way out of an open wall: the corner button stays in the page for Back to press, unseen. */}
+      {canOut && !desktop && <style>{'[data-day-board] [data-control="whole-gym"]{display:none!important}'}</style>}
       {wall && !far && <style>{`${line.walls.filter((w) => w.id === wall || job || marks.a).map((w) => `[data-setter-label="${w.id}"]`).join(',')}{display:none!important}`}</style>}
       <GymFloorMap
         floor={mapFloor}
@@ -790,12 +1102,39 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         selectedWallId={wall}
         alsoLit={wall ? new Set(climber.walls.map((w) => w.id)) : undefined}
         wallFocus={near}
+        onWhole={goHome}
+        outline={{ ids: new Set(job ? wallsFor(job) : wall ? [wall] : []), color: PINK }}
         wallInset={desktop ? DESK : PHONE}
         cornerTop={12}
+        hold={viewOnly ? undefined : hold}
+        onReady={(api) => (pan.current = api.panBy)}
         className="h-full"
       />
+      {lifted && (
+        // Under the finger, a size up and with a shadow; just over a fingertip, so the finger doesn't cover it.
+        <div ref={ghost} data-lifted-tag className="pointer-events-none absolute top-0 left-0 z-10" style={{ transform: 'translate(-200px, -200px)' }}>
+          <motion.div
+            initial={reduced ? false : { scale: 0.7 }}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 26 }}
+            className="absolute grid place-items-center font-semibold tabular-nums"
+            style={{ width: markWidth(LIFT_D), height: LIFT_D, left: -markWidth(LIFT_D) / 2, top: -LIFT_D / 2 - (touching.current ? 34 : 0), borderRadius: LIFT_D * 0.34, fontSize: LIFT_D * 0.44, background: holdLook(lifted.hex).background, color: holdLook(lifted.hex).color, boxShadow: '0 10px 22px rgb(0 0 0 / 0.55)' }}
+          >
+            {lifted.text}
+          </motion.div>
+        </div>
+      )}
+      {canOut && (
+        <div className="absolute top-[max(10px,env(safe-area-inset-top))] left-4 z-20">
+          <Glass className="grid size-11 place-items-center rounded-full">
+            <button type="button" data-zoom-out aria-label="Back to the whole gym" onClick={zoomOut} className="grid size-11 place-items-center rounded-full">
+              <RemixIcon name="arrowLeftS" className="size-6" />
+            </button>
+          </Glass>
+        </div>
+      )}
       {acts.length > 0 && !clearing && (
-        <button type="button" data-undo aria-label={`Undo ${acts.at(-1)!.text}`} onClick={undo} className="vekt-press absolute z-20 grid size-[44px] place-items-center rounded-full" style={{ top: 'calc(12px + env(safe-area-inset-top))', background: SOLID, color: INK, right: whole && !onDays ? 12 : 64 }}>
+        <button type="button" data-undo aria-label={`Undo ${acts.at(-1)!.text}`} onClick={undo} className="vekt-press absolute z-20 grid size-[44px] place-items-center rounded-full" style={{ top: 'calc(12px + env(safe-area-inset-top))', background: SOLID, color: INK, right: (whole && !onDays) || (canOut && !desktop) ? 12 : 64 }}>
           <RemixIcon name="arrowGoBack" className="size-[20px]" />
         </button>
       )}
@@ -812,21 +1151,16 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{link.text}</span>
           </button>
         )}
-        {whole && !plans && old.length > 0 && (
+        {whole && !viewOnly && !plans && old.length > 0 && (
           <button type="button" data-back data-old-plans onClick={() => void askOld()} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{`${old.length} old ${old.length === 1 ? 'plan' : 'plans'} to reset`}</span>
           </button>
-        )}
-        {whole && plans && (
-          <Link to={`/setter/${slug}/day/${date}`} search={{ board: 1 }} data-back className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
-            <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{plans}</span>
-          </Link>
         )}
       </motion.div>
       <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center pb-[max(22px,env(safe-area-inset-bottom))] ${whole && !desktop ? 'mb-[78px]' : ''}`}>
         <AnimatePresence mode="popLayout" initial={false}>
           {bar && (
-            <motion.div key={bar.key} data-bar={bar.key} className="pointer-events-auto" initial={{ opacity: 0, scale: reduced ? 1 : 0.94, y: reduced ? 0 : 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: reduced ? 1 : 0.94, transition: { duration: 0.1 } }} transition={{ type: 'spring', stiffness: 380, damping: 30 }}>
+            <motion.div key={bar.key} data-bar={bar.key} className="pointer-events-auto" initial={{ opacity: bar.key === 'belt' ? 1 : 0, scale: reduced ? 1 : bar.key === 'info' ? 0.6 : 0.94, y: reduced ? 0 : bar.key === 'belt' ? 150 : 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: reduced ? 1 : 0.94, transition: { duration: 0.1 } }} transition={{ type: 'spring', stiffness: 380, damping: 30 }}>
               {bar.node}
             </motion.div>
           )}
@@ -836,43 +1170,17 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   );
 }
 
+const none: Marks = { a: null, b: null };
 const NO_COLORS = new Map<string, SetterColor>();
 const DESK: [number, number, number, number] = [60, 130, 90, 180];
 const PHONE: [number, number, number, number] = [24, 130, 24, 220];
-
-/** The boulders in your hands, as the same tags the wall wears. Tap one to go to it, again to switch between grade and color; drag one onto another to swap them. */
-function Four({ job, is, on, hexOf, pick, swap }: { job: SetterJob; is: number[]; on: number; hexOf: Map<string, string>; pick: (i: number) => void; swap: (x: number, y: number) => void }) {
-  const [W, G] = [54, 8];
-  const moved = useRef(false);
-  return (
-    <div data-four className="flex" style={{ gap: G }}>
-      {is.map((i, n) => {
-        const s = job.spots[i]!;
-        const paint = s.colorId ? holdLook(hexOf.get(s.colorId) ?? '#888888') : null;
-        return (
-          <motion.button
-            key={s.id}
-            type="button"
-            data-tile={i}
-            aria-label={`Boulder ${n + 1}${s.grade === null ? '' : `, V${s.grade}`}`}
-            drag={s.grade !== null ? 'x' : false}
-            dragSnapToOrigin
-            dragElastic={0.1}
-            whileDrag={{ scale: 1.08, zIndex: 5 }}
-            onDragStart={() => (moved.current = true)}
-            onDragEnd={(_, e) => {
-              const to = Math.max(0, Math.min(is.length - 1, n + Math.round(e.offset.x / (W + G))));
-              if (to !== n) swap(i, is[to]!);
-              setTimeout(() => (moved.current = false), 50);
-            }}
-            onClick={() => !moved.current && pick(i)}
-            className="relative grid h-[44px] touch-none place-items-center text-[17px] font-semibold tabular-nums"
-            style={{ width: W, borderRadius: 14, background: paint?.background ?? '#1C1C20', color: paint?.color ?? INK, boxShadow: paint ? 'none' : `inset 0 0 0 1.5px ${PINK}`, outline: i === on ? `3px solid ${PINK}` : 'none', outlineOffset: 2 }}
-          >
-            {s.grade === null ? '' : `V${s.grade}`}
-          </motion.button>
-        );
-      })}
-    </div>
-  );
-}
+/** Near an edge of the screen a held climb slides the map along: how near and how far a frame, px, and after how long there. */
+const EDGE = 32;
+const EDGE_STEP = 7;
+const EDGE_WAIT_MS = 300;
+/** A held climb's height, px: a size up from the tags on the wall. */
+const LIFT_D = 34;
+/** The grade and color row: one height, so nothing moves when it swaps. */
+const ROW_H = 62;
+/** A grade's width on a phone: 50 px or a little more, so the edge of the screen (8 px margin, 7 px of bar) cuts through the middle of one. */
+const gradeW = (screen: number) => Math.floor((screen - 15) / (Math.floor((screen - 15) / 50 - 0.5) + 0.5));

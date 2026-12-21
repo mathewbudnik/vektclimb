@@ -389,7 +389,7 @@ export function LensRow({ kind, items, itemW, selected, onPick, carry, over, hei
           <div style={{ ...fill, borderRadius: H / 2, boxShadow: 'var(--g6-edge)', pointerEvents: 'none' }} />
           <div ref={figures} style={fill}>
             {items.map((it, i) => (
-              <div key={it.key} data-strip-item={it.key} aria-label={it.label} role="button" style={{ position: 'absolute', left: pad + i * itemW, top: (H - 44) / 2, width: itemW, height: 44, display: 'grid', placeItems: 'center', color: i === selIndex ? `var(--lens-on, ${accent})` : ink }}>
+              <div key={it.key} data-strip-item={it.key} data-on={i === selIndex || undefined} aria-label={it.label} role="button" style={{ position: 'absolute', left: pad + i * itemW, top: 5, width: itemW, height: H - 10, display: 'grid', placeItems: 'center', color: i === selIndex ? `var(--lens-on, ${accent})` : ink }}>
                 <span data-lens-face style={{ display: 'grid' }}>{it.face}</span>
               </div>
             ))}

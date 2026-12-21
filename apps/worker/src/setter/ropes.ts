@@ -5,6 +5,8 @@ import { Hono } from 'hono';
 import {
   anchorLayout,
   anchorOfPlace,
+  gymInfo,
+  isGymSlug,
   RopeRotationSchema,
   RouteFieldsSchema,
   StripAnchorsSchema,
@@ -31,24 +33,28 @@ export const ROPE_STRETCH = 2;
 export type WallRope = { id: string; kind: WallKind; layout: AnchorLayout | null; stretchSize: number; anchorStart: number | null; anchorEnd: number | null; places: number[] | null };
 export type WallRopeRow = { id: string; kind: string | null; anchor_start: number | null; anchor_end: number | null; anchor_places_json: string | null; stretch_size: number | null };
 
-export const toWallRope = (r: WallRopeRow): WallRope => {
+/** Whether a gym has rope walls at all (gyms.ts disciplines). Silver Street and Memorial are boulder only. */
+export const gymHasRopes = (slug: string): boolean => isGymSlug(slug) && gymInfo(slug).disciplines.includes('rope');
+
+/** A wall's kind and anchors. At a gym without ropes every wall is a boulder wall, whatever an old row says. */
+export const toWallRope = (r: WallRopeRow, hasRopes: boolean): WallRope => {
   const places = r.anchor_places_json ? (JSON.parse(r.anchor_places_json) as number[]) : null;
-  const kind: WallKind = r.kind === 'rope' ? 'rope' : 'boulder';
+  const kind: WallKind = hasRopes && r.kind === 'rope' ? 'rope' : 'boulder';
   return { id: r.id, kind, layout: kind === 'rope' ? anchorLayout(r.anchor_start, r.anchor_end, places) : null, stretchSize: r.stretch_size ?? DEFAULT_STRETCH, anchorStart: r.anchor_start, anchorEnd: r.anchor_end, places };
 };
-const WALL_ROPE_SQL = `SELECT w.id, coalesce(sw.kind, w.kind) AS kind, sw.anchor_start, sw.anchor_end, sw.anchor_places_json, sw.stretch_size
-  FROM walls w LEFT JOIN setter_walls sw ON sw.wall_id = w.id`;
+const WALL_ROPE_SQL = `SELECT w.id, coalesce(sw.kind, w.kind) AS kind, sw.anchor_start, sw.anchor_end, sw.anchor_places_json, sw.stretch_size, g.slug
+  FROM walls w JOIN gyms g ON g.id = w.gym_id LEFT JOIN setter_walls sw ON sw.wall_id = w.id`;
 
 /** Every wall of a gym with its kind and anchors, by id. */
 export async function gymWallRopes(db: D1Database, gymId: string): Promise<Map<string, WallRope>> {
-  const { results } = await db.prepare(`${WALL_ROPE_SQL} WHERE w.gym_id = ?`).bind(gymId).all<WallRopeRow>();
-  return new Map(results.map((r) => [r.id, toWallRope(r)]));
+  const { results } = await db.prepare(`${WALL_ROPE_SQL} WHERE w.gym_id = ?`).bind(gymId).all<WallRopeRow & { slug: string }>();
+  return new Map(results.map((r) => [r.id, toWallRope(r, gymHasRopes(r.slug))]));
 }
 
 /** One wall's kind and anchors. */
 export async function wallRope(db: D1Database, wallId: string): Promise<WallRope | null> {
-  const r = await db.prepare(`${WALL_ROPE_SQL} WHERE w.id = ?`).bind(wallId).first<WallRopeRow>();
-  return r ? toWallRope(r) : null;
+  const r = await db.prepare(`${WALL_ROPE_SQL} WHERE w.id = ?`).bind(wallId).first<WallRopeRow & { slug: string }>();
+  return r ? toWallRope(r, gymHasRopes(r.slug)) : null;
 }
 
 /**
@@ -135,10 +141,13 @@ ropeRoutes.put('/walls/:id/rope', async (c) => {
   if (!wall) return fail(c, 404, 'wall_not_found');
   await requireStaff(c, wall.gym_id, 'admin');
   const b = await body(c, WallRopeBodySchema);
-  const was = await wallRope(db, wall.id);
+  // Only the web hid the switch; a gym without ropes (Silver Street) once got a rope wall this way.
+  if (b.kind === 'rope' && !gymHasRopes(wall.slug)) return fail(c, 409, 'no_ropes');
+  // The stored kind, not the read one: an old rope row at a gym without ropes reads as boulder but still has a rope stretch.
+  const was = await db.prepare(`${WALL_ROPE_SQL} WHERE w.id = ?`).bind(wall.id).first<WallRopeRow>();
   // A rope wall's hand is always two routes, even when the wall was a rope wall before its anchors were set. Going back
   // to boulders gives round 2's four; a boulder wall keeps the stretch size it has.
-  const stretch = b.kind === 'rope' ? ROPE_STRETCH : was?.kind === 'boulder' ? was.stretchSize : DEFAULT_STRETCH;
+  const stretch = b.kind === 'rope' ? ROPE_STRETCH : was && was.kind !== 'rope' ? (was.stretch_size ?? DEFAULT_STRETCH) : DEFAULT_STRETCH;
   await db
     .prepare(
       `INSERT INTO setter_walls (wall_id, stretch_size, kind, anchor_start, anchor_end, anchor_places_json) VALUES (?, ?, ?, ?, ?, ?)

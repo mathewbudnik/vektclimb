@@ -22,7 +22,7 @@ const staffAs = async (name: string): Promise<Who> => {
   f.db.prepare('insert into setter_staff (id, gym_id, email, name, role, added_at) values (?, ?, ?, ?, ?, 0)').run(staffId, 'sst', s.email, name, 'setter');
   return { cookie: s.cookie, staffId };
 };
-const day = async (cookie = ownerCookie) => (await f.call('GET', `${API}/gyms/sst/day/${DATE}`, undefined, cookie)).json();
+const day = async (cookie = ownerCookie) => (await f.call('GET', `${API}/gyms/katy/day/${DATE}`, undefined, cookie)).json();
 const claim = (n: number, w: Who) => f.call('POST', `${API}/sets/${setId}/stretches/${n}/claim`, {}, w.cookie);
 const take = (id: string, stretch: number, pos: number, w: Who) => f.call('POST', `${API}/climbs/${id}/take`, { stretch, pos, tag: null }, w.cookie);
 type Climb = { id: string; colorId: string; grade: number; stretch: number | null; pos: number | null };
@@ -32,24 +32,26 @@ const poolRoute = (d: { walls: { id: string; set: { climbs: Climb[] } }[] }, nam
 
 beforeEach(async () => {
   f = setterFixture();
+  // Silver Street has no ropes (gyms.ts), so the fixture gym plays Katy, which does.
+  f.db.exec(`update gyms set slug = 'katy' where id = 'sst'`);
   ownerCookie = (await owner(f)).cookie;
   f.db.exec(`update walls set polyline_json = '[[0,0],[160,0]]', label_at_json = '[80,0]' where id in ('w1', 'w2')`);
   f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW})`);
   f.db.exec(`insert into climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, hold_color2, style_tags_json, is_feature)
     values ('c1', 's1', 'p1', 0, 10, 0, 'V4', 4, '#7f0f7e', '#7f0f7e', '[]', 0)`);
-  await f.call('POST', `${API}/gyms/sst/adopt`, {}, ownerCookie);
+  await f.call('POST', `${API}/gyms/katy/adopt`, {}, ownerCookie);
   f.db.exec(`update setter_sets set set_date = ${NOW - 30 * 86_400_000}`);
   for (const [name, hex] of [['Red', '#ee2222'], ['Orange', '#fd9827'], ['Green', '#22aa44'], ['Blue', '#376bfb'], ['Black', '#000000'], ['Yellow', '#fffd38']]) {
-    const list = await (await f.call('POST', `${API}/gyms/sst/colors`, { name, hex }, ownerCookie)).json();
+    const list = await (await f.call('POST', `${API}/gyms/katy/colors`, { name, hex }, ownerCookie)).json();
     col[name!] = list.find((c: { name: string }) => c.name === name).id;
   }
-  await f.call('POST', `${API}/gyms/sst/clashes`, { a: col.Red, b: col.Green }, ownerCookie);
+  await f.call('POST', `${API}/gyms/katy/clashes`, { a: col.Red, b: col.Green }, ownerCookie);
   const rope = await f.call('PUT', `${API}/walls/w1/rope`, { kind: 'rope', anchorStart: 1, anchorEnd: 8, places: null }, ownerCookie);
   expect(rope.status).toBe(200);
   // 12 routes on the rope wall: grades 5.9 (6) to 5.11a (11)
   const put = await f.call(
     'PUT',
-    `${API}/gyms/sst/day/${DATE}`,
+    `${API}/gyms/katy/day/${DATE}`,
     {
       walls: [
         {
@@ -75,7 +77,7 @@ beforeEach(async () => {
 
 describe('a rope wall', () => {
   it('is a rope wall with a stretch of two, and the read gives its anchors and blend group', async () => {
-    const r = await (await f.call('GET', `${API}/gyms/sst/ropes`, undefined, ownerCookie)).json();
+    const r = await (await f.call('GET', `${API}/gyms/katy/ropes`, undefined, ownerCookie)).json();
     expect(r.walls.find((w: { id: string }) => w.id === 'w1')).toEqual({ id: 'w1', kind: 'rope', anchorStart: 1, anchorEnd: 8, places: null, stretchSize: 2 });
     expect(r.walls.find((w: { id: string }) => w.id === 'w2')).toMatchObject({ kind: 'boulder', stretchSize: 4 });
     expect(r.blends).toEqual([[col.Orange, col.Red].sort()]);
@@ -101,7 +103,7 @@ describe('a rope wall', () => {
     expect((await take(poolRoute(d, 'Yellow', 10).id, 2, 1, ana)).status).toBe(200);
     d = await day();
     expect((await take(poolRoute(d, 'Green', 9).id, 0, 1, ben)).status).toBe(200);
-    const ropes = await (await f.call('GET', `${API}/gyms/sst/ropes`, undefined, ownerCookie)).json();
+    const ropes = await (await f.call('GET', `${API}/gyms/katy/ropes`, undefined, ownerCookie)).json();
     const placed = (await day()).walls[0].set.climbs.filter((c: Climb) => c.stretch !== null);
     expect(placed.map((c: Climb) => [c.stretch, c.pos, ropes.climbs[c.id].anchor]).sort()).toEqual([[0, 0, 1], [0, 1, 2], [2, 0, 4], [2, 1, 4]]);
   });
@@ -147,10 +149,10 @@ describe('a rope wall', () => {
     const r = d.walls[0].set.climbs[0];
     const res = await f.call('PUT', `${API}/climbs/${r.id}/route`, { anchor: 7, leadOnly: true }, ownerCookie);
     expect(res.status).toBe(200);
-    const ropes = await (await f.call('GET', `${API}/gyms/sst/ropes`, undefined, ownerCookie)).json();
+    const ropes = await (await f.call('GET', `${API}/gyms/katy/ropes`, undefined, ownerCookie)).json();
     expect(ropes.climbs[r.id]).toEqual({ anchor: 7, leadOnly: true });
     // a boulder wall's climb has no route fields (planning only w2 drops w1's plan, which this test no longer needs)
-    const boulder = await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [{ wallId: 'w2', distribution: [{ colorId: col.Red, counts: { '4': 1 } }] }] }, ownerCookie);
+    const boulder = await f.call('PUT', `${API}/gyms/katy/day/${DATE}`, { walls: [{ wallId: 'w2', distribution: [{ colorId: col.Red, counts: { '4': 1 } }] }] }, ownerCookie);
     const w2 = (await boulder.json()).walls.find((w: { id: string }) => w.id === 'w2').set.climbs[0];
     expect((await f.call('PUT', `${API}/climbs/${w2.id}/route`, { anchor: 1, leadOnly: false }, ownerCookie)).status).toBe(409);
   });
@@ -195,7 +197,7 @@ describe('publishing and stripping a rope set', () => {
   });
 
   it('a boulder wall still publishes V labels and numeric grades', async () => {
-    const put = await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [{ wallId: 'w2', distribution: [{ colorId: col.Red, counts: { '4': 1 } }] }] }, ownerCookie);
+    const put = await f.call('PUT', `${API}/gyms/katy/day/${DATE}`, { walls: [{ wallId: 'w2', distribution: [{ colorId: col.Red, counts: { '4': 1 } }] }] }, ownerCookie);
     const w2Set = (await put.json()).walls.find((w: { id: string }) => w.id === 'w2').set.id;
     await f.call('POST', `${API}/sets/${w2Set}/publish`, {}, ownerCookie);
     const r = f.db.prepare('select c.grade_label, c.grade_numeric from climbs c join setter_climbs sc on sc.live_climb_id = c.id where sc.set_id = ?').get(w2Set);
@@ -225,7 +227,7 @@ describe('publishing and stripping a rope set', () => {
 });
 
 describe('rotation for ropes', () => {
-  const dueWall = async (id: string) => (await (await f.call('GET', `${API}/gyms/sst/due`, undefined, ownerCookie)).json()).walls.find((w: { id: string }) => w.id === id);
+  const dueWall = async (id: string) => (await (await f.call('GET', `${API}/gyms/katy/due`, undefined, ownerCookie)).json()).walls.find((w: { id: string }) => w.id === id);
   const wallRead = async (id: string) => f.call('GET', `${API}/walls/${id}`, undefined, ownerCookie).then((r) => r.json());
 
   it('a rope wall aims for 12 weeks with a 16-week limit when the gym has set nothing; a boulder wall has no limit field', async () => {
@@ -239,20 +241,20 @@ describe('rotation for ropes', () => {
   });
 
   it('a head setter changes the gym’s rope aim and limit, and the limit can’t be below the aim', async () => {
-    expect((await f.call('PUT', `${API}/gyms/sst/rope-rotation`, { staleWeeksRope: 10, limitWeeksRope: 14 }, ownerCookie)).status).toBe(200);
+    expect((await f.call('PUT', `${API}/gyms/katy/rope-rotation`, { staleWeeksRope: 10, limitWeeksRope: 14 }, ownerCookie)).status).toBe(200);
     expect(await dueWall('w1')).toMatchObject({ rotationWeeks: 10, limitWeeks: 14 });
     expect((await day()).walls.find((w: { id: string }) => w.id === 'w1')).toMatchObject({ rotationWeeks: 10, limitWeeks: 14 });
     expect(await wallRead('w1')).toMatchObject({ rotationWeeks: 10, limitWeeks: 14 });
-    const ropes = await (await f.call('GET', `${API}/gyms/sst/ropes`, undefined, ownerCookie)).json();
+    const ropes = await (await f.call('GET', `${API}/gyms/katy/ropes`, undefined, ownerCookie)).json();
     expect([ropes.staleWeeksRope, ropes.limitWeeksRope]).toEqual([10, 14]);
-    expect((await f.call('PUT', `${API}/gyms/sst/rope-rotation`, { staleWeeksRope: 16, limitWeeksRope: 12 }, ownerCookie)).status).toBe(400);
-    expect((await f.call('PUT', `${API}/gyms/sst/rope-rotation`, { staleWeeksRope: 10, limitWeeksRope: 14 }, ana.cookie)).status).toBe(403);
+    expect((await f.call('PUT', `${API}/gyms/katy/rope-rotation`, { staleWeeksRope: 16, limitWeeksRope: 12 }, ownerCookie)).status).toBe(400);
+    expect((await f.call('PUT', `${API}/gyms/katy/rope-rotation`, { staleWeeksRope: 10, limitWeeksRope: 14 }, ana.cookie)).status).toBe(403);
   });
 
   it('the calendar’s due walls carry the limit too', async () => {
     // the sets went up 30 days ago: the boulder wall comes due in 26 days, the rope wall in 54 (calendar reads span 62 days at most)
     const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-    const cal = await f.call('GET', `${API}/gyms/sst/calendar?from=${iso(NOW - 86_400_000)}&to=${iso(NOW + 60 * 86_400_000)}`, undefined, ownerCookie).then((r) => r.json());
+    const cal = await f.call('GET', `${API}/gyms/katy/calendar?from=${iso(NOW - 86_400_000)}&to=${iso(NOW + 60 * 86_400_000)}`, undefined, ownerCookie).then((r) => r.json());
     const due = cal.days.flatMap((d: { dueWalls: { id: string }[] }) => d.dueWalls);
     expect(due.find((w: { id: string }) => w.id === 'w1')).toMatchObject({ rotationWeeks: 12, limitWeeks: 16 });
     expect(due.find((w: { id: string }) => w.id === 'w2')?.limitWeeks).toBeUndefined();
@@ -261,5 +263,38 @@ describe('rotation for ropes', () => {
   it('a slow rope wall with its own rotation of 0 is not rotated and has no limit to pass', async () => {
     expect((await f.call('PUT', `${API}/walls/w1/settings`, { rotationWeeks: 0, stretchSize: 2 }, ownerCookie)).status).toBe(200);
     expect(await dueWall('w1')).toMatchObject({ rotationWeeks: 0, limitWeeks: 0, daysLeft: null });
+  });
+});
+
+describe('a gym without ropes', () => {
+  // Silver Street is boulder only (gyms.ts); staging once saved one of its walls as a rope wall.
+  const asSilverStreet = () => f.db.exec(`update gyms set slug = 'sst' where id = 'sst'`);
+  const ropesRead = async () => (await f.call('GET', `${API}/gyms/sst/ropes`, undefined, ownerCookie)).json();
+
+  it('refuses to make a wall a rope wall at Silver Street (409 no_ropes) and changes nothing', async () => {
+    asSilverStreet();
+    const res = await f.call('PUT', `${API}/walls/w2/rope`, { kind: 'rope', anchorStart: 1, anchorEnd: 8, places: null }, ownerCookie);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('no_ropes');
+    expect(f.db.prepare(`select kind from setter_walls where wall_id = 'w2'`).get()?.kind ?? 'boulder').toBe('boulder');
+  });
+
+  it('still makes a rope wall at Katy, which has ropes', async () => {
+    const res = await f.call('PUT', `${API}/walls/w2/rope`, { kind: 'rope', anchorStart: 1, anchorEnd: 4, places: null }, ownerCookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id: 'w2', kind: 'rope', stretchSize: 2 });
+  });
+
+  it('reads an old rope row at Silver Street as a boulder wall, and setting it back to boulder gives a stretch of four', async () => {
+    asSilverStreet();
+    expect(f.db.prepare(`select kind from setter_walls where wall_id = 'w1'`).get()).toEqual({ kind: 'rope' });
+    const r = await ropesRead();
+    expect(r.walls.find((w: { id: string }) => w.id === 'w1')).toMatchObject({ kind: 'boulder' });
+    expect(r.climbs).toEqual({});
+    expect((await f.call('GET', `${API}/walls/w1`, undefined, ownerCookie).then((x) => x.json())).limitWeeks).toBeUndefined();
+    const back = await f.call('PUT', `${API}/walls/w1/rope`, { kind: 'boulder', anchorStart: null, anchorEnd: null, places: null }, ownerCookie);
+    expect(back.status).toBe(200);
+    expect(await back.json()).toMatchObject({ id: 'w1', kind: 'boulder', stretchSize: 4 });
+    expect(f.db.prepare(`select kind, stretch_size from setter_walls where wall_id = 'w1'`).get()).toEqual({ kind: 'boulder', stretch_size: 4 });
   });
 });

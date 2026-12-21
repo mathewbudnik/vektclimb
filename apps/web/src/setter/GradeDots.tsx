@@ -100,13 +100,13 @@ const shortLabel = (label: string) => label.replace(/^5\./, '');
  * `onSelect` the pills take no taps, so a tap on one reaches the drawing under it (placing a spot). With `grow` the
  * picked pill is drawn larger instead, and every pill keeps its full colour.
  */
-export function SpotPills({ dots, size, selectedId, grow = false, done, onSelect, chipWall }: { dots: readonly SpotDot[]; size: number; selectedId?: string | null; grow?: boolean; done?: ReadonlySet<string>; onSelect?: (id: string) => void; /** The pills are the map-first map's: each carries its wall and climb for the map's own tap. */ chipWall?: string }) {
+export function SpotPills({ dots, size, selectedId, grow = false, done, picked, onSelect, chipWall }: { dots: readonly SpotDot[]; size: number; selectedId?: string | null; grow?: boolean; done?: ReadonlySet<string>; /** Select mode: these carry the pink ring. */ picked?: ReadonlySet<string>; onSelect?: (id: string) => void; /** The pills are the map-first map's: each carries its wall and climb for the map's own tap. */ chipWall?: string }) {
   if (dots.length === 0) return null;
   const order = selectedId ? [...dots.filter((d) => d.id !== selectedId), ...dots.filter((d) => d.id === selectedId)] : dots;
   return (
     <g data-wall-dots pointerEvents={onSelect ? undefined : 'none'}>
       {order.map((d) => (
-        <DotMark key={d.id} dot={d} x={d.x} y={d.y} size={grow && d.id === selectedId ? size * 1.5 : size} faded={!grow && !!selectedId && d.id !== selectedId} on={!grow && d.id === selectedId} check={done?.has(d.id)} onSelect={onSelect} chipWall={chipWall} live={d.p} />
+        <DotMark key={d.id} dot={d} x={d.x} y={d.y} size={grow && d.id === selectedId ? size * 1.5 : size} faded={!grow && !!selectedId && d.id !== selectedId} on={picked ? picked.has(d.id) : !grow && d.id === selectedId} check={done?.has(d.id)} onSelect={onSelect} chipWall={chipWall} live={d.p} />
       ))}
     </g>
   );

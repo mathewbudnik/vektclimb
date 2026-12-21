@@ -158,7 +158,7 @@ export function layZones(cam: Cam, size: [number, number], secs: Section[], keep
 /** A setter's name goes into the drawing as plain text, never as markup. */
 const plain = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** The words and buttons that sit straight on the map; a name that would slide under one steps out of the way. */
-export const OVER_MAP = '[data-day-line],[data-note],[data-back],[data-undo],[data-control="whole-gym"]';
+export const OVER_MAP = '[data-day-line],[data-note],[data-back],[data-undo],[data-zoom-out],[data-control="whole-gym"]';
 
 const draw = (el: SVGSVGElement, cam: Cam, size: [number, number], secs: Section[], keep: Map<string, number>, pink: string, red: string) => {
   const { lines, plates } = layZones(cam, size, secs, keep);

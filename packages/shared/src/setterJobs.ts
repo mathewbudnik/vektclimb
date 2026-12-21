@@ -67,14 +67,27 @@ export const JobEditSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('claim'), section: z.number().int().min(0), spots: z.array(JobSpotSchema.pick({ id: true, grade: true, colorId: true })).max(PER_SECTION).optional() }),
   z.object({ op: z.literal('release'), section: z.number().int().min(0), clear: z.boolean() }),
   z.object({ op: z.literal('set'), id: Id, grade: JobGradeSchema.optional(), colorId: ColorId.optional() }),
-  /** `first`: what `a` held when they were swapped. A press sent twice finds something else there and changes nothing. */
-  z.object({ op: z.literal('swap'), a: Id, b: Id, first: JobSpotSchema.pick({ grade: true, colorId: true }) }),
   /** Only before anyone has started: the new count and where each boulder goes. */
   z.object({ op: z.literal('resize'), setters: z.number().int().min(1).max(20), spots: z.array(JobSpotSchema.extend({ id: z.uuid() })).min(1).max(MAX_JOB_SPOTS) }),
   z.object({ op: z.literal('add'), spot: JobSpotSchema.extend({ id: z.uuid() }), at: z.number().int().min(0).optional() }),
   z.object({ op: z.literal('remove'), id: Id }),
 ]);
 export type JobEdit = z.infer<typeof JobEditSchema>;
+
+/** POST /gyms/:slug/climbs/:id/set: a new grade or color for a climb that is up and not one of today's boulders. `id`: its climber-map id. */
+export const SetClimbSchema = z.object({ grade: JobGradeSchema.optional(), colorId: ColorId.optional() });
+export type SetClimb = z.infer<typeof SetClimbSchema>;
+
+/**
+ * One of two climbs trading places: a job's boulder (`job`, and the boulder's id) or any other climb that is up (`job`
+ * null, and its climber-map id), and the place it was picked up from. By that place a press sent twice changes nothing,
+ * and a climb someone else has moved since is left alone.
+ */
+export const SwapSideSchema = JobPlaceSchema.extend({ job: Id.nullable(), id: Id });
+export type SwapSide = z.infer<typeof SwapSideSchema>;
+/** POST /gyms/:slug/swap */
+export const SwapSchema = z.object({ a: SwapSideSchema, b: SwapSideSchema }).refine(({ a, b }) => a.id !== b.id, 'same');
+export type Swap = z.infer<typeof SwapSchema>;
 
 export type JobRefusal = 'taken' | 'not_yours' | 'started' | 'gone' | 'full';
 export type JobEdited = { doc: JobDoc } | { error: JobRefusal; holder?: string };
@@ -120,20 +133,10 @@ export function editJob(doc: JobDoc, e: JobEdit, me: string, admin = false): Job
     case 'set': {
       const i = at(e.id);
       if (i < 0) return { error: 'gone' };
-      if (!mine(i)) return refuse(i);
+      // Anyone on the crew: putting a grade right for someone never takes their section.
       const s = doc.spots[i]!;
       const now = { ...s, grade: e.grade === undefined ? s.grade : e.grade, colorId: e.colorId === undefined ? s.colorId : e.colorId };
       return { doc: { ...doc, spots: doc.spots.map((x, k) => (k === i ? now : x)) } };
-    }
-    case 'swap': {
-      const [a, b] = [at(e.a), at(e.b)];
-      if (a < 0 || b < 0) return { error: 'gone' };
-      if (!mine(a)) return refuse(a);
-      if (!mine(b)) return refuse(b);
-      const [x, y] = [doc.spots[a]!, doc.spots[b]!];
-      if (x.grade !== e.first.grade || x.colorId !== e.first.colorId) return { doc };
-      const put = (s: JobSpot, from: JobSpot) => ({ ...s, grade: from.grade, colorId: from.colorId });
-      return { doc: { ...doc, spots: doc.spots.map((s, k) => (k === a ? put(x, y) : k === b ? put(y, x) : s)) } };
     }
     case 'resize': {
       if (doc.kind !== 'strip') return { error: 'gone' };
@@ -157,4 +160,28 @@ export function editJob(doc: JobDoc, e: JobEdit, me: string, admin = false): Job
       return { doc: { ...doc, spots: doc.spots.filter((_, k) => k !== i), who: doc.who.filter((_, k) => k !== i) } };
     }
   }
+}
+
+const samePlace = (a: Pick<JobPlace, 'wallId' | 'order'>, b: Pick<JobPlace, 'wallId' | 'order'>) => a.wallId === b.wallId && a.order === b.order;
+/** How a swap finds its two climbs: as they were when picked up, traded already (a press sent twice), or moved by someone else. */
+export function swapStands(now: { a: Pick<JobPlace, 'wallId' | 'order'> | undefined; b: Pick<JobPlace, 'wallId' | 'order'> | undefined }, { a, b }: Swap): 'ready' | 'done' | 'moved' {
+  if (!now.a || !now.b) return 'moved';
+  if (samePlace(now.a, a) && samePlace(now.b, b)) return 'ready';
+  return samePlace(now.a, b) && samePlace(now.b, a) ? 'done' : 'moved';
+}
+/**
+ * The jobs' docs after two climbs trade places. A boulder is its id, grade and color, and those move together (its sends
+ * follow its id); the places stay where they are, and so does who has the section. Against a climb of no job, the job's
+ * boulder takes that climb's place.
+ */
+export function swapDocs<T extends Pick<JobDoc, 'spots'>>(docs: T[], { a, b }: Swap): T[] {
+  const spotOf = (id: string) => docs.flatMap((d) => d.spots).find((s) => s.id === id);
+  const [x, y] = [spotOf(a.id), spotOf(b.id)];
+  const boulder = (s: JobSpot) => ({ id: s.id, grade: s.grade, colorId: s.colorId });
+  const place = (p: SwapSide) => ({ wallId: p.wallId, order: p.order, pin: p.pin });
+  const now = (s: JobSpot): JobSpot => {
+    if (x && y) return s === x ? { ...s, ...boulder(y) } : s === y ? { ...s, ...boulder(x) } : s;
+    return s === x ? { ...s, ...place(b) } : s === y ? { ...s, ...place(a) } : s;
+  };
+  return docs.map((d) => (d.spots.some((s) => s === x || s === y) ? { ...d, spots: d.spots.map(now) } : d));
 }
