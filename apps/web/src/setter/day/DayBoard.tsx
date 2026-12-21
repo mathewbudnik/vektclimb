@@ -12,7 +12,7 @@ import { ClimbRows } from '../../map/ClimbRows';
 import type { MapOverlay } from '../../map/GymMap';
 import { holdLook } from '../../map/holdLook';
 import type { LeftClimb } from '../../map/leftClimbs';
-import { liveAttrs, screenOf } from '../../map/liveOverlay';
+import { liveAttrs, screenOf, type Cam } from '../../map/liveOverlay';
 import { markWidth, type Placed } from '../../map/rowLayout';
 import { resetWords } from '../board/ResetPlan';
 import { liftTarget } from '../board/useLift';
@@ -106,7 +106,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   /** A climb held off the wall, the one it would trade places with, and whether that one can't. */
   const [lift, setLift] = useState<{ id: string; to: string | null; no: boolean } | null>(null);
   const [wall, setWall] = useState<string | null>(null);
-  const [near, setNear] = useState<{ points: Pt[]; atLeast: number; angle: number; n: number } | null>(null);
+  const [near, setNear] = useState<{ points: Pt[]; atLeast: number; angle?: number; n: number } | null>(null);
   const [takenBy, setTakenBy] = useState<Sel | null>(null);
   const [cur, setCur] = useState<string | null>(null);
   const [selected, setSel] = useState<Sel | null>(null);
@@ -266,19 +266,62 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   // The last of the crew finished (or someone published) while it asked whether to wait: nothing left to ask.
 
   // ----- the camera: it moves when you open something, then it is yours -----
+  /** The turn the map itself last made: anything past it is theirs. */
+  const aimed = useRef(0);
+  /** The camera as it stands this frame, mid-glide too: `over` is only where it last came to rest. */
+  const camNow = useRef<{ from: MapOverlay['live']; at: Cam; rest: Cam['view'] } | null>(null);
+  const seeLive = (o: MapOverlay) => {
+    const at = { view: o.view, angle: o.angle };
+    // Drawn again part way through a glide, `o` still holds the last rest: only a new rest counts.
+    if (camNow.current?.from === o.live && camNow.current.rest === o.view) return;
+    if (camNow.current?.from === o.live) Object.assign(camNow.current, { at, rest: o.view });
+    else {
+      const mine = (camNow.current = { from: o.live, at, rest: o.view });
+      o.live.subscribe(({ cam }) => {
+        mine.at = cam;
+        if (import.meta.env.DEV) (window as unknown as { cam: Cam }).cam = cam;
+      });
+    }
+    if (import.meta.env.DEV) (window as unknown as { cam: Cam }).cam = at;
+  };
   /** The smallest turn, either way, that shows these bits of wall well enough to work on. None if they already are. */
   const facingAngle = (list: Part[]) => {
     const long = (p: Part) => line.faces.get(p.wallId)!.length * (p.to - p.from);
     const all = list.reduce((s, p) => s + long(p), 0) || 1;
     const score = (a: number) => list.reduce((s, p) => s + squareness(line.faces.get(p.wallId)!, a, p.from, p.to) * long(p), 0) / all;
     const seen = (a: number) => list.reduce((s, p) => s + seenOf(line.faces.get(p.wallId)!, a, p.from, p.to) * long(p), 0) / all;
-    const from = over.current?.angle ?? 0;
+    const from = camNow.current?.at.angle ?? 0;
     const turns = Array.from({ length: 121 }, (_, i) => from + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 60);
     // Every boulder in sight first, then square enough to read; the nearest such turn wins.
     const most = Math.max(...turns.map(seen)) - 0.02;
     const good = turns.filter((a) => seen(a) >= most);
     const enough = Math.min(0.6, 0.9 * Math.max(...good.map(score)));
-    return good.find((a) => score(a) >= enough) ?? from;
+    // Of those, the first where the whole stretch fits on screen with its grades readable; else the one that comes nearest to it.
+    const clear = good.filter((a) => score(a) >= enough);
+    let best = clear[0] ?? from;
+    let least = Infinity;
+    for (const a of clear.filter((_, i) => i % 4 === 0)) {
+      const over = closeAt(list, a) / fitAt(list, a);
+      if (over <= 1) return a;
+      if (over < least - 0.05) [best, least] = [a, over];
+    }
+    return best;
+  };
+  /** The zoom that fits this stretch in the free part of the screen, and the one its grades need to be readable. */
+  const spread = (list: Part[], angle: number) => {
+    const at = list.flatMap((p) => lineOf(line.faces.get(p.wallId)!, p.from, p.to)).map((q) => screenOf({ view: { k: 1, x: 0, y: 0 }, angle }, [q[0], q[1], 0]));
+    const [xs, ys] = [at.map((q) => q[0]), at.map((q) => q[1])];
+    return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] as const;
+  };
+  const fitAt = (list: Part[], angle: number) => {
+    const [w, h] = spread(list, angle);
+    const [sw, sh] = over.current?.size ?? [390, 844];
+    const inset = desktop ? DESK : PHONE;
+    return Math.min((sw - inset[0] - inset[2]) / (w || 1), (sh - inset[1] - inset[3]) / (h || 1));
+  };
+  const closeAt = (list: Part[], angle: number) => {
+    const need = needAt.current(angle);
+    return Math.max(...list.map((p) => need.get(p.wallId)?.k19 ?? 1.5));
   };
   const look = (bits: Part[], fits = false) => {
     const some = bits.filter((p) => line.faces.get(p.wallId)?.segs.length);
@@ -286,10 +329,38 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     // A bit of wall too short to place in the gym shows some wall either side of it.
     const list = some.length > 1 ? some : some.map((p) => { const pad = Math.max(0, 0.4 - (p.to - p.from)) / 2; return { ...p, from: Math.max(0, p.from - pad), to: Math.min(1, p.to + pad) }; });
     const angle = facingAngle(list);
-    const room = needAt.current(angle);
-    setNear({ points: list.flatMap((p) => lineOf(line.faces.get(p.wallId)!, p.from, p.to)), atLeast: fits ? 1.5 : Math.min(5.5, Math.max(...list.map((p) => room.get(p.wallId)?.k19 ?? 1.5))), angle, n: ++glides.current });
+    // This turn is the map's, not theirs.
+    if (gymAngle.current !== undefined && camNow.current) gymAngle.current += camNow.current.at.angle - aimed.current;
+    aimed.current = angle;
+    setNear({ points: list.flatMap((p) => lineOf(line.faces.get(p.wallId)!, p.from, p.to)), atLeast: fits ? 1.5 : Math.min(5.5, closeAt(list, angle)), angle, n: ++glides.current });
     setWall(list[0]!.wallId);
   };
+  /** The way the whole gym was facing when they went in, plus any turn of their own since: going back out keeps to it. */
+  const gymAngle = useRef<number | undefined>(undefined);
+  const goHome = () => setNear({ points: [], atLeast: 0, angle: gymAngle.current === undefined || !camNow.current ? undefined : gymAngle.current + camNow.current.at.angle - aimed.current, n: ++glides.current });
+  /** Brings one climb into sight above the belt, with as much of its zone as fits. Already in sight: the map stays put. */
+  const reach = (p: Place) => {
+    const f = line.faces.get(p.wallId);
+    const o = over.current;
+    if (!f || !o || !camNow.current) return;
+    const inSight = (a: number) => seenOf(f, a, Math.max(0, p.u - 0.03), Math.min(1, p.u + 0.03)) >= 0.5;
+    // Another zone comes into view whole, not hanging off the edge.
+    const there = Array.from({ length: 11 }, (_, i) => i / 10).filter((u) => !offScreen({ wallId: p.wallId, u }, 0, 200)).length;
+    if (inSight(camNow.current.at.angle) && !offScreen(p, 30, 230) && (p.wallId === wall || there >= 8)) return setWall(p.wallId);
+    const bits = [1, 0.7, 0.5, 0.4].map((w): Part => { const from = Math.max(0, Math.min(1 - w, p.u - w / 2)); return { wallId: p.wallId, from, to: from + w }; });
+    const fits = bits.find((b) => {
+      const angle = facingAngle([b]);
+      return inSight(angle) && closeAt([b], angle) <= fitAt([b], angle) * 1.05;
+    });
+    look([fits ?? bits.at(-1)!]);
+  };
+  // Pinched all the way out: nothing is open any more, so nothing old is waiting when the next zone opens.
+  useEffect(() => {
+    if (!far) return;
+    setCard(null);
+    setInfo(false);
+    setWall(null);
+  }, [far]);
   /** The bits of wall under some of a job's boulders. */
   const under = (j: SetterJob, is: number[]): Part[] => {
     const at = placesFor(line, j);
@@ -298,16 +369,18 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     return [...by].map(([wallId, us]) => ({ wallId, from: Math.max(0, Math.min(...us) - 0.06), to: Math.min(1, Math.max(...us) + 0.06) }));
   };
   /** Off the screen, or under the row at the foot. */
-  const offScreen = (p: Place | undefined) => {
+  const offScreen = (p: Place | undefined, side = 10, foot = 150) => {
     const o = over.current;
     const q = p && lineOf(line.faces.get(p.wallId)!, p.u, Math.min(1, p.u + 1e-3))[0];
-    if (!o || !q) return false;
-    const s = screenOf({ view: o.view, angle: o.angle }, [q[0], q[1], 0]);
-    return s[0] < 10 || s[0] > o.size[0] - 10 || s[1] < 90 || s[1] > o.size[1] - 150;
+    if (!o || !q || !camNow.current) return false;
+    const s = screenOf(camNow.current.at, [q[0], q[1], 0]);
+    return s[0] < side || s[0] > o.size[0] - side || s[1] < 90 || s[1] > o.size[1] - foot;
   };
   const calm = () => (clearTimeout(timer.current), setTakenBy(null), setSel(null), setAsk(null), setAdding(null));
   const openJob = (j: SetterJob, wallId = wallsFor(j)[0]!) => {
     calm();
+    setCard(null);
+    setInfo(false);
     setCur(j.id);
     const parts = partsFor(line, j);
     look(parts.length ? parts : [{ wallId, from: 0, to: 1 }]);
@@ -317,6 +390,8 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     const j = marks.a ? undefined : [...jobs].reverse().find((x) => x.state === 'open' && wallsFor(x).includes(id));
     if (j) return openJob(j, id);
     calm();
+    setCard(null);
+    setInfo(false);
     setCur(null);
     look([{ wallId: id, from: 0, to: 1 }]);
   };
@@ -346,13 +421,13 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     setInfo(false);
     pressFeedback('tick');
     if (!cardAt || regionOf.get(cardOf.get(cardAt)!.wallId) !== regionOf.get(c.wallId)) {
-      const o = over.current;
+      const o = camNow.current?.at;
       const f = line.faces.get(c.wallId);
-      const x = (u: number) => { const q = lineOf(f!, u, u + 1e-3)[0]!; return screenOf({ view: o!.view, angle: o!.angle }, [q[0], q[1], 0])[0]; };
+      const x = (u: number) => { const q = lineOf(f!, u, u + 1e-3)[0]!; return screenOf(o!, [q[0], q[1], 0])[0]; };
       setFlip(!!o && !!f && x(0.02) > x(0.97));
     }
     setCard(id);
-    if (c.wallId !== wall) setWall(c.wallId);
+    reach(c);
   };
   const tapClimb = (id: string) => {
     if (id === 'add') return setAdding(null);
@@ -671,18 +746,15 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const beltAt = (id: string, settled: boolean) => {
     setCard(id);
     if (!settled) return;
-    const c = cardOf.get(id)!;
-    const u = c.u;
-    const f = line.faces.get(c.wallId);
-    const hidden = !!f && !!over.current && seenOf(f, over.current.angle, Math.max(0, u - 0.03), Math.min(1, u + 0.03)) < 0.5;
-    if (hidden || offScreen({ wallId: c.wallId, u })) look([{ wallId: c.wallId, from: 0, to: 1 }]);
-    else if (c.wallId !== wall) setWall(c.wallId);
+    reach(cardOf.get(id)!);
   };
   const pill = desktop ? { min: 18, max: 26 } : { min: 13, max: 24 };
   // ----- the map layer -----
   const layer = (o: MapOverlay) => {
     over.current = o;
+    seeLive(o);
     const whole = o.level === 'gym';
+    if (whole) gymAngle.current = aimed.current = o.angle;
     if (whole !== far) requestAnimationFrame(() => setFar(whole));
     const list = line.walls.map((w) => {
       const all = line.on(w.id);
@@ -793,7 +865,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const whole = (far || !wall) && !marks.a && !sel && !ask && !adding && !takenBy && !clearing;
   useEffect(() => onOpen(!whole), [whole, onOpen]);
   // Out to the whole gym, as the corner button does; the tab bar and gym chip come back. No work changes.
-  const zoomOut = () => (calm(), setCard(null), setInfo(false), picked && setMarks(none), setCur(null), root.current?.querySelector<HTMLElement>('[data-control="whole-gym"]')?.click(), setWall(null));
+  const zoomOut = () => (calm(), setCard(null), setInfo(false), picked && setMarks(none), setCur(null), goHome(), setWall(null));
   // Marking a stretch and clearing old plans have their own way out (Start over, Cancel).
   const canOut = !whole && (!marks.a || !!picked) && !clearing;
   let status: string;
@@ -1010,6 +1082,8 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
         selectedWallId={wall}
         alsoLit={wall ? new Set(climber.walls.map((w) => w.id)) : undefined}
         wallFocus={near}
+        onWhole={goHome}
+        outline={{ ids: new Set(job ? wallsFor(job) : wall ? [wall] : []), color: PINK }}
         wallInset={desktop ? DESK : PHONE}
         cornerTop={12}
         hold={hold}

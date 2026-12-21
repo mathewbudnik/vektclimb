@@ -15,7 +15,7 @@
 // that renders: a pan or a pinch writes one transform on the drawing (and a scale on each name and dot, so they hold
 // their size on screen), a turn writes the new corner points straight into the SVG once a frame, and React redraws only
 // when the map comes to rest, to place the names afresh.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useQuery } from '@tanstack/react-query';
 import { buildFaces, projector, wallParts, type Face } from '@vekt/geometry';
@@ -102,6 +102,10 @@ type Props = {
   onReady?: (api: { panBy(dx: number, dy: number): [number, number] }) => void;
   /** Map-first: press and hold on a climb of `layer`'s (map/GymMap.tsx `hold`). Left out: no hold. */
   hold?: ComponentProps<typeof GymMap>['hold'];
+  /** Zones to draw a line round, and its color: where you are working. */
+  outline?: { ids: ReadonlySet<string>; color: string };
+  /** The whole-gym button hands over to the caller, which sends the camera through `wallFocus`. */
+  onWhole?: () => void;
   /** The map board: walls lit with the picked wall (the day's other zones in its structure, opened together). */
   alsoLit?: ReadonlySet<string>;
   /** Map-first: how far down the whole-gym button sits, px, clear of the screen's corner controls; the turn buttons go under it. */
@@ -693,7 +697,46 @@ function LitFaces({ o, litIds, dim, selectedWallId }: { o: MapOverlay; litIds: R
   );
 }
 
-function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN, alsoLit, cornerTop, hold }: Props & { climber: GymPayload }) {
+/** A line round the zones being worked on, in one shape, going behind whatever stands in front, with a light wash on their faces. */
+function ZoneOutline({ o, ids, color }: { o: MapOverlay; ids: ReadonlySet<string>; color: string }) {
+  const id = useId();
+  const line = useRef<SVGPathElement>(null);
+  const cut = useRef<SVGPathElement>(null);
+  const wash = useRef<SVGPathElement>(null);
+  const now = useRef(ids);
+  now.current = ids;
+  const draw = useCallback((painted: PlacedWall[], view: View) => {
+    const [own, over, faces]: [string[], string[], string[]] = [[], [], []];
+    for (const w of painted) {
+      const mine = now.current.has(w.wall.id);
+      if (!mine && !own.length) continue; // painted first, so behind
+      for (const f of w.faces) {
+        if (f.hidden) continue;
+        const d = `M${f.pts.map((p) => toScreen(view, p).map((n) => n.toFixed(1)).join(' ')).join('L')}Z`;
+        over.push(d);
+        if (mine) own.push(d);
+        if (mine && !f.cap) faces.push(d);
+      }
+    }
+    line.current?.setAttribute('d', own.join(''));
+    cut.current?.setAttribute('d', over.join(''));
+    wash.current?.setAttribute('d', faces.join(''));
+  }, []);
+  useLayoutEffect(() => draw(o.painted, o.view));
+  useEffect(() => o.live.subscribe(({ cam, painted }) => draw(painted(), cam.view)), [o.live, draw]);
+  return (
+    <svg aria-hidden="true" data-zone-outline={[...ids].join(' ')} className="pointer-events-none absolute inset-0 size-full">
+      <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width={o.size[0]} height={o.size[1]}>
+        <rect width={o.size[0]} height={o.size[1]} fill="#fff" />
+        <path ref={cut} fill="#000" />
+      </mask>
+      <path ref={wash} fill={color} fillOpacity={0.12} />
+      <path ref={line} mask={`url(#${id})`} fill="none" stroke={color} strokeWidth={6} strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN, alsoLit, cornerTop, hold, outline, onWhole }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
   // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
   // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
@@ -728,7 +771,20 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
   const was = useRef<string | null>(null);
   const part = useRef(wallFocus);
   part.current = wallFocus;
+  // With a numbered `wallFocus` the camera moves for each new number and for nothing else: not for another wall being
+  // the picked one (it flew back to the last wall framed), nor for a re-read of the gym or the browser's bar sliding away.
+  const told = useRef<number | undefined>(undefined);
   useEffect(() => {
+    const to = part.current;
+    if (to?.n !== undefined) {
+      const m = api.current;
+      if (!m || !size || told.current === to.n) return;
+      told.current = to.n;
+      const base = payload.walls[0];
+      if (!to.points.length) return m.home(true, to.angle);
+      if (base) m.toWalls([{ ...base, polyline: to.points, parts: null, prism: { ...base.prism, height: 0 } }], wallInset ? [wallInset[0], wallInset[1], size[0] - wallInset[2], size[1] - wallInset[3]] : [28, 64, size[0] - 28, size[1] - 28], to.atLeast, { angle: to.angle, nearer: true });
+      return;
+    }
     const before = was.current;
     was.current = selectedWallId;
     const m = api.current;
@@ -776,6 +832,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     const anyLit = litIds.size > 0 && litIds.size < walls.length;
     return (
       <>
+        {outline && outline.ids.size > 0 && <ZoneOutline o={o} ids={outline.ids} color={outline.color} />}
         {anyLit && <LitFaces o={o} litIds={litIds} dim={dim} selectedWallId={selectedWallId} />}
         {/* On the map board an opened wall needs no names: its chip in the corner says which it is (owner 2026-12-17). */}
         {layout.labels.filter(() => !(nameTag && selectedWallId)).map(({ id, at, lines, short }) => {
@@ -868,7 +925,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
             exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.1 } }}
             transition={{ duration: reduced ? 0 : 0.25 }}
           >
-            <GlassButton data-control="whole-gym" aria-label="Whole gym" onClick={() => api.current?.home(part.current?.n !== undefined)} className="size-11 text-fg">
+            <GlassButton data-control="whole-gym" aria-label="Whole gym" onClick={() => (onWhole ? onWhole() : api.current?.home(part.current?.n !== undefined))} className="size-11 text-fg">
               <RemixIcon name="fit" className="size-[22px]" />
             </GlassButton>
           </motion.div>
