@@ -40,9 +40,13 @@
   opacity: 0 !important;
   pointer-events: none !important;
 }
-/* A wall's name on the whole gym is a fingertip to tap, 44 px at least, its words still sitting on the wall. */
-[data-day-board] [data-setter-label] {
+/* A wall's name on the whole gym is a fingertip to tap, 44 px at least, round its words, which stay where they were
+   (the box reaches 12 px below the name's foot, its padding keeping the words up). Only on the whole gym: closer in, the
+   names must not take taps meant for bare wall. */
+[data-day-board][data-far] [data-setter-label] {
   min-width: 44px;
   min-height: 44px;
   justify-content: flex-end;
+  margin-top: 12px;
+  padding-bottom: 16px;
 }

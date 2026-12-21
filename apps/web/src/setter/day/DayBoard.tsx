@@ -668,13 +668,22 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     </div>
   );
   // A set goes up whole (owner, 2026-12-20): until every boulder has a grade and a color, Publish is grey with the reason over it.
-  const publishing = (j: SetterJob) => {
+  /** `fixed`: in a boulder's panel the reason keeps one height, there or not, so the panel's top row (Done) never moves. */
+  const publishing = (j: SetterJob, fixed = false) => {
     const ready = doneOf(j) === j.spots.length;
     const why = ready ? null : whyNot(j, me, short);
     const button = main(`Publish ${boulders(j.spots.length)}`, () => (why ? setNote(why) : publish(j)), ready || lateHere);
-    return why ? (
+    const said = why && (
+      <span data-why className={`max-w-[calc(100vw-24px)] rounded-[18px] px-4 text-center font-medium ${fixed ? 'line-clamp-2 py-[5px] text-[13px] leading-tight' : 'py-[9px] text-[14px] leading-snug'}`} style={{ background: '#1C1C20' }}>{why}</span>
+    );
+    return fixed ? (
       <div className="flex flex-col items-center gap-2">
-        <span data-why className="max-w-[calc(100vw-24px)] rounded-[18px] px-4 py-[9px] text-center text-[14px] leading-snug font-medium" style={{ background: '#1C1C20' }}>{why}</span>
+        <div className="flex h-[42px] items-center">{said}</div>
+        {button}
+      </div>
+    ) : said ? (
+      <div className="flex flex-col items-center gap-2">
+        {said}
         {button}
       </div>
     ) : button;
@@ -736,7 +745,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
           </div>
           <Four job={job} is={mine} on={sel.i} hexOf={hexOf} pick={(i) => i !== sel.i && (choose(job, i), offScreen(job, i) && look(under(job, groupOf(job, i)), true))} swap={(x, y) => swap(job, x, y)} />
           {picker}
-          {job.state === 'open' && publishing(job)}
+          {job.state === 'open' && publishing(job, true)}
         </div>
       ),
     };
@@ -786,7 +795,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
 
   const top = (whole && !desktop) || canOut ? 64 : 14;
   return (
-    <div ref={root} data-day-board data-job={job?.id ?? ''} className="absolute inset-0 overflow-hidden" onPointerDownCapture={(e) => { const r = root.current!.getBoundingClientRect(); tapped.current = [e.clientX - r.x, e.clientY - r.y]; }}>
+    <div ref={root} data-day-board data-far={far || undefined} data-job={job?.id ?? ''} className="absolute inset-0 overflow-hidden" onPointerDownCapture={(e) => { const r = root.current!.getBoundingClientRect(); tapped.current = [e.clientX - r.x, e.clientY - r.y]; }}>
       {/* An open wall's name would sit under the status line; you just tapped it, so it goes. */}
       {/* On a phone, Back is the one way out of an open wall: the corner button stays in the page for Back to press, unseen. */}
       {canOut && !desktop && <style>{'[data-day-board] [data-control="whole-gym"]{display:none!important}'}</style>}

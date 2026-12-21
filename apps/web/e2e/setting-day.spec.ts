@@ -16,7 +16,8 @@ const COLORS = [
 ];
 
 /** `race`: Kai takes the section a moment before this phone's tap lands. `crew`: run once, on the next check for news, as another phone's change. */
-async function serve(page: Page, opts: { race?: boolean; crew?: ((jobs: SetterJob[]) => void) | undefined; old?: ResetWall[]; sent?: ResetPlan[] } = {}) {
+async function serve(page: Page, opts: { race?: boolean; crew?: ((jobs: SetterJob[]) => void) | undefined; old?: ResetWall[]; sent?: ResetPlan[]; colors?: typeof COLORS } = {}) {
+  const colors = opts.colors ?? COLORS;
   let old = opts.old ?? [];
   const jobs: SetterJob[] = [];
   let rev = 0;
@@ -28,11 +29,11 @@ async function serve(page: Page, opts: { race?: boolean; crew?: ((jobs: SetterJo
     const url = new URL(r.request().url());
     const path = url.pathname.replace('/api/setter', '');
     if (path === '/me') return r.fulfill(json({ email: 'me@vekt.test', gyms: [{ slug: 'sst', name: 'Silver Street', role: 'setter' }] }));
-    if (path === '/gyms/sst') return r.fulfill(json({ slug: 'sst', name: 'Silver Street', role: 'setter', runByVekt: true, staleWeeks: 6, walls: [], colors: COLORS, staff: [] }));
+    if (path === '/gyms/sst') return r.fulfill(json({ slug: 'sst', name: 'Silver Street', role: 'setter', runByVekt: true, staleWeeks: 6, walls: [], colors, staff: [] }));
     if (path === '/gyms/sst/floor') return r.fulfill(json(floor));
     if (path === '/gyms/sst/ropes') return r.fulfill(json({ staleWeeksRope: null, limitWeeksRope: null, walls: [], blends: [], climbs: {} }));
     if (path === '/gyms/sst/due') return r.fulfill(json({ today: DATE, over: 0, day: null, walls: [] }));
-    if (path === `/gyms/sst/day/${DATE}`) return r.fulfill(json({ date: DATE, rev: 'd', me: 'me', targets: null, maxGrade: 10, walls: [], clashes: [], staff: [], names: {}, warnings: [], colors: COLORS }));
+    if (path === `/gyms/sst/day/${DATE}`) return r.fulfill(json({ date: DATE, rev: 'd', me: 'me', targets: null, maxGrade: 10, walls: [], clashes: [], staff: [], names: {}, warnings: [], colors }));
     if (path === '/gyms/sst/plans/reset') {
       if (r.request().method() === 'POST') {
         const b = r.request().postDataJSON() as ResetPlan;
@@ -102,6 +103,7 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   await expect(page.locator('[data-bar="boulder"] [data-why]')).toHaveText('You have 4 left to set, 2 boulders not claimed yet');
   await page.locator('[data-bar] [aria-label="V3"]').first().click();
   await expect(says).toHaveText('Boulder 1: pick a color');
+  if (process.env.DAY_SHOTS) await page.screenshot({ path: `${process.env.DAY_SHOTS}/${test.info().project.name}-boulder-selected.png` });
   // Grade and color sit together: picking a grade leaves the grades up, with the colors under them.
   await expect(page.locator('[data-bar] [aria-label="V12"]')).toBeVisible();
   await expect(page.locator('[data-bar] [aria-label="Blue"]')).toBeVisible();
@@ -169,6 +171,7 @@ test('Publish waits for Kai: grey and says Kai has 2 left, then goes up once Kai
   await expect(line(page)).toHaveText('Stripped 6, 4 of 6 set', { timeout: 15_000 });
   await expect(page.locator('[data-why]')).toHaveText('Kai has 2 left to set');
   await page.getByRole('button', { name: 'Publish 6 boulders' }).click();
+  await expect(page.locator('[data-note]')).toHaveText('Kai has 2 left to set');
   expect(jobs[0]!.state).toBe('open');
   opts.crew = ([j]) => {
     j!.spots = j!.spots.map((s) => ({ ...s, grade: 3, colorId: 'co-red' }));
@@ -240,72 +243,89 @@ test('old plans are reset on the map, without leaving the setting day', async ({
   expect(sent).toHaveLength(1);
 });
 
-test('every tap target on a phone is at least 44 px, and overlapping names open the one tapped', async ({ page }, info) => {
-  test.skip(info.project.name !== 'mobile', 'a phone at 390 px');
-  const jobs = await serve(page);
-  const shots = process.env.DAY_SHOTS;
-  const sizes = (sel: string) =>
-    page.locator(sel).evaluateAll((els) =>
-      els
-        .map((e) => e.getBoundingClientRect())
-        .filter((r) => r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)
-        .map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })),
+test.describe('on a touch phone', () => {
+  test.use({ hasTouch: true });
+  test('every tap target on a phone is at least 44 px, and overlapping names open the one tapped', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'a phone at 390 px');
+    // Silver Street's eight colors, so the color row is as wide as the gym's.
+    const eight = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink', 'Black'].map((name, sort) => ({ ...COLORS[0]!, id: `co-${sort}`, name, hex: ['#f5001d', '#ff8a00', '#ffe500', '#16b24b', '#376bfb', '#8a3ffc', '#ff5fb0', '#1a1a1a'][sort]!, sort }));
+    const jobs = await serve(page, { colors: eight });
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    const shots = process.env.DAY_SHOTS;
+    const sizes = (sel: string) =>
+      page.locator(sel).evaluateAll((els) =>
+        els
+          .map((e) => e.getBoundingClientRect())
+          .filter((r) => r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)
+          .map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })),
+      );
+    const least = async (sel: string) => {
+      const l = await sizes(sel);
+      expect(l.length, sel).toBeGreaterThan(0);
+      return { n: l.length, w: Math.min(...l.map((r) => r.w)), h: Math.min(...l.map((r) => r.h)) };
+    };
+    const seen: Record<string, { n: number; w: number; h: number }> = {};
+    // A test click scrolls the map's clipped box to reach a tag near the top; a finger never does. Put it back before looking.
+    const unscroll = () => page.evaluate(() => document.querySelectorAll('*').forEach((e) => (e.scrollTop || e.scrollLeft) && e.scrollTo(0, 0)));
+    await page.goto(`/setter/sst/day/${DATE}`);
+    await expect(line(page)).toHaveText('Tap the wall you’re working on');
+    await page.waitForTimeout(800);
+    seen.wallNames = await least('[data-setter-label]');
+    // Names a fingertip wide overlap where walls are close: a tap on a name's words opens that wall, not its neighbour's.
+    const words = await page.locator('[data-setter-label]').evaluateAll((els) =>
+      els.map((e) => {
+        const [a, b] = [e.getBoundingClientRect(), e.firstElementChild!.getBoundingClientRect()];
+        return { id: e.getAttribute('data-setter-label')!, box: { x: a.x, y: a.y, w: a.width, h: a.height }, at: [b.x + b.width / 2, b.y + b.height / 2] as const };
+      }),
     );
-  const least = async (sel: string) => {
-    const l = await sizes(sel);
-    expect(l.length, sel).toBeGreaterThan(0);
-    return { n: l.length, w: Math.min(...l.map((r) => r.w)), h: Math.min(...l.map((r) => r.h)) };
-  };
-  const seen: Record<string, { n: number; w: number; h: number }> = {};
-  // A test click scrolls the map's clipped box to reach a tag near the top; a finger never does. Put it back before looking.
-  const unscroll = () => page.evaluate(() => document.querySelectorAll('*').forEach((e) => (e.scrollTop || e.scrollLeft) && e.scrollTo(0, 0)));
-  await page.goto(`/setter/sst/day/${DATE}`);
-  await expect(line(page)).toHaveText('Tap the wall you’re working on');
-  await page.waitForTimeout(800);
-  seen.wallNames = await least('[data-setter-label]');
-  // Names a fingertip wide overlap where walls are close: a tap on a name's words opens that wall, not its neighbour's.
-  const words = await page.locator('[data-setter-label]').evaluateAll((els) =>
-    els.map((e) => {
-      const [a, b] = [e.getBoundingClientRect(), e.firstElementChild!.getBoundingClientRect()];
-      return { id: e.getAttribute('data-setter-label')!, box: { x: a.x, y: a.y, w: a.width, h: a.height }, at: [b.x + b.width / 2, b.y + b.height / 2] as const };
-    }),
-  );
-  const cross = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  const pair = words.flatMap((a, i) => words.slice(i + 1).filter((b) => cross(a.box, b.box)).map((b) => [a, b] as const))[0];
-  const overlapping = words.filter((a) => words.some((b) => b !== a && cross(a.box, b.box))).length;
-  for (const n of pair ?? []) {
-    await page.mouse.click(n.at[0], n.at[1]);
-    await expect(page.locator(`[data-setter-label="${n.id}"]`)).toBeHidden();
-    await page.getByRole('button', { name: 'Back to the whole gym' }).click();
-    await page.waitForTimeout(1500);
-  }
-  await page.locator(`[data-setter-label="${W}"]`).click();
-  await page.waitForTimeout(1600);
-  seen.climbChips = await least(`[data-tap][data-chip-wall="${W}"]`);
-  await tags(page).nth(1).click();
-  await tags(page).nth(6).click();
-  await page.getByRole('button', { name: /^Strip 6 climbs/ }).click();
-  await page.waitForTimeout(1600);
-  await unscroll();
-  if (shots) await page.screenshot({ path: `${shots}/open-wall-back-only.png` });
-  seen.emptySlots = await least('[data-tap^="n_"]');
-  await page.locator('[data-tap^="n_"]').first().click();
-  await expect.poll(() => jobs[0]!.who[0]).toBe('me');
-  await page.locator('[data-bar] [aria-label="V3"]').first().click();
-  await page.waitForTimeout(600);
-  await unscroll();
-  if (shots) await page.screenshot({ path: `${shots}/boulder-selected.png` });
-  seen.gradeButtons = await least('[data-strip="grades"] [data-strip-item]');
-  seen.colorButtons = await least('[data-strip="colors"] [data-strip-item]');
-  seen.yourFour = await least('[data-tile]');
-  seen.done = await least('[data-done]');
-  seen.publish = await least('[data-main]');
-  seen.back = await least('[data-zoom-out]');
-  seen.undo = await least('[data-undo]');
-  await page.getByRole('button', { name: 'Done' }).click();
-  await page.waitForTimeout(600);
-  await unscroll();
-  if (shots) await page.screenshot({ path: `${shots}/publish-grey-with-reason.png` });
-  console.log(JSON.stringify({ ...seen, overlappingNames: overlapping, pairTried: pair?.map((n) => n.id) }));
-  for (const [k, v] of Object.entries(seen)) expect([k, v.w >= 44 && v.h >= 44]).toEqual([k, true]);
+    const cross = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const pair = words.flatMap((a, i) => words.slice(i + 1).filter((b) => cross(a.box, b.box)).map((b) => [a, b] as const))[0];
+    const overlapping = words.filter((a) => words.some((b) => b !== a && cross(a.box, b.box))).length;
+    for (const n of pair ?? []) {
+      await page.mouse.click(n.at[0], n.at[1]);
+      await expect(page.locator(`[data-setter-label="${n.id}"]`)).toBeHidden();
+      await page.getByRole('button', { name: 'Back to the whole gym' }).click();
+      await page.waitForTimeout(1500);
+    }
+    await page.locator(`[data-setter-label="${W}"]`).click();
+    await page.waitForTimeout(1600);
+    seen.climbChips = await least(`[data-tap][data-chip-wall="${W}"]`);
+    await tags(page).nth(1).click();
+    await tags(page).nth(6).click();
+    await page.getByRole('button', { name: /^Strip 6 climbs/ }).click();
+    await page.waitForTimeout(1600);
+    await unscroll();
+    if (shots) await page.screenshot({ path: `${shots}/open-wall-back-only.png` });
+    seen.emptySlots = await least('[data-tap^="n_"]');
+    await page.locator('[data-tap^="n_"]').first().click();
+    await expect.poll(() => jobs[0]!.who[0]).toBe('me');
+    // Done keeps its place while the reason under the rows changes.
+    const doneY = () => page.locator('[data-done]').evaluate((e) => Math.round(e.getBoundingClientRect().y));
+    await page.waitForTimeout(600);
+    const y0 = await doneY();
+    await page.locator('[data-bar] [aria-label="V3"]').first().click();
+    await page.locator('[data-bar] [aria-label="Blue"]').first().click();
+    await page.waitForTimeout(500); // it moves on to the next boulder by itself
+    await page.locator('[data-tile="0"]').click();
+    await expect(page.locator('[data-picking-says]')).toHaveText('Boulder 1: V3 Blue');
+    await page.waitForTimeout(600);
+    expect(await doneY()).toBe(y0);
+    await unscroll();
+    if (shots) await page.screenshot({ path: `${shots}/boulder-selected.png` });
+    seen.gradeButtons = await least('[data-strip="grades"] [data-strip-item]');
+    seen.colorButtons = await least('[data-strip="colors"] [data-strip-item]');
+    seen.yourFour = await least('[data-tile]');
+    seen.done = await least('[data-done]');
+    seen.publish = await least('[data-main]');
+    seen.back = await least('[data-zoom-out]');
+    seen.undo = await least('[data-undo]');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.waitForTimeout(600);
+    await unscroll();
+    if (shots) await page.screenshot({ path: `${shots}/publish-grey-with-reason.png` });
+    console.log(JSON.stringify({ ...seen, overlappingNames: overlapping, pairTried: pair?.map((n) => n.id) }));
+    for (const [k, v] of Object.entries(seen)) expect([k, v.w >= 44 && v.h >= 44]).toEqual([k, true]);
+    expect(errors).toEqual([]);
+  });
 });
