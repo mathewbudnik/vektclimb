@@ -5,12 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPE 
 import { haptics } from '../../design/haptics';
 import { holdLook } from '../../map/holdLook';
 
-export type BeltCard = { id: string; grade: string; hex: string; zone: string; /** Days since it was set. */ days: number | null; /** The zone's wall, drawn left to right in a 100 x 30 box, and where on it the climb is. */ wall: string; dot: [number, number] };
-/** MOCK: which look the cards wear: ?card=plain, wall, light, facts or both (wall and light); it is remembered. */
-const asked = typeof window === 'undefined' ? null : new URLSearchParams(location.search).get('card');
-if (asked) localStorage.setItem('vekt.mock.look', asked);
-const LOOK = typeof window === 'undefined' ? 'plain' : (localStorage.getItem('vekt.mock.look') ?? 'plain');
-const DRAWN = LOOK === 'wall' || LOOK === 'both';
+export type BeltCard = { id: string; grade: string; hex: string; zone: string };
 type Props = { cards: BeltCard[]; loop: boolean; at: string; wide: boolean; onAt: (id: string, settled: boolean) => void; onOpen: (id: string) => void };
 
 const mod = (k: number, n: number) => ((k % n) + n) % n;
@@ -226,19 +221,11 @@ export function Belt({ cards, loop, at, wide, onAt, onOpen }: Props) {
             role="option"
             aria-selected={k === mid}
             aria-label={`${c.grade}, ${c.zone}`}
-            data-look={LOOK}
             className="belt-card absolute flex flex-col overflow-hidden px-3 pt-[13px]"
             style={{ width: CARD_W, height: CARD_H, left: `calc(50% - ${CARD_W / 2}px)`, bottom: 4, borderRadius: 25, ['--hold' as string]: holdLook(c.hex).background }}
           >
             <span className="truncate text-[13px] leading-tight font-medium tracking-[-0.1px] text-white/85">{c.zone}</span>
-            {LOOK === 'facts' && <span className="mt-1 text-[12.5px] leading-tight text-white/65">{c.days === null ? '' : c.days === 0 ? 'Set today' : `${c.days} ${c.days === 1 ? 'day' : 'days'} up`}</span>}
-            {DRAWN && (
-              <svg aria-hidden viewBox="-6 -6 112 42" className="mt-2 w-full overflow-visible" fill="none">
-                <path d={c.wall} stroke="rgb(255 255 255 / 0.5)" strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" />
-                <circle cx={c.dot[0]} cy={c.dot[1]} r="6.5" fill={holdLook(c.hex).background} stroke="#f2f2f3" strokeWidth="2" />
-              </svg>
-            )}
-            <span data-face className={`mt-auto pb-[13px] leading-none font-semibold tracking-[-1.5px] tabular-nums ${c.grade.length > 3 ? 'text-[42px]' : DRAWN ? 'text-[46px]' : 'text-[56px]'}`}>{c.grade}</span>
+            <span data-face className={`mt-auto pb-[13px] leading-none font-semibold tracking-[-1.5px] tabular-nums ${c.grade.length > 3 ? 'text-[42px]' : 'text-[56px]'}`}>{c.grade}</span>
             <span aria-hidden className="absolute inset-x-0 bottom-0 h-[8px]" style={{ background: holdLook(c.hex).background, boxShadow: `inset 0 1px 0 ${holdLook(c.hex).edge}` }} />
           </div>
         );
