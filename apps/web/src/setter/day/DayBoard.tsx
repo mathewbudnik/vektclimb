@@ -23,11 +23,13 @@ import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, nextMarks
 import { applyToGym, useJobs, type Change } from './jobs';
 import { lateJobs } from './late';
 import { LensRow } from './lens/LensRow';
-import { WallSwipe } from '../zone/WallSwipe';
+import { Belt } from './Belt';
+import { BeltInfo } from './BeltInfo';
 import './day.css';
 
-/** MOCK ONLY: a = cards as soon as a zone opens, b = cards after a tap on a climb. */
-const MOCK = localStorage.getItem('vekt.mock.cards');
+/** MOCK ONLY: ?belt=1 turns the belt on for this browser. */
+if (new URLSearchParams(location.search).get('belt')) localStorage.setItem('vekt.mock.cards', '1');
+const MOCK = !!localStorage.getItem('vekt.mock.cards') || import.meta.env.VITE_BELT === '1';
 type Pt = [number, number];
 const PINK = '#FF4FA3';
 const TAKEN = '#FF5A4F';
@@ -97,6 +99,9 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   /** The picked climb was changed: the next tap opens another climb, and strips nothing. */
   const [edited, setEdited] = useState(false);
   const [card, setCard] = useState<string | null>(null);
+  const [info, setInfo] = useState(false);
+  /** Which way along the line is to the right, for someone facing the wall: fixed while the belt is up. */
+  const [flip, setFlip] = useState(false);
   /** A climb held off the wall, the one it would trade places with, and whether that one can't. */
   const [lift, setLift] = useState<{ id: string; to: string | null; no: boolean } | null>(null);
   const [wall, setWall] = useState<string | null>(null);
@@ -332,12 +337,29 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     choose(j, g.find((k) => !isSpotSet(j.spots[k]!)) ?? i);
     look(under(j, g), true);
   };
+  const toBelt = (id: string) => {
+    const c = cardOf.get(id);
+    if (!c) return;
+    calm();
+    setCur(null);
+    setInfo(false);
+    pressFeedback('tick');
+    if (!cardAt || regionOf.get(cardOf.get(cardAt)!.wallId) !== regionOf.get(c.wallId)) {
+      const o = over.current;
+      const f = line.faces.get(c.wallId);
+      const x = (u: number) => { const q = lineOf(f!, u, u + 1e-3)[0]!; return screenOf({ view: o!.view, angle: o!.angle }, [q[0], q[1], 0])[0]; };
+      setFlip(!!o && !!f && x(0.02) > x(0.97));
+    }
+    setCard(id);
+    if (c.wallId !== wall) setWall(c.wallId);
+  };
   const tapClimb = (id: string) => {
     if (id === 'add') return setAdding(null);
     if (isNew(id)) {
       const [jid, i] = parse(id);
       const j = jobs.find((x) => x.id === jid);
       if (!j) return;
+      if (MOCK && j.state === 'up' && isSpotSet(j.spots[i]!) && !marks.a) return toBelt(id);
       const who = heldBy(j, i);
       if (!who && j.state === 'open') return claim(j, i);
       // Anyone's boulder: changing it for them leaves their section theirs.
@@ -347,12 +369,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     }
     const c = line.byId.get(id);
     if (!c) return;
-    if (MOCK && !marks.a && !job) {
-      calm();
-      setCard(id);
-      if (c.wallId !== wall) setWall(c.wallId);
-      return;
-    }
+    if (MOCK && !marks.a && (!job || job.state === 'up')) return toBelt(id);
     const was = marks;
     calm();
     setCur(null);
@@ -420,7 +437,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (takenBy) return setTakenBy(null);
     if (sel || ask || adding) return calm();
     if (picked) return setMarks(none);
-    if (MOCK === 'b' && card) return setCard(null);
+    if (cardAt) return info ? setInfo(false) : setCard(null);
     if (marks.a) return;
     const at = spotAt(id ? [id] : line.walls.filter((w) => w.region === regionOf.get(wall)).map((w) => w.id), id ? 1e4 : 36);
     if (at) setAdding(at);
@@ -634,16 +651,32 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     },
   };
 
-  // MOCK: the open zone's climbs, left to right as they stand on the screen.
-  const walk = useMemo(() => {
-    if (!MOCK || !wall) return [];
-    const l = line.on(wall).filter((c) => !gone.has(c.id));
-    if (l.length < 2) return l;
-    const a = near?.angle ?? 0;
-    const sx = (c: DownClimb) => screenOf({ view: { x: 0, y: 0, k: 1 }, angle: a }, [c.pin[0], c.pin[1], 0])[0];
-    return sx(l[0]!) > sx(l.at(-1)!) ? [...l].reverse() : l;
-  }, [line, wall, gone, near?.angle]);
-  const cardAt = MOCK && !far && !job && !adding ? (walk.find((c) => c.id === card)?.id ?? (MOCK === 'a' ? walk[0]?.id : null) ?? null) : null;
+  // MOCK: every climb of the feature, left to right for someone facing it; round an island it has no end.
+  // Everything climbers have up, today's boulders with the rest, in the line's order.
+  const cardOf = useMemo(() => {
+    const today = jobs.filter((j) => j.state === 'up').flatMap((j) => placesFor(line, j).flatMap((p, i) => { const s = j.spots[i]!; return isSpotSet(s) ? [{ id: sid(j, i), live: j.live[s.id] ?? null, wallId: p.wallId, u: p.u, grade: `V${s.grade}`, hex: hexOf.get(s.colorId!) ?? '#888888' }] : []; }));
+    const old = line.all.filter((c) => !gone.has(c.id)).map((c) => ({ id: c.id, live: c.id as string | null, wallId: c.wallId, u: uOf(line, c.wallId, c.index), grade: c.grade, hex: c.hex }));
+    return new Map(line.walls.flatMap((w) => [...old, ...today].filter((c) => c.wallId === w.id).sort((a, b) => a.u - b.u)).map((c) => [c.id, c]));
+  }, [line, jobs, gone, hexOf]);
+  const cardAt = MOCK && !far && !job && !adding && card && cardOf.has(card) ? card : null;
+  const cardRegion = cardAt ? regionOf.get(cardOf.get(cardAt)!.wallId) : undefined;
+  const belt = useMemo(() => {
+    if (!cardRegion) return null;
+    const l = [...cardOf.values()].filter((c) => regionOf.get(c.wallId) === cardRegion);
+    return { loop: line.loops.has(cardRegion) && l.length > 9, cards: (flip ? [...l].reverse() : l).map((c) => ({ id: c.id, grade: c.grade, hex: c.hex, zone: nameOf(c.wallId) })) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line, cardOf, flip, cardRegion]);
+  /** The belt came to rest: the map turns or slides only if the climb can't be seen from here. */
+  const beltAt = (id: string, settled: boolean) => {
+    setCard(id);
+    if (!settled) return;
+    const c = cardOf.get(id)!;
+    const u = c.u;
+    const f = line.faces.get(c.wallId);
+    const hidden = !!f && !!over.current && seenOf(f, over.current.angle, Math.max(0, u - 0.03), Math.min(1, u + 0.03)) < 0.5;
+    if (hidden || offScreen({ wallId: c.wallId, u })) look([{ wallId: c.wallId, from: 0, to: 1 }]);
+    else if (c.wallId !== wall) setWall(c.wallId);
+  };
   const pill = desktop ? { min: 18, max: 26 } : { min: 13, max: 24 };
   // ----- the map layer -----
   const layer = (o: MapOverlay) => {
@@ -665,7 +698,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     const mine = job?.kind === 'strip' && !marks.a ? new Set(wallsFor(job)) : null;
     const near1 = (id: string) => (mine ? mine.has(id) : !area || regionOf.get(id) === area);
     const fit = mine ?? new Set(stretch.length ? stretch.map((c) => c.wallId) : wall ? [wall] : []);
-    const first = new Set([marks.a, marks.b, 'add', ...stretch.map((c) => c.id), ...jobs.flatMap((j) => j.spots.map((_, i) => sid(j, i)))].filter((x): x is string => !!x));
+    const first = new Set([cardAt, marks.a, marks.b, 'add', ...stretch.map((c) => c.id), ...jobs.flatMap((j) => j.spots.map((_, i) => sid(j, i)))].filter((x): x is string => !!x));
     const opts = { first, fit, safe: [-400, -400, SW + 400, SH + 400] as [number, number, number, number], pill };
     const R = boardRows(o, line.faces, list, { ...opts, only: lift ? () => true : near1 });
     needAt.current = (angle) => boardRows({ ...o, angle }, line.faces, list, opts).need;
@@ -759,7 +792,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const whole = (far || !wall) && !marks.a && !sel && !ask && !adding && !takenBy && !clearing;
   useEffect(() => onOpen(!whole), [whole, onOpen]);
   // Out to the whole gym, as the corner button does; the tab bar and gym chip come back. No work changes.
-  const zoomOut = () => (calm(), picked && setMarks(none), setCur(null), root.current?.querySelector<HTMLElement>('[data-control="whole-gym"]')?.click(), setWall(null));
+  const zoomOut = () => (calm(), setCard(null), setInfo(false), picked && setMarks(none), setCur(null), root.current?.querySelector<HTMLElement>('[data-control="whole-gym"]')?.click(), setWall(null));
   // Marking a stretch and clearing old plans have their own way out (Start over, Cancel).
   const canOut = !whole && (!marks.a || !!picked) && !clearing;
   let status: string;
@@ -799,8 +832,13 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (job.state === 'open' && !sel && !ask && !takenBy) hint = job.kind === 'fill' ? 'Tap bare wall to add more' : job.who.includes(null) ? 'Tap an open section to take it' : null;
     if (cutOff) hint = 'It went up before you finished. Take it back to keep setting.';
   } else {
-    status = MOCK && wall ? nameOf(wall) : 'Tap a climb to change or strip';
-    hint = MOCK ? (cardAt ? `${walk.length} climbs` : `${walk.length} climbs. Tap one to see it`) : 'Or bare wall, to add a boulder';
+    status = MOCK && wall ? nameOf(cardAt ? cardOf.get(cardAt)!.wallId : wall) : 'Tap a climb to change or strip';
+    if (MOCK && wall) {
+      const on = cardAt ? cardOf.get(cardAt)!.wallId : wall;
+      const l = [...cardOf.values()].filter((c) => c.wallId === on);
+      const k = l.findIndex((c) => c.id === cardAt);
+      hint = cardAt ? `${flip ? l.length - k : k + 1} of ${l.length}` : `${climbs(l.length)}. Tap one`;
+    } else hint = 'Or bare wall, to add a boulder';
   }
   const lateHere = whole ? late.jobs.length > 0 : !!job && !sel && late.jobs.some((j) => j.id === job.id);
   const said = offline ? 'No connection. It’s saved here and sends when you’re back.' : (note ?? (lateHere ? late.text : hint));
@@ -893,15 +931,20 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       ),
     };
   else if (job && job.state === 'open') bar = { key: 'publish', node: publishing(job) };
-  else if (cardAt && wall) {
-    const fw = floor.walls.find((w) => w.id === wall);
-    const day = fw?.setDate ? new Date(fw.setDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
-    bar = { key: 'cards', node: (
-      <div className="w-screen" data-mock-cards>
-        <style>{'[data-mock-cards] [data-swipe-card]>button{height:136px!important}'}</style>
-        <WallSwipe climbs={walk.map((c) => { const known = fw?.climbs.find((k) => k.live === c.id); const who = known?.setterIds?.[0]; return { id: c.id, grade: c.grade, hex: c.hex, hex2: null, date: day, initials: who ? short(who) : null, done: false, blank: false, name: c.grade }; })} at={cardAt} onAt={setCard} onOpen={(id) => { setEdited(false); setCard(id); setMarks(pick(line.byId.get(id)!)); }} busy={false} />
-      </div>
-    ) };
+  else if (cardAt && belt) {
+    const c = cardOf.get(cardAt)!;
+    const fw = floor.walls.find((w) => w.id === c.wallId);
+    const known = fw?.climbs.find((k) => k.live === c.live);
+    const change = () => {
+      setInfo(false);
+      setEdited(false);
+      if (!isNew(c.id)) return setMarks(pick(line.byId.get(c.id)!));
+      const [jid, i] = parse(c.id);
+      choose(jobs.find((j) => j.id === jid)!, i);
+    };
+    bar = info
+      ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={change} onClose={() => setInfo(false)} /> }
+      : { key: 'belt', node: <div style={{ width: root.current?.clientWidth ?? innerWidth }}><Belt key={cardRegion} cards={belt.cards} loop={belt.loop} at={cardAt} wide={desktop} onAt={beltAt} onOpen={(id) => { setCard(id); setInfo(true); pressFeedback('tick'); }} /></div> };
   }
   // A question waits over whatever else is open.
   if (lift) bar = null;
@@ -1022,7 +1065,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center pb-[max(22px,env(safe-area-inset-bottom))] ${whole && !desktop ? 'mb-[78px]' : ''}`}>
         <AnimatePresence mode="popLayout" initial={false}>
           {bar && (
-            <motion.div key={bar.key} data-bar={bar.key} className="pointer-events-auto" initial={{ opacity: 0, scale: reduced ? 1 : 0.94, y: reduced ? 0 : 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: reduced ? 1 : 0.94, transition: { duration: 0.1 } }} transition={{ type: 'spring', stiffness: 380, damping: 30 }}>
+            <motion.div key={bar.key} data-bar={bar.key} className="pointer-events-auto" initial={{ opacity: bar.key === 'belt' ? 1 : 0, scale: reduced ? 1 : bar.key === 'info' ? 0.6 : 0.94, y: reduced ? 0 : bar.key === 'belt' ? 150 : 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: reduced ? 1 : 0.94, transition: { duration: 0.1 } }} transition={{ type: 'spring', stiffness: 380, damping: 30 }}>
               {bar.node}
             </motion.div>
           )}
