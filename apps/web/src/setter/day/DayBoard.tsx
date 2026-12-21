@@ -28,8 +28,9 @@ import { BeltInfo } from './BeltInfo';
 import './day.css';
 
 /** MOCK ONLY: ?belt=1 turns the belt on for this browser. */
-if (new URLSearchParams(location.search).get('belt')) localStorage.setItem('vekt.mock.cards', '1');
-const MOCK = !!localStorage.getItem('vekt.mock.cards') || import.meta.env.VITE_BELT === '1';
+const inBrowser = typeof window !== 'undefined';
+if (inBrowser && new URLSearchParams(location.search).get('belt')) localStorage.setItem('vekt.mock.cards', '1');
+const MOCK = (inBrowser && !!localStorage.getItem('vekt.mock.cards')) || import.meta.env.VITE_BELT === '1';
 type Pt = [number, number];
 const PINK = '#FF4FA3';
 const TAKEN = '#FF5A4F';
