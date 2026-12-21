@@ -24,6 +24,8 @@ export const SetterFloorSchema = z.object({
       climbs: z.array(
         z.object({
           id: z.string(),
+          /** Its climb on the climber map, once it is up there. */
+          live: z.string().nullable().optional(),
           colorId: z.string().nullable(),
           grade: z.number().nullable(),
           pin: Pt.nullable(),

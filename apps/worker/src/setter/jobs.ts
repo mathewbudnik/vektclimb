@@ -1,14 +1,14 @@
 // The setting day's pieces of work (docs/plan/setting-day.md). Stripping only hides climbs; the wall's set stays open until
 // Publish, so putting them back is exact. Who may change what is `editJob` (shared); this file saves it and moves climbs.
 import { Hono } from 'hono';
-import { editJob, holderOf, isSpotSet, JobEditSchema, NewJobSchema, pieceName, sectionsIn, SETTER_STATUS, spotsSet, type GymSlug, type JobDoc, type JobsRead, type JobSpot, type SetterJob } from '@vekt/shared';
+import { editJob, holderOf, isSpotSet, JobEditSchema, NewJobSchema, pieceName, sectionsIn, SETTER_STATUS, SetClimbSchema, spotsSet, swapDocs, SwapSchema, swapStands, type GymSlug, type JobDoc, type JobsRead, type JobSpot, type SetterJob, type SwapSide } from '@vekt/shared';
 import type { Env } from '../index';
 import { endSetAndBank, startNewSet } from '../sets/lifecycle';
 import { notifyRoom } from '../sets/fresh';
 import { dropRecaps, putBackStatements } from '../sets/putBack';
 import { body, fail, gymOf, requireStaff, type C, type GymRef, type Staff } from './access';
 import { localDay } from './assignment';
-import { colorHex } from './mirror';
+import { colorHex, mirrorStatement } from './mirror';
 import { gameGrade, PUBLISH_HOLD_MS } from './publish';
 import { requireVektRun } from './sets';
 
@@ -192,7 +192,7 @@ jobRoutes.post('/jobs/:id/edit', async (c) => {
   // Another setter's edit may land between the read and the write: read again and apply this one to that.
   for (let go = 0; go < 12; go++) {
     // Up already: a grade or a color can still be put right, and the climb on the map follows.
-    const fix = row.state === 'up' && (e.op === 'set' || e.op === 'swap');
+    const fix = row.state === 'up' && e.op === 'set';
     if (row.state !== 'open' && !fix) return fail(c, 409, row.state === 'up' ? 'is_up' : 'put_back');
     if (busy(row, Date.now())) return fail(c, 409, 'publishing');
     const done = editJob(docOf(row), e, me.staffId, me.role === 'admin');
@@ -228,6 +228,147 @@ jobRoutes.post('/jobs/:id/edit', async (c) => {
       .run();
     if (saved.meta.changes) return answer(c, gym, me);
     row = (await db.prepare(`SELECT ${COLS} FROM setter_jobs WHERE id = ?`).bind(row.id).first<JobRow>())!;
+  }
+  return fail(c, 409, 'busy');
+});
+
+// A climb that is up and not one of today's boulders: a new grade or color, straight onto the climber map.
+jobRoutes.post('/gyms/:slug/climbs/:id/set', async (c) => {
+  const gym = await gymOf(c, c.req.param('slug'));
+  const me = await requireStaff(c, gym.id);
+  await requireVektRun(c, gym.id);
+  const e = await body(c, SetClimbSchema);
+  const db = c.env.DB;
+  const id = c.req.param('id');
+  for (let go = 0; go < 12; go++) {
+    const x = await db
+      .prepare(
+        `SELECT sc.id, sc.version, sc.live_climb_id, sc.color_id, sc.grade, sc.pin_x, sc.pin_y, sc.tags_json, sc.wall_id FROM setter_climbs sc
+         JOIN setter_sets ss ON ss.id = sc.set_id AND ss.gym_id = ?2 AND ss.status = 'current' JOIN climbs k ON k.id = sc.live_climb_id AND k.removed_at IS NULL
+         WHERE sc.live_climb_id = ?1 AND sc.deleted_at IS NULL AND sc.stripped_at IS NULL`,
+      )
+      .bind(id, gym.id)
+      .first<{ id: string; version: number; live_climb_id: string; color_id: string | null; grade: number | null; pin_x: number | null; pin_y: number | null; tags_json: string; wall_id: string }>();
+    if (!x) return fail(c, 409, 'climb_gone');
+    await checkSpots(c, gym, [{ wallId: x.wall_id, colorId: e.colorId ?? null }]);
+    const next = { ...x, grade: e.grade === undefined ? x.grade : e.grade, color_id: e.colorId === undefined ? x.color_id : e.colorId };
+    if (next.grade === x.grade && next.color_id === x.color_id) return answer(c, gym, me);
+    const at = Date.now();
+    try {
+      await db.batch([
+        ...guard(db, '1 - (SELECT count(*) FROM setter_climbs WHERE id = ? AND version = ? AND stripped_at IS NULL AND deleted_at IS NULL)', x.id, x.version),
+        db.prepare('UPDATE setter_climbs SET grade = ?, color_id = ?, version = version + 1, updated_at = ? WHERE id = ?').bind(next.grade, next.color_id, at, x.id),
+        (await mirrorStatement(db, next))!,
+      ]);
+    } catch (err) {
+      if (isGuard(err)) continue; // someone saved it a moment ago: read it again and change that
+      throw err;
+    }
+    await redraw(c.env, gym, [x.wall_id], at);
+    return answer(c, gym, me);
+  }
+  return fail(c, 409, 'busy');
+});
+
+type UpClimb = { id: string; set_id: string; wall_id: string; spatial_index: number; pin_x: number; pin_y: number };
+/** A side of a swap as it is on the climber map now: a job's boulder by its own id, any other climb by the map's. */
+const upClimb = (db: D1Database, gym: GymRef, s: SwapSide) =>
+  db
+    .prepare(
+      `SELECT c.id, c.set_id, s.wall_id, c.spatial_index, c.pin_x, c.pin_y FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+       WHERE c.${s.job ? 'source_id' : 'id'} = ? AND c.removed_at IS NULL AND s.ended_at IS NULL AND s.status != 'archived' AND w.gym_id = ?`,
+    )
+    .bind(s.id, gym.id)
+    .first<UpClimb>();
+type SetterSide = { id: string; version: number; set_id: string; wall_id: string; pin_x: number | null; pin_y: number | null; stretch: number | null; pos: number | null };
+
+/**
+ * Two climbs that are up trade places. Each keeps its own row, so its grade, color, setter, tags, comments and sends go
+ * with it; what changes hands is the wall, the set, the place in the row and the point on the floor. A send holds the
+ * wall and set it counts for, and those go along, so its points are on the wall the climb is on and bank with that set.
+ */
+async function tradePlaces(db: D1Database, x: UpClimb, y: UpClimb, at: number): Promise<D1PreparedStatement[]> {
+  const mine = (id: string) =>
+    db.prepare('SELECT id, version, set_id, wall_id, pin_x, pin_y, stretch, pos FROM setter_climbs WHERE live_climb_id = ? AND deleted_at IS NULL AND stripped_at IS NULL').bind(id).first<SetterSide>();
+  const [p, q] = [await mine(x.id), await mine(y.id)];
+  const still = 'SELECT count(*) FROM climbs WHERE id = ? AND set_id = ? AND spatial_index = ? AND removed_at IS NULL';
+  const move = (from: UpClimb, to: UpClimb) => [
+    db.prepare('UPDATE climbs SET set_id = ?, spatial_index = ?, pin_x = ?, pin_y = ? WHERE id = ?').bind(to.set_id, to.spatial_index, to.pin_x, to.pin_y, from.id),
+    ...(to.set_id === from.set_id ? [] : sendsAlong(db, from.id, to.set_id, to.wall_id)),
+  ];
+  const setter = (from: SetterSide, to: SetterSide) =>
+    db
+      .prepare('UPDATE setter_climbs SET set_id = ?, wall_id = ?, pin_x = ?, pin_y = ?, stretch = ?, pos = ?, version = version + 1, updated_at = ? WHERE id = ?')
+      .bind(to.set_id, to.wall_id, to.pin_x, to.pin_y, to.stretch, to.pos, at, from.id);
+  return [
+    ...guard(db, `2 - (${still}) - (${still})`, x.id, x.set_id, x.spatial_index, y.id, y.set_id, y.spatial_index),
+    ...move(x, y),
+    ...move(y, x),
+    ...(p && q
+      ? [
+          ...guard(db, '2 - (SELECT count(*) FROM setter_climbs WHERE (id = ? AND version = ?) OR (id = ? AND version = ?))', p.id, p.version, q.id, q.version),
+          // No two climbs of a set may hold one place, not even between these statements.
+          db.prepare('UPDATE setter_climbs SET stretch = NULL, pos = NULL WHERE id IN (?, ?)').bind(p.id, q.id),
+          setter(p, q),
+          setter(q, p),
+        ]
+      : []),
+  ];
+}
+const sendsAlong = (db: D1Database, climbId: string, setId: string, wallId: string): D1PreparedStatement[] => [
+  db.prepare('UPDATE ascents SET set_id = ?, wall_id = ? WHERE climb_id = ?').bind(setId, wallId, climbId),
+  db.prepare('UPDATE character_sends SET set_id = ?, wall_id = ? WHERE climb_id = ?').bind(setId, wallId, climbId),
+];
+
+// Two climbs trade places: any two that are up, or any two boulders (or empty spots) of sets still going up.
+jobRoutes.post('/gyms/:slug/swap', async (c) => {
+  const gym = await gymOf(c, c.req.param('slug'));
+  const me = await requireStaff(c, gym.id);
+  await requireVektRun(c, gym.id);
+  const e = await body(c, SwapSchema);
+  const db = c.env.DB;
+  await checkSpots(c, gym, [e.a, e.b].map((s) => ({ wallId: s.wallId })));
+  const ids = [...new Set([e.a.job, e.b.job].filter((x): x is string => !!x))];
+  for (let go = 0; go < 12; go++) {
+    const { results: rows } = await db.prepare(`SELECT ${COLS} FROM setter_jobs WHERE gym_id = ? AND id ${IN}`).bind(gym.id, list(ids)).all<JobRow>();
+    if (rows.length !== ids.length) return fail(c, 404, 'job_not_found');
+    if (rows.some((r) => r.state === 'off')) return fail(c, 409, 'put_back');
+    if (rows.some((r) => busy(r, Date.now()))) return fail(c, 409, 'publishing');
+    const open = rows.filter((r) => r.state === 'open').length;
+    // One up and one not: the climb that is up would have to leave the climbers' map until the other set is published.
+    if (open && (open < rows.length || !e.a.job || !e.b.job)) return fail(c, 409, 'not_up');
+    const docs = rows.map(docOf);
+    const at = Date.now();
+    let swap = e;
+    let moves: D1PreparedStatement[] = [];
+    let walls: string[] = [];
+    if (open) {
+      const all = docs.flatMap((d) => d.spots);
+      const stands = swapStands({ a: all.find((s) => s.id === e.a.id), b: all.find((s) => s.id === e.b.id) }, e);
+      if (stands === 'done') return answer(c, gym, me);
+      if (stands === 'moved') return fail(c, 409, 'changed');
+    } else {
+      const [x, y] = [await upClimb(db, gym, e.a), await upClimb(db, gym, e.b)];
+      const at_ = (k: UpClimb | null) => (k ? { wallId: k.wall_id, order: k.spatial_index } : undefined);
+      const stands = swapStands({ a: at_(x), b: at_(y) }, e);
+      if (stands === 'done') return answer(c, gym, me);
+      if (stands === 'moved') return fail(c, 409, 'changed');
+      moves = await tradePlaces(db, x!, y!, at);
+      walls = [x!.wall_id, y!.wall_id];
+      swap = { a: { ...e.a, pin: [x!.pin_x, x!.pin_y] }, b: { ...e.b, pin: [y!.pin_x, y!.pin_y] } };
+    }
+    const next = swapDocs(docs, swap);
+    try {
+      await db.batch([
+        ...rows.flatMap((r, i) => [...turn(db, r, r.state, at, r.state === 'up' ? { upAt: r.up_at! } : {}), db.prepare('UPDATE setter_jobs SET doc_json = ? WHERE id = ?').bind(JSON.stringify(next[i]), r.id)]),
+        ...moves,
+      ]);
+    } catch (err) {
+      if (isGuard(err)) continue; // someone else's change landed first: read again
+      throw err;
+    }
+    await redraw(c.env, gym, walls, at);
+    return answer(c, gym, me);
   }
   return fail(c, 409, 'busy');
 });
@@ -364,17 +505,23 @@ async function putUp(env: Env, gym: GymRef, row: JobRow, doc: JobDoc, wallId: st
     await db.prepare("UPDATE setter_sets SET status = 'past', ended_at = ? WHERE wall_id = ? AND status = 'current'").bind(at, wallId).run();
     setId = undefined;
   }
+  // Up once, taken back, then swapped onto this wall: the same climb comes along, with its sends.
+  const { results: moved } = await db
+    .prepare(`SELECT c.id, c.source_id FROM climbs c JOIN sets s ON s.id = c.set_id WHERE s.wall_id != ? AND s.ended_at IS NULL AND s.status != 'archived' AND c.source_id ${IN}`)
+    .bind(wallId, list(spots.map((s) => s.id)))
+    .all<{ id: string; source_id: string }>();
   if (!setId) {
     ({ setId } = await startNewSet(
       env,
       wallId,
-      rows.map(({ s, hex, hex2, label }) => ({ sourceId: s.id, spatialIndex: s.order, pinX: s.pin[0], pinY: s.pin[1], gradeLabel: label, gradeNumeric: s.grade, gradeSource: 'setter', holdColor: hex, holdColor2: hex2, setAt: at })),
+      rows.filter(({ s }) => !moved.some((m) => m.source_id === s.id)).map(({ s, hex, hex2, label }) => ({ sourceId: s.id, spatialIndex: s.order, pinX: s.pin[0], pinY: s.pin[1], gradeLabel: label, gradeNumeric: s.grade, gradeSource: 'setter', holdColor: hex, holdColor2: hex2, setAt: at })),
       at,
     ));
   }
   const name = (await db.prepare('SELECT name FROM walls WHERE id = ?').bind(wallId).first<{ name: string }>())!.name;
   const own = '(SELECT id FROM setter_sets WHERE live_set_id = ? AND deleted_at IS NULL ORDER BY created_at LIMIT 1)';
   await db.batch([
+    ...moved.flatMap((m) => [db.prepare('UPDATE climbs SET set_id = ? WHERE id = ?').bind(setId, m.id), ...sendsAlong(db, m.id, setId, wallId)]),
     // The setter side of the set that is up: there already on a wall that was run in VEKT, made here on a fresh one.
     db.prepare("UPDATE setter_sets SET status = 'past', ended_at = ? WHERE wall_id = ? AND status = 'current' AND live_set_id IS NOT ?").bind(at, wallId, setId),
     db
@@ -400,7 +547,7 @@ async function putUp(env: Env, gym: GymRef, row: JobRow, doc: JobDoc, wallId: st
         .prepare(
           `INSERT INTO setter_climbs (id, set_id, wall_id, color_id, grade, status, setter_ids_json, claimed_by, claimed_at, pin_x, pin_y, date_set, live_climb_id, created_at, updated_at)
            VALUES (?1, ${own.replace('?', '?2')}, ?3, ?4, ?5, ${SETTER_STATUS.COMPLETE}, ?6, ?7, ?8, ?9, ?10, ?8, (SELECT id FROM climbs WHERE set_id = ?2 AND source_id = ?1), ?8, ?8)
-           ON CONFLICT (id) DO UPDATE SET set_id = excluded.set_id, color_id = excluded.color_id, grade = excluded.grade, setter_ids_json = excluded.setter_ids_json, claimed_by = excluded.claimed_by,
+           ON CONFLICT (id) DO UPDATE SET set_id = excluded.set_id, wall_id = excluded.wall_id, color_id = excluded.color_id, grade = excluded.grade, setter_ids_json = excluded.setter_ids_json, claimed_by = excluded.claimed_by,
              pin_x = excluded.pin_x, pin_y = excluded.pin_y, date_set = excluded.date_set, live_climb_id = excluded.live_climb_id, deleted_at = NULL, stripped_at = NULL, version = version + 1, updated_at = excluded.updated_at`,
         )
         .bind(s.id, setId, wallId, s.colorId, s.grade, JSON.stringify(by ? [by] : []), by, at, s.pin[0], s.pin[1]),
