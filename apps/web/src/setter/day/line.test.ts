@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GymPayload, JobsRead, SetterJob } from '@vekt/shared';
 import { applyChange } from './jobs';
 import { lateJobs } from './late';
-import { emptySpots, gymLine, layOut, orderAt, partsOf, placeAt, shortNames, stretchOf, uOf, whyNot, type LineClimb } from './line';
+import { emptySpots, gymLine, layOut, nextMarks, orderAt, partsOf, placeAt, shortNames, stretchOf, uOf, whyNot, type LineClimb, type Marks } from './line';
 
 // Two walls of one feature in a straight run; B's climbs are numbered the other way round.
 const wall = (id: string, name: string, x: number) => ({ id, name, regionId: 'r', polyline: [[x, 0], [x + 100, 0]], parts: null, zone: [[x, 0], [x + 100, 0], [x + 100, 60], [x, 60]] });
@@ -18,7 +18,7 @@ describe('the line of climbs', () => {
   });
 
   it('marks everything between two taps, and stops at climbs already down', () => {
-    const run = (a: string, b: string, gone: string[] = []) => stretchOf(line, a, b, new Set(gone)).map((c) => c.id).sort().join();
+    const run = (a: string, b: string, gone: string[] = []) => stretchOf(line, { a, b }, new Set(gone)).map((c) => c.id).sort().join();
     expect(run('a2', 'b2')).toBe('a2,a3,b2');
     expect(run('b2', 'a2')).toBe('a2,a3,b2');
     expect(run('a1', 'b1', ['a3'])).toBe('a1,a2');
@@ -39,11 +39,66 @@ describe('the line of climbs', () => {
   });
 
   it('spreads new boulders over the part that came down only', () => {
-    const parts = partsOf(line, stretchOf(line, 'a2', 'b2', new Set()));
+    const parts = partsOf(line, stretchOf(line, { a: 'a2', b: 'b2' }, new Set()));
     const places = layOut(line, parts, 8);
     expect(places).toHaveLength(8);
     for (const p of places) expect(parts.some((x) => x.wallId === p.wallId && p.u > x.from && p.u < x.to)).toBe(true);
     expect(new Set(emptySpots(line, places).map((s) => s.id)).size).toBe(8);
+  });
+});
+
+describe('a feature you can walk round', () => {
+  // Four walls in a square, climbs on the outside, numbered the same way round; the line is cut between wall 4 and wall 1.
+  const corners = [[0, 0], [100, 0], [100, 100], [0, 100]] as const;
+  const side = (i: number) => {
+    const [a, b] = [corners[i]!, corners[(i + 1) % 4]!];
+    return { a, b, out: [(b[1] - a[1]) / 100, -(b[0] - a[0]) / 100] as const };
+  };
+  const walls = [0, 1, 2, 3].map((i) => {
+    const { a, b, out } = side(i);
+    const off = (p: readonly [number, number]) => [p[0] + out[0] * 60, p[1] + out[1] * 60];
+    return { id: `w${i + 1}`, name: `Zone ${i + 1}`, regionId: 'r', polyline: [a, b], parts: null, zone: [a, b, off(b), off(a)] };
+  });
+  const list = [0, 1, 2, 3].flatMap((i) => {
+    const { a, b, out } = side(i);
+    return [0.1, 0.5, 0.9].map((t, k) => climb2(`${i + 1}${'abc'[k]}`, `w${i + 1}`, [a[0] + (b[0] - a[0]) * t + out[0] * 8, a[1] + (b[1] - a[1]) * t + out[1] * 8], k));
+  });
+  function climb2(id: string, wallId: string, pin: [number, number], index: number): LineClimb { return { id, wallId, grade: 'V1', hex: '#ff0000', pin, index }; }
+  const loop = gymLine({ walls } as unknown as GymPayload, list, () => true);
+  const taps = (...ids: string[]) => ids.reduce((m, id) => nextMarks(loop, m, id), { a: null, b: null } as Marks);
+  const run = (...ids: string[]) => stretchOf(loop, taps(...ids), new Set()).map((c) => c.id);
+  const sorted = (l: string[]) => [...l].sort().join();
+
+  it('takes the shorter way between two taps, over the join too', () => {
+    expect(sorted(run('4b', '1b'))).toBe('1a,1b,4b,4c');
+    expect(sorted(run('1b', '4b'))).toBe('1a,1b,4b,4c');
+    expect(sorted(run('1b', '2b'))).toBe('1b,1c,2a,2b');
+    expect(sorted(run('1a', '1c'))).toBe('1a,1b,1c');
+  });
+
+  it('grows past half way round with a third tap, and trims back', () => {
+    expect(sorted(run('4b', '1b', '3a'))).toBe('1a,1b,3a,3b,3c,4a,4b,4c');
+    expect(sorted(run('4b', '1b', '1a'))).toBe('1a,4b,4c');
+    expect(sorted(run('1a', '2c', '3b'))).toBe('1a,1b,1c,2a,2b,2c,3a,3b');
+  });
+
+  it('stops at climbs already down on its own way only', () => {
+    const got = (gone: string) => sorted(stretchOf(loop, taps('4a', '1c'), new Set([gone])).map((c) => c.id));
+    expect(got('1a')).toBe('4a,4b,4c');
+    expect(got('2b')).toBe('1a,1b,1c,4a,4b,4c');
+  });
+
+  it('lays new boulders in one run over the join, so a section is never split across the feature', () => {
+    const parts = partsOf(loop, stretchOf(loop, taps('4a', '1c'), new Set()));
+    expect(parts.map((p) => p.wallId)).toHaveLength(2);
+    const ends = parts.map((p) => loop.walls.findIndex((w) => w.id === p.wallId));
+    expect(ends).toEqual([3, 0]);
+    expect(layOut(loop, parts, 8).map((p) => p.wallId)).toEqual([...Array(4).fill('w4'), ...Array(4).fill('w1')]);
+  });
+
+  it('a straight feature has only one way', () => {
+    expect(line.loops.size).toBe(0);
+    expect(loop.loops.size).toBe(1);
   });
 });
 

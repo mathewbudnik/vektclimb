@@ -18,7 +18,7 @@ import { resetWords } from '../board/ResetPlan';
 import { GymFloorMap } from '../GymFloorMap';
 import { boardRows, hiddenFloor, shown as seenOf, squareness, type BoardRows } from './tagRows';
 import { Brackets, OVER_MAP, PLATE_H, bitsOf, layZones, type Section } from './Brackets';
-import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, partsFor, partsOf, placeAt, placesFor, shortNames, stretchOf, wallsFor, whyNot, type Part, type Place } from './line';
+import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, nextMarks, partsFor, partsOf, placeAt, placesFor, shortNames, stretchOf, wallsFor, whyNot, type Marks, type Part, type Place } from './line';
 import { useJobs, type Change } from './jobs';
 import { lateJobs } from './late';
 import { LensRow } from './lens/LensRow';
@@ -41,7 +41,6 @@ const isNew = (id: string) => id.startsWith('n_');
 
 type Sel = { job: string; i: number };
 type Ask = { job: string; kind: 'back' } | { job: string; kind: 'give'; i: number };
-type Marks = { a: string | null; b: string | null };
 type Mode = 'grade' | 'color';
 /** Something done, and the one change that takes it back: undo never touches anyone else's work. */
 type Act = { text: string; back: () => void; sel?: Sel | null; mode?: Mode; /** The job this act made: undoing it would take the whole job off. */ made?: string };
@@ -162,7 +161,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   const nameOf = (id: string) => pieceName(slug as GymSlug, climber.walls.find((w) => w.id === id)?.name ?? '');
 
   const gone = useMemo(() => new Set(jobs.flatMap((j) => j.down)), [jobs]);
-  const stretch = useMemo(() => stretchOf(line, marks.a, marks.b, gone), [line, marks, gone]);
+  const stretch = useMemo(() => stretchOf(line, marks, gone), [line, marks, gone]);
   const marked = useMemo(() => new Set(stretch.map((c) => c.id)), [stretch]);
   const job = jobs.find((j) => j.id === cur) ?? null;
   // Someone may have taken the section, or put the climbs back, since it was picked.
@@ -328,18 +327,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     if (!c) return;
     const was = marks;
     // A stretch stays on one feature: a climb somewhere else starts a new one.
-    const region = (x: string) => regionOf.get(line.byId.get(x)!.wallId);
-    const at = (x: string) => line.at.get(x)!;
-    const next: Marks =
-      !was.a || !line.byId.has(was.a) || region(id) !== region(was.a)
-        ? { a: id, b: null }
-        : !was.b
-          ? { a: was.a, b: id }
-          : was.a === id && was.b === id
-            ? { a: null, b: null }
-            : Math.abs(at(id) - at(was.a)) <= Math.abs(at(id) - at(was.b))
-              ? { a: id, b: was.b }
-              : { a: was.a, b: id };
+    const next = nextMarks(line, was, id);
     calm();
     setCur(null);
     pressFeedback('tick');

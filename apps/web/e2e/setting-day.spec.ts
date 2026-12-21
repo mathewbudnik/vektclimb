@@ -145,6 +145,41 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   await expect(tags(page).first()).toBeVisible();
 });
 
+test('on Hummingbird, two taps either side of its first zone mark the short way round, not the whole island', async ({ page }, info) => {
+  const jobs = await serve(page);
+  const zone = (n: number) => floor.walls.find((w) => w.name === `Zone ${n}`)!.id;
+  /** Goes to the zone and taps a climb of it that can be seen; the map keeps what is marked on the way. */
+  const tapOn = async (n: number) => {
+    await page.locator(`[data-setter-label="${zone(n)}"]`).click();
+    await page.waitForTimeout(1600);
+    const at = await page.evaluate((w) => {
+      for (const e of document.querySelectorAll(`[data-tap][data-chip-wall="${w}"]`)) {
+        const b = e.getBoundingClientRect();
+        const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+        if (y > 170 && document.elementFromPoint(x, y) === e) return { x, y };
+      }
+      return null;
+    }, zone(n));
+    await page.mouse.click(at!.x, at!.y);
+  };
+  await page.goto(`/setter/sst/day/${DATE}`);
+  await tapOn(12);
+  await expect(line(page)).toHaveText('Now tap the last one');
+  await page.getByRole('button', { name: 'Whole gym' }).click();
+  await page.waitForTimeout(1500);
+  await tapOn(6);
+  await expect(line(page)).toHaveText(/^\d+ climbs marked$/);
+  await page.evaluate(() => document.querySelectorAll('*').forEach((e) => { if (e.scrollLeft || e.scrollTop) e.scrollTo(0, 0); }));
+  if (process.env.DAY_SHOTS) await page.waitForTimeout(900);
+  if (process.env.DAY_SHOTS) await page.screenshot({ path: `${process.env.DAY_SHOTS}/hummingbird-${info.project.name}.png` });
+  await page.getByRole('button', { name: /^Strip \d+ climbs/ }).click();
+  await expect.poll(() => jobs.length).toBe(1);
+  const walls = new Set(jobs[0]!.down.map((id) => gym.climbs.find((c) => c.id === id)!.wallId));
+  expect([...walls].sort()).toEqual([zone(12), zone(6)].sort());
+  // The new boulders run on over the join: every zone 12 one, then every zone 6 one.
+  expect([...new Set(jobs[0]!.spots.map((s) => s.wallId))]).toEqual([zone(12), zone(6)]);
+});
+
 test('two phones take the same section: the second is told who has it and offered another', async ({ page }) => {
   const jobs = await serve(page, { race: true });
   await strip(page);

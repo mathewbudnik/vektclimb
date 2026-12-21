@@ -14,7 +14,11 @@ export type GymLine = {
   at: Map<string, number>;
   all: LineClimb[];
   byId: Map<string, LineClimb>;
+  /** Features you can walk all the way round (Hummingbird, Geo): the line's two ends meet. */
+  loops: ReadonlySet<string>;
 };
+/** The first and last climb tapped. `round`: the way between them runs over the place where the line's ends meet. */
+export type Marks = { a: string | null; b: string | null; round?: boolean };
 export type Place = { wallId: string; u: number };
 /** A stretch of a wall, 0..1 along its climbing side. */
 export type Part = { wallId: string; from: number; to: number };
@@ -32,6 +36,9 @@ const turned = (f: Face): Face => {
   };
 };
 
+/** How near two walls' ends are when they touch, in plan units (a wall is 50 to 200 long; ends that touch are within 3). */
+const MEET = 10;
+
 export function gymLine(gym: GymPayload, climbs: LineClimb[], boulder: (wallId: string) => boolean): GymLine {
   const list = gym.walls.filter((w) => boulder(w.id) && w.polyline.length > 1);
   const on = new Map(list.map((w) => [w.id, climbs.filter((c) => c.wallId === w.id).sort((a, b) => a.index - b.index || (a.id < b.id ? -1 : 1))]));
@@ -43,6 +50,7 @@ export function gymLine(gym: GymPayload, climbs: LineClimb[], boulder: (wallId: 
 
   // Climbs are numbered one way along some walls and the other way along others. Walls of one feature are turned so each
   // starts where the last one ended, and their climbs with them: the cheapest way through, wall by wall.
+  const loops = new Set<string>();
   for (const region of new Set(walls.map(regionOf))) {
     const run = walls.filter((w) => regionOf(w) === region && faces.get(w.id)?.segs.length);
     if (run.length < 2) continue;
@@ -66,9 +74,12 @@ export function gymLine(gym: GymPayload, climbs: LineClimb[], boulder: (wallId: 
       faces.set(w.id, turned(faces.get(w.id)!));
       on.get(w.id)!.reverse();
     });
+    const start = faces.get(run[0]!.id)!.segs[0]!.a;
+    const end = faces.get(run[run.length - 1]!.id)!.segs.at(-1)!.b;
+    if (run.length > 2 && Math.hypot(end[0] - start[0], end[1] - start[1]) < MEET) loops.add(region);
   }
   const all = walls.flatMap((w) => on.get(w.id)!);
-  return { walls: walls.map((w) => ({ id: w.id, region: regionOf(w) })), faces, on: (id) => on.get(id) ?? [], at: new Map(all.map((c, i) => [c.id, i])), all, byId: new Map(all.map((c) => [c.id, c])) };
+  return { walls: walls.map((w) => ({ id: w.id, region: regionOf(w) })), faces, on: (id) => on.get(id) ?? [], at: new Map(all.map((c, i) => [c.id, i])), all, byId: new Map(all.map((c) => [c.id, c])), loops };
 }
 
 const clamp01 = (u: number) => Math.max(0.002, Math.min(0.998, u));
@@ -108,21 +119,67 @@ export function placeAt(line: GymLine, { wallId, u }: Place): JobPlace {
   return { wallId, order: Math.round(orderAt(line, wallId, u) * 1e4) / 1e4, pin: [Math.round(pin[0] * 10) / 10, Math.round(pin[1] * 10) / 10] };
 }
 
-/** The climbs between the two that were tapped, in wall order. It stops short of climbs already down for another job. */
-export function stretchOf(line: GymLine, a: string | null, b: string | null, gone: ReadonlySet<string>): LineClimb[] {
-  const i = a === null ? undefined : line.at.get(a);
-  const j = line.at.get(b ?? a ?? '');
-  if (i === undefined || j === undefined) return [];
-  const run = i <= j ? line.all.slice(i, j + 1) : line.all.slice(j, i + 1).reverse();
-  const stop = run.findIndex((c) => gone.has(c.id));
-  return (stop < 0 ? run : run.slice(0, stop)).sort((x, y) => line.at.get(x.id)! - line.at.get(y.id)!);
+/** Every climb from one mark to the other, in the line's order. Over the join, it runs from the later mark on to the earlier. */
+function runOf(line: GymLine, a: string, b: string, round = false): LineClimb[] {
+  const [i, j] = [line.at.get(a)!, line.at.get(b)!];
+  const [lo, hi] = [Math.min(i, j), Math.max(i, j)];
+  if (!round) return line.all.slice(lo, hi + 1);
+  const region = regionIn(line, a);
+  const ring = line.all.filter((c) => regionIn(line, c.id) === region);
+  return [...ring.filter((c) => line.at.get(c.id)! >= hi), ...ring.filter((c) => line.at.get(c.id)! <= lo)];
 }
-/** Climbs as parts of walls. */
+const regionIn = (line: GymLine, id: string) => line.walls.find((w) => w.id === line.byId.get(id)!.wallId)!.region;
+const canRound = (line: GymLine, a: string, b: string) => line.loops.has(regionIn(line, a)) && line.byId.get(a)!.wallId !== line.byId.get(b)!.wallId;
+
+/** Whether the way over the join is the shorter one along the floor. */
+function roundIsShorter(line: GymLine, a: string, b: string): boolean {
+  if (!canRound(line, a, b)) return false;
+  let total = 0;
+  const pos = new Map<string, number>();
+  for (const w of line.walls.filter((x) => x.region === regionIn(line, a))) {
+    const l = line.on(w.id);
+    const length = line.faces.get(w.id)?.length ?? 0;
+    l.forEach((c, i) => pos.set(c.id, total + ((i + 0.5) / l.length) * length));
+    total += length;
+  }
+  const direct = Math.abs(pos.get(a)! - pos.get(b)!);
+  return total - direct < direct;
+}
+
+/** The marks after a tap on a climb. The second tap takes the shorter way round; a third grows or trims what is marked. */
+export function nextMarks(line: GymLine, was: Marks, id: string): Marks {
+  if (!was.a || !line.byId.has(was.a) || regionIn(line, id) !== regionIn(line, was.a)) return { a: id, b: null };
+  if (!was.b || !line.byId.has(was.b)) return { a: was.a, b: id, round: roundIsShorter(line, was.a, id) };
+  if (was.a === id && was.b === id) return { a: null, b: null };
+  const old = new Set(runOf(line, was.a, was.b, was.round).map((c) => c.id));
+  // Either end can move here, either way round: the smallest change that keeps to the stretch already marked.
+  let best: { m: Marks; by: number } | null = null;
+  for (const m of [{ a: id, b: was.b }, { a: was.a, b: id }])
+    for (const round of canRound(line, m.a, m.b) ? [false, true] : [false]) {
+      const run = runOf(line, m.a, m.b, round);
+      const kept = run.filter((c) => old.has(c.id)).length;
+      const by = Math.abs(run.length - old.size);
+      if ((kept === old.size || kept === run.length) && (!best || by < best.by)) best = { m: { ...m, round }, by };
+    }
+  return best?.m ?? { a: was.a, b: id, round: roundIsShorter(line, was.a, id) };
+}
+
+/** The climbs between the two that were tapped, in wall order. It stops short of climbs already down for another job. */
+export function stretchOf(line: GymLine, { a, b, round }: Marks, gone: ReadonlySet<string>): LineClimb[] {
+  if (a === null || !line.at.has(a) || !line.at.has(b ?? a)) return [];
+  const run = runOf(line, a, b ?? a, round);
+  const back = run[0]!.id !== a;
+  if (back) run.reverse();
+  const stop = run.findIndex((c) => gone.has(c.id));
+  const kept = stop < 0 ? run : run.slice(0, stop);
+  return back ? kept.reverse() : kept;
+}
+/** Climbs as parts of walls, in the order the climbs run. */
 export function partsOf(line: GymLine, climbs: LineClimb[]): Part[] {
-  return line.walls.flatMap((w) => {
-    const all = line.on(w.id);
-    const idx = climbs.filter((c) => c.wallId === w.id).map((c) => all.findIndex((x) => x.id === c.id)).filter((i) => i >= 0);
-    return idx.length ? [{ wallId: w.id, from: Math.min(...idx) / all.length, to: (Math.max(...idx) + 1) / all.length }] : [];
+  return [...new Set(climbs.map((c) => c.wallId))].flatMap((id) => {
+    const all = line.on(id);
+    const idx = climbs.filter((c) => c.wallId === id).map((c) => all.findIndex((x) => x.id === c.id)).filter((i) => i >= 0);
+    return idx.length ? [{ wallId: id, from: Math.min(...idx) / all.length, to: (Math.max(...idx) + 1) / all.length }] : [];
   });
 }
 /** `n` new boulders spread evenly along the stretch: each wall's share goes by how much of it came down. */
