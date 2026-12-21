@@ -322,8 +322,9 @@ export function GymScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const { view } = useSearch({ strict: false }) as { view?: string };
   const gym = useSetterGym(slug);
-  // The live, staging and app builds set VITE_BELT: there the Map tab is the setting map with the card belt.
-  if ((localStorage.getItem('vekt.mock.cards') || location.search.includes('belt=1') || import.meta.env.VITE_BELT === '1') && view !== 'list' && gym.data) return <DayScreen slug={slug} date={new Date().toLocaleDateString('en-CA')} shell={{ slug, name: gym.data.name, role: gym.data.role }} />;
+  // The live, staging and app builds set VITE_BELT: there Silver Street's Map tab is the setting map with the card belt. The
+  // other gyms keep the map below until it has been tried on them (Katy has no climber map to draw).
+  if ((localStorage.getItem('vekt.mock.cards') || location.search.includes('belt=1') || import.meta.env.VITE_BELT === '1') && slug === 'sst' && view !== 'list' && gym.data) return <DayScreen slug={slug} date={new Date().toLocaleDateString('en-CA')} shell={{ slug, name: gym.data.name, role: gym.data.role }} />;
   return <OldGymScreen />;
 }
 function OldGymScreen() {
