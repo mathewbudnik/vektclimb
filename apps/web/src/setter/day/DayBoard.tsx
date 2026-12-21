@@ -30,7 +30,7 @@ import './day.css';
 /** MOCK ONLY: ?belt=1 turns the belt on for this browser. */
 const inBrowser = typeof window !== 'undefined';
 if (inBrowser && new URLSearchParams(location.search).get('belt')) localStorage.setItem('vekt.mock.cards', '1');
-const MOCK = (inBrowser && !!localStorage.getItem('vekt.mock.cards')) || import.meta.env.VITE_BELT === '1';
+const BELT = (inBrowser && !!localStorage.getItem('vekt.mock.cards')) || import.meta.env.VITE_BELT === '1';
 type Pt = [number, number];
 const PINK = '#FF4FA3';
 const TAKEN = '#FF5A4F';
@@ -96,6 +96,8 @@ type Props = {
 };
 
 export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, desktop, onOpen, onDays, viewOnly = false }: Props) {
+  // Silver Street only until it has been tried at the other gyms.
+  const MOCK = BELT && slug === 'sst';
   const reduced = useReducedMotion() ?? false;
   /** One climb marked and no second: it is picked, to change it, and may be where a strip starts. */
   const [marks, setMarks] = useState<Marks>(none);
