@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SettingsSheet, settingsStart } from '../mapfirst/sheets/SettingsSheet';
+import { SettingsSheet, settingsStart, signOutFlow } from '../mapfirst/sheets/SettingsSheet';
 import { ME_KEY } from '../session';
 import { GOES, bodySummary, goesFor } from './AccountPages';
 import { fetchAccountEmail } from './hooks';
@@ -118,5 +118,25 @@ describe('settings sheet', () => {
     expect(html(null)).toContain('aria-disabled="true"');
     expect(html(null)).toContain('aria-busy="true"');
     expect(renderToStaticMarkup(<FactRow title="Email" value="a@b.co" />)).not.toContain('<button');
+  });
+});
+
+describe('sign out', () => {
+  it('a sign-out that answers asks who is signed in, then is done', async () => {
+    const calls: string[] = [];
+    const out = await signOutFlow(async () => void calls.push('post'), async () => void calls.push('me'), () => false);
+    expect(out).toBe(true);
+    expect(calls).toEqual(['post', 'me']);
+  });
+
+  // The app drops its token after any answered sign-out, a 5xx too: the failure line would say signed in while it isn't.
+  it('a failed sign-out still asks who is signed in, and is done when nobody is', async () => {
+    const calls: string[] = [];
+    const fail = async () => {
+      throw new Error('500');
+    };
+    expect(await signOutFlow(fail, async () => void calls.push('me'), () => true)).toBe(true);
+    expect(calls).toEqual(['me']);
+    expect(await signOutFlow(fail, async () => {}, () => false)).toBe(false);
   });
 });

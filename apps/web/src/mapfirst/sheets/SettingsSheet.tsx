@@ -19,7 +19,7 @@ import { usePush } from '../../push/usePush';
 import { postPrivacy, postPrivateAccount } from '../../safety/api';
 import { climberKey } from '../../climber/api';
 import { onboardingHref } from '../../screens/Onboarding';
-import { signOut, useMe, useRefreshMe } from '../../session';
+import { ME_KEY, signOut, useMe, useRefreshMe } from '../../session';
 import { BodyPage, bodySummary, DeletePage, NamePage } from '../../settings/AccountPages';
 import { ACCOUNT_EMAIL_KEY, useAccountEmail, useSavedSwitch } from '../../settings/hooks';
 import { AccentPage, InkPage, inkHex, inkName, PETAL_SIDES, PetalPage, Swatch } from '../../settings/MapPages';
@@ -235,10 +235,26 @@ function SignOutGroup({ onSignedOut }: { onSignedOut: () => void }) {
   );
 }
 
-/** Sign out: posts it, forgets the account's email, refreshes who is signed in, then `onSignedOut`. A failed post stays put and says so. */
+/**
+ * Posts the sign-out, then refreshes who is signed in; true when that is nobody. A failed post is still checked: the app
+ * drops its token after any answered sign-out, a 5xx too, so the player may be signed out all the same.
+ */
+export async function signOutFlow(post: () => Promise<unknown>, refresh: () => Promise<unknown>, signedOut: () => boolean): Promise<boolean> {
+  try {
+    await post();
+  } catch {
+    await refresh();
+    return signedOut();
+  }
+  await refresh();
+  return true;
+}
+
+/** Sign out: posts it, refreshes who is signed in, forgets the account's email, then `onSignedOut`. A failed post that left the player signed in stays put and says so. */
 export function SignOutRow({ onSignedOut }: { onSignedOut: () => void }) {
   const qc = useQueryClient();
   const refresh = useRefreshMe();
+  const { slug } = useGym();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
@@ -251,16 +267,13 @@ export function SignOutRow({ onSignedOut }: { onSignedOut: () => void }) {
         if (busy) return;
         setBusy(true);
         setFailed(false);
-        try {
-          await signOut();
-        } catch {
-          setBusy(false);
+        const out = await signOutFlow(signOut, refresh, () => qc.getQueryData([...ME_KEY, slug]) === null);
+        setBusy(false);
+        if (!out) {
           setFailed(true);
           return;
         }
         qc.removeQueries({ queryKey: ACCOUNT_EMAIL_KEY });
-        await refresh();
-        setBusy(false);
         onSignedOut();
       }}
     />
