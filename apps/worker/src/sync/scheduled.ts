@@ -8,7 +8,7 @@ import { fetchGradeTargets, fetchGymData, fetchWalls, PlasticError, plasticQuery
 import { toSnapshot, type PlasticGymData } from '../plastic/toSnapshot';
 import { apnsConfig, sendApns } from '../push/apns';
 import { sendPush, type PushSub } from '../push/webpush';
-import { PENDING_STRIPS_KEY, recordRun, runSync } from './apply';
+import { PENDING_STRIPS_KEY, recordRun, RUN_IN_VEKT, runSync } from './apply';
 import { readTargets } from '../setter/targets';
 import { forgetBearer, PlasticAuthBlocked, plasticBearer } from './plasticAuth';
 import type { SyncSource } from './source';
@@ -144,6 +144,8 @@ export async function syncTurn(env: Env, at: number, opts: TurnOptions = {}): Pr
         }, at),
         at,
       );
+      // adopted while Plastic was being read: nothing was written, and the gym is VEKT's from here on
+      if (summary.frozen && summary.reason === RUN_IN_VEKT) return { slug, outcome: 'vekt' };
       if (summary.frozen) {
         outcome = 'frozen';
         error = summary.reason;

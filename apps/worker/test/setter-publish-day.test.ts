@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 let f: SetterFixture;
 
@@ -78,6 +78,7 @@ describe('publishing the day', () => {
     green = list.find((c: { name: string }) => c.name === 'Green').id;
     const d = await (
       await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, {
+        rev: await dayRev(f, 'sst', DATE, o.cookie),
         walls: [
           { wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 1, '5': 1, none: 1 } }] },
           { wallId: 'w2', distribution: [{ colorId: green, counts: { '4': 2 } }] },
@@ -122,6 +123,20 @@ describe('publishing the day', () => {
     expect(notices(ana)).toEqual([{ kind: 'live', text: 'owner published the day: The Arch, Cave. It’s live on the map.', link: `/setter/sst/day/${DATE}` }]);
     expect(notices(ben)).toHaveLength(1);
     expect(notices(boss)).toEqual([]);
+  });
+
+  it('a wall that fails to go up does not stop the others, and the answer names it', async () => {
+    finish(w1.v3, ana);
+    for (const id of w2.ids) finish(id, ana);
+    f.db.exec("create trigger cut before insert on sets when new.wall_id = 'w1' begin select raise(abort, 'cut off'); end");
+    const res = await publishDay();
+    f.db.exec('drop trigger cut');
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ error: 'publish_failed', failed: ['w1'], published: [{ wallId: 'w2', climbs: 2 }] });
+    expect([setStatus(w1.set), setStatus(w2.set)]).toEqual(['pending', 'current']);
+    expect(notices(ana).filter((n) => n.kind === 'live')).toHaveLength(1); // told by the wall that went up
+    expect((await publishDay()).status).toBe(200);
+    expect([setStatus(w1.set), setStatus(w2.set)]).toEqual(['current', 'current']);
   });
 
   it('publish day ignores climbs that are not Complete and bumps the versions it publishes', async () => {

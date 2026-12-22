@@ -68,6 +68,27 @@ describe('startNewSet', () => {
     await expect(startNewSet(f.env, 'w1', [nc(0, 3)], NOW)).rejects.toThrow(/active set/);
     expect(n('sets')).toBe(1);
   });
+
+  it('two new sets on one wall at once leave one live set: the second is refused', async () => {
+    // Both callers finish their reads before either writes: each batch waits until the other has reached it.
+    const db = f.env.DB;
+    let reached = 0;
+    let go!: () => void;
+    const both = new Promise<void>((resolve) => (go = resolve));
+    const racing = Object.assign({}, db, {
+      batch: async (s: D1PreparedStatement[]) => {
+        if (++reached === 2) go();
+        await both;
+        return db.batch(s);
+      },
+    }) as D1Database;
+    const env = { ...f.env, DB: racing };
+    const done = await Promise.allSettled([startNewSet(env, 'w1', [nc(0, 3)], NOW), startNewSet(env, 'w1', [nc(0, 4)], NOW)]);
+    expect(done.map((d) => d.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect((done.find((d) => d.status === 'rejected') as PromiseRejectedResult).reason.message).toMatch(/active set/);
+    expect(n("sets where wall_id = 'w1' and ended_at is null")).toBe(1);
+    expect(n('climbs')).toBe(1);
+  });
 });
 
 describe('applyFreshProgress', () => {

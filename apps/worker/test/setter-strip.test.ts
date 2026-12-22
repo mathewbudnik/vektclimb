@@ -60,6 +60,19 @@ describe('strip', () => {
   });
 });
 
+describe('signed out', () => {
+  it('is told to sign in before anything about the ids', async () => {
+    const made = crypto.randomUUID();
+    expect((await f.call('POST', '/api/setter/climbs/strip', { ids: [made] })).status).toBe(401);
+    expect((await f.call('POST', '/api/setter/climbs/strip', { setId: made, tags: ['holds-crimp'] })).status).toBe(401);
+    expect((await f.call('DELETE', `/api/setter/climbs/${made}`)).status).toBe(401);
+    expect((await f.call('GET', `/api/setter/climbs/${made}`)).status).toBe(401);
+    expect((await f.call('GET', `/api/setter/climbs/${made}/walls`)).status).toBe(401);
+    expect((await f.call('PUT', `/api/setter/climbs/${made}`, {})).status).toBe(401);
+    expect((await f.call('POST', `/api/setter/climbs/${made}/publish`, {})).status).toBe(401);
+  });
+});
+
 describe('delete', () => {
   it('removes the climb from the set and the map', async () => {
     const w = await wall();
@@ -67,6 +80,22 @@ describe('delete', () => {
     expect(res.status).toBe(200);
     expect(await mapGrades()).toEqual(['V2', 'V6']);
     expect((await wall()).current.climbs).toHaveLength(2);
+  });
+});
+
+describe('a past set', () => {
+  it('refuses to strip or delete its climbs', async () => {
+    const w = await wall();
+    f.db.exec(`update setter_sets set status = 'past', ended_at = ${NOW} where id = '${w.current.id}'`);
+    const [a, b] = w.current.climbs.map((c: { id: string }) => c.id);
+    const strip = await f.call('POST', '/api/setter/climbs/strip', { ids: [a] }, cookie);
+    expect(strip.status).toBe(409);
+    expect(await strip.json()).toEqual({ error: 'not_editable' });
+    expect((await f.call('POST', '/api/setter/climbs/strip', { setId: w.current.id, tags: ['holds-crimp'] }, cookie)).status).toBe(409);
+    const del = await f.call('DELETE', `/api/setter/climbs/${b}`, undefined, cookie);
+    expect(del.status).toBe(409);
+    expect(f.db.prepare('select count(*) as n from setter_climbs where stripped_at is not null or deleted_at is not null').get()).toEqual({ n: 0 });
+    expect(f.db.prepare('select count(*) as n from climbs where removed_at is not null').get()).toEqual({ n: 0 });
   });
 });
 

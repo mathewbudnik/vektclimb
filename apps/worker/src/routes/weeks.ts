@@ -8,21 +8,36 @@ import { goalRowWeek, weeksOf, type GoalRow, type WeekRow } from '../weeks';
 import { NOT_VOID } from '../voids';
 
 const FALLBACK_TZ = 'America/Chicago';
+const DAY_MS = 86_400_000;
+/** Older than this, a send only decides whether its week was met (the streaks): it is read without its climb and wall. */
+const DETAIL_DAYS = 12 * 7 + 7;
 
 type Row = { id: string; at: number; flash: number; grade: number | null; wall: string; slug: string; tz: string };
 
 async function weeksFor(env: Env, userId: string, now: number): Promise<Weeks> {
   const db = env.DB;
   const home = await db.prepare('SELECT timezone FROM gyms WHERE slug = ?').bind(DEFAULT_GYM).first<{ timezone: string }>();
-  const { results } = await db
-    .prepare(
-      `SELECT a.id, a.effective_at AS at, a.is_flash AS flash, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz
-       FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
-       WHERE a.user_id = ? AND ${NOT_VOID} AND a.effective_at <= ?
-       ORDER BY a.effective_at, a.id`,
-    )
-    .bind(userId, now)
-    .all<Row>();
+  const cutoff = now - DETAIL_DAYS * DAY_MS;
+  const [{ results: recent }, { results: older }] = await Promise.all([
+    db
+      .prepare(
+        `SELECT a.id, a.effective_at AS at, a.is_flash AS flash, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz
+         FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
+         WHERE a.user_id = ? AND ${NOT_VOID} AND a.effective_at > ? AND a.effective_at <= ?
+         ORDER BY a.effective_at, a.id`,
+      )
+      .bind(userId, cutoff, now)
+      .all<Row>(),
+    db
+      .prepare(
+        `SELECT a.id, a.effective_at AS at, 0 AS flash, NULL AS grade, '' AS wall, g.slug AS slug, g.timezone AS tz
+         FROM ascents a JOIN gyms g ON g.id = a.gym_id
+         WHERE a.user_id = ? AND ${NOT_VOID} AND a.effective_at <= ?`,
+      )
+      .bind(userId, cutoff)
+      .all<Row>(),
+  ]);
+  const results = [...older, ...recent];
   const { results: goalRows } = await db
     .prepare('SELECT week_start AS weekStart, sessions FROM weekly_goals WHERE user_id = ? ORDER BY week_start')
     .bind(userId)

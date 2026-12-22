@@ -51,6 +51,10 @@ export function setterFixture(): SetterFixture {
   return Object.assign(f, { call, signIn, addStaff });
 }
 
+/** The day's rev as this account reads it: a plan save (PUT /day) carries it. */
+export const dayRev = async (f: SetterFixture, gym: string, date: string, cookie: string): Promise<string> =>
+  (await (await f.call('GET', `/api/setter/gyms/${gym}/day/${date}`, undefined, cookie)).json()).rev;
+
 /** Signs in an account and puts its email on OWNER_EMAILS. */
 export async function owner(f: SetterFixture) {
   const s = await f.signIn(OWNER);

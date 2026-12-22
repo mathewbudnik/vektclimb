@@ -4,7 +4,7 @@
 import { Hono } from 'hono';
 import { DayStringSchema, gradeLabelOf, pieceName, problemsText, type DayReady, type GymSlug, type PublishDayResult, type PublishProblem, type ReadyRow } from '@vekt/shared';
 import type { Env } from '../index';
-import { fail, gymOf, requireStaff, type GymRef } from './access';
+import { fail, gymOf, requireStaff, sessionEmail, type GymRef } from './access';
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { localDay } from './assignment';
 import { climbWithGym } from './climbs';
@@ -122,10 +122,10 @@ publishDayRoutes.post('/gyms/:slug/day/:date/publish', async (c) => {
   const result: PublishDayResult = { published: [], heldBack: [] };
   const pushed: string[] = [];
   const toldLive = new Set<string>(); // each holder hears once, on the first of their walls that goes live
+  const failed: string[] = []; // walls that didn't go up: the rest still do, and the next press puts these up
   for (const w of going) {
     const setUp: { sql: string; args: (string | number | null)[] } = { sql: "EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'current')", args: [w.set.id] };
     const live: NoticeDraft[] = (await holdersOf(db, w.set.id)).filter((id) => !toldLive.has(id)).map((staffId) => ({ staffId, kind: 'live', text: liveText, link: `/setter/${gym.slug}/day/${date}` }));
-    for (const d of live) toldLive.add(d.staffId);
     const notices = noticeInserts(db, gym.id, me.staffId, live, setUp, at);
     // each forgotten climb: its holder, and every head setter; written only if the wall went up and the climb is still off the map
     for (const k of w.climbs.filter((x) => x.problems.length > 0)) {
@@ -141,7 +141,15 @@ publishDayRoutes.post('/gyms/:slug/day/:date/publish', async (c) => {
       notices.statements.push(...n.statements);
       notices.ids.push(...n.ids);
     }
-    const out = await publishSet(c.env, w.set.id, at, { keepUnready: true, extra: notices.statements });
+    let out: Awaited<ReturnType<typeof publishSet>>;
+    try {
+      out = await publishSet(c.env, w.set.id, at, { keepUnready: true, extra: notices.statements });
+    } catch (e) {
+      console.error(`publish day: wall ${w.set.wall_id} did not go up`, e);
+      failed.push(w.set.wall_id);
+      continue;
+    }
+    if (out.published > 0) for (const d of live) toldLive.add(d.staffId); // told only once a wall of theirs went up
     pushed.push(...notices.ids);
     if (out.published > 0) result.published.push({ wallId: w.set.wall_id, climbs: out.published });
     result.heldBack.push(...out.heldBack.map((h) => ({ climbId: h.climbId, wallId: w.set.wall_id, problems: h.problems })));
@@ -164,12 +172,14 @@ publishDayRoutes.post('/gyms/:slug/day/:date/publish', async (c) => {
     result.heldBack.push(...w.climbs.filter((k) => !k.live).map((k) => ({ climbId: k.row.id, wallId: w.set.wall_id, problems: k.problems })));
   }
   afterResponse(c, pushNotices(c.env, pushed));
+  if (failed.length) return c.json({ error: 'publish_failed', failed, ...result }, 500);
   return c.json(result);
 });
 
 // Publish one climb later: the forgotten climb, once it is fixed. Its holder or a head setter; its set must be up.
 publishDayRoutes.post('/climbs/:id/publish', async (c) => {
   const db = c.env.DB;
+  await sessionEmail(c);
   const id = c.req.param('id');
   const row = await climbWithGym(db, id);
   if (!row) return fail(c, 404, 'climb_not_found');

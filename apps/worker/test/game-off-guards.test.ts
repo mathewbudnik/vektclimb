@@ -35,10 +35,15 @@ describe('game-off gyms', () => {
 
   it('the league route closes no week and opens no bounties for a game-off gym, and does for a game-on one', async () => {
     const env = { ...f.env, GAME_OFF_GYMS: 'sst' };
-    expect((await app.request('/api/gyms/sst/league', {}, env)).status).toBe(200);
+    // A signed-in read: only those roll the week lazily.
+    const headers = { origin: 'http://localhost', 'content-type': 'application/json', 'cf-connecting-ip': '10.8.0.1' };
+    const login = await app.request('http://localhost/api/auth/preview', { method: 'POST', headers, body: JSON.stringify({ key: 'a'.repeat(32), name: 'Pat' }) }, env);
+    const cookie = login.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    await app.request('http://localhost/api/me/profile', { method: 'POST', headers: { ...headers, cookie }, body: JSON.stringify({ displayName: 'Pat', birthYear: 1990 }) }, env);
+    expect((await app.request('/api/gyms/sst/league', { headers: { cookie } }, env)).status).toBe(200);
     expect(ensureBounties).not.toHaveBeenCalled();
     expect(ensureWeek).not.toHaveBeenCalled();
-    expect((await app.request('/api/gyms/memorial/league', {}, env)).status).toBe(200);
+    expect((await app.request('/api/gyms/memorial/league', { headers: { cookie } }, env)).status).toBe(200);
     expect(ensureBounties).toHaveBeenCalledTimes(1);
     expect(ensureWeek).toHaveBeenCalledTimes(1);
   });

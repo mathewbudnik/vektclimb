@@ -33,7 +33,9 @@ leagueRoutes.get('/:slug/league', async (c) => {
   const db = c.env.DB;
   const now = Date.now();
   const room = c.env.GYM_ROOM.get(c.env.GYM_ROOM.idFromName(gym.slug));
-  if (gameOn(c.env, gym.slug)) try {
+  const user = await viewer(c);
+  // Only a signed-in player's read rolls the week lazily; a signed-out one serves what is stored and the cron rolls it.
+  if (user && gameOn(c.env, gym.slug)) try {
     // One try, bounties first, as in the cron: a failed hold settle keeps the league week open.
     await ensureBounties(db, gym.id, now, {
       layers: async () => (await room.getState(gym.slug)).layers,
@@ -48,7 +50,6 @@ leagueRoutes.get('/:slug/league', async (c) => {
   const prev = weekOf(cur.start - 1, g.tz);
   const last = c.req.query('week') === 'last';
   const week = last ? prev : cur;
-  const user = await viewer(c);
 
   const mine = user
     ? await db

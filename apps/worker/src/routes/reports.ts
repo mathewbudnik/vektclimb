@@ -21,6 +21,8 @@ export const REPORTS_PER_DAY = 20;
 /** Distinct reporters that hide an item until the owner reviews it. */
 export const HIDE_AT = 3;
 const SUSPEND_7_MS = 7 * DAY_MS;
+/** Items the owner's review page reads at once, newest first; the rest are only counted. */
+export const ADMIN_ITEMS = 100;
 /** A permanent suspension: the largest JS date. */
 export const SUSPENDED_FOREVER = 8.64e15;
 
@@ -293,14 +295,17 @@ adminReportRoutes.get('/', async (c) => {
     item.held = true;
     item.latest = Math.max(item.latest, h.held_at);
   }
-  const sorted = [...items.values()].sort((a, b) => b.latest - a.latest);
+  const all = [...items.values()].sort((a, b) => b.latest - a.latest);
+  // Each item costs a label read or two: a flood of reports must not make the page fail, so only the newest are read.
+  const sorted = all.slice(0, ADMIN_ITEMS);
   const out: AdminReports = {
+    ...(all.length > ADMIN_ITEMS ? { more: all.length - ADMIN_ITEMS } : {}),
     items: await Promise.all(
       sorted.map(async ({ latest: _latest, ...item }) => {
         const label = await realLabel(db, item.targetType, item.targetId);
         // A clip is judged by watching it: the owner gets a signed link, also while it is held.
         const watch = item.targetType === 'clip' && label !== '' && c.env.BETA;
-        const mediaUrl = watch ? `/api/beta/media/${item.targetId}/video?${await signMedia(c.env, item.targetId, 'video', Date.now())}` : undefined;
+        const mediaUrl = watch ? `/api/beta/media/${item.targetId}/video?${await signMedia(c.env, item.targetId, 'video', Date.now(), true)}` : undefined;
         return { ...item, label, ...(mediaUrl ? { mediaUrl } : {}) };
       }),
     ),

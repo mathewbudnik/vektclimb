@@ -1,8 +1,8 @@
 // Public gym geometry and climbs (spec §4.4 MAP, §8.3). Read-only; no user data.
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { buildIsoPrism, isoProject, joinSeams, type IsoWall, type Pt } from '@vekt/geometry';
 import { SCOUT_CAP, GymSlugSchema, type GymPopularity, type CrewTonight, type FriendsTonight, PadsSchema, gradeLabelOf, type WallKind, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall, type Pads } from '@vekt/shared';
-import { getAuth, requirePlayer } from '../auth';
+import { requirePlayer } from '../auth';
 import { blockedWith } from '../blocks';
 import { crewOf } from '../feed/audience';
 import { inChunks, marks } from '../names';
@@ -15,7 +15,7 @@ import { topCrews } from './crew';
 import { validFloorLines, validParts, validZone } from '../db/snapshot';
 import { hiddenGradeSets, wallsBeingSet } from '../setter/climberView';
 import { gymNoonMs, localDay } from '../visits';
-import { REAL_SEND } from './climb';
+import { REAL_SEND, viewerId } from './climb';
 
 /** Wall height in plan units; matches the height the iso pins were built at (seed). */
 export const WALL_HEIGHT = 40;
@@ -192,8 +192,9 @@ async function loadBounties(db: D1Database, gymId: string, viewerId: string | nu
       .all<BountyRow>(),
     db
       .prepare(
+        // `+gym_id`: look rows up by this week's bounty ids (xp_ledger_ref_idx), not by walking the gym's whole ledger.
         `SELECT id, ref_id, user_id FROM xp_ledger
-         WHERE gym_id = ?1 AND kind = 'bounty' AND (id = 'bounty:' || ref_id OR user_id = ?2)
+         WHERE +gym_id = ?1 AND kind = 'bounty' AND (id = 'bounty:' || ref_id OR user_id = ?2)
            AND ref_id IN (SELECT id FROM bounties WHERE gym_id = ?1 AND week_start = ?3)`,
       )
       .bind(gymId, viewerId, weekOf(now, g.tz).start)
@@ -323,15 +324,6 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
   };
 }
 
-/** The signed-in user's id, or null (no session, or auth not configured). Never throws: the map is public. */
-async function sessionUserId(c: Context<{ Bindings: Env }>): Promise<string | null> {
-  try {
-    return (await getAuth(c).api.getSession({ headers: c.req.raw.headers }))?.user.id ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export const gymRoutes = new Hono<{ Bindings: Env }>();
 
 gymRoutes.get('/:slug', async (c) => {
@@ -339,10 +331,10 @@ gymRoutes.get('/:slug', async (c) => {
   if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
   const gym = await gymBySlug(c.env.DB, slug.data);
   if (!gym) return c.json({ error: 'gym_not_found' }, 404);
-  // Signed-in viewers get their own scouting flags, so their copy isn't shared.
-  const viewerId = c.req.header('cookie') ? await sessionUserId(c) : null;
-  c.header('Vary', 'Cookie');
-  c.header('Cache-Control', viewerId ? 'private, no-store' : 'public, max-age=60');
+  // Signed-in viewers (a cookie, or the apps' bearer token) get their own scouting flags, so their copy isn't shared.
+  const viewer = await viewerId(c);
+  c.header('Vary', 'Cookie, Authorization');
+  c.header('Cache-Control', viewer ? 'private, no-store' : 'public, max-age=60');
   if (gameOn(c.env, gym.slug)) {
     try {
       await ensureBounties(c.env.DB, gym.id, Date.now(), { layers: async () => (await room(c.env, gym.slug).getState(gym.slug)).layers });
@@ -350,7 +342,7 @@ gymRoutes.get('/:slug', async (c) => {
       console.error(`bounties failed for gym ${gym.id}`, err); // serve the gym without them; the cron retries
     }
   }
-  return c.json(await loadGymPayload(c.env.DB, gym, viewerId, c.env));
+  return c.json(await loadGymPayload(c.env.DB, gym, viewer, c.env));
 });
 
 const POPULARITY_DAYS = 7;
@@ -514,5 +506,9 @@ gymRoutes.get('/:slug/live', async (c) => {
   if (!gym) return c.json({ error: 'gym_not_found' }, 404);
   const req = new Request(c.req.raw);
   req.headers.set('x-gym-slug', gym.slug);
+  // The room caps sockets per address; set from Cloudflare's header only, never from the client's own.
+  const ip = c.req.header('cf-connecting-ip');
+  if (ip) req.headers.set('x-client-ip', ip);
+  else req.headers.delete('x-client-ip');
   return room(c.env, gym.slug).fetch(req);
 });

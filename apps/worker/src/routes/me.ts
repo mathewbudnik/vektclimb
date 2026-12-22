@@ -73,12 +73,6 @@ meRoutes.get('/', async (c) => {
   ]);
   const g = gym ? await gymLeague(db, gym.id) : null;
   const grade = g ? (await gradeBadges(db, gym!.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
-  const seen = gym
-    ? await db
-        .prepare('SELECT seen_consistent, seen_hardest FROM player_grades WHERE user_id = ? AND gym_id = ?')
-        .bind(u.id, gym.id)
-        .first<{ seen_consistent: number | null; seen_hardest: number | null }>()
-    : null;
   const me: Me = {
     id: u.id,
     displayName: u.displayName,
@@ -95,33 +89,12 @@ meRoutes.get('/', async (c) => {
     nameReset: privacy?.name_reset === 1 && !(privacy.suspended_until != null && privacy.suspended_until > Date.now()),
     homeGym: isGymSlug(privacy?.home_gym_id) ? privacy.home_gym_id : null,
     grade,
-    gradeSeen: seen ? { consistent: seen.seen_consistent, hardest: seen.seen_hardest } : null,
     push: { ...(pushPrefs ?? PUSH_DEFAULTS), devices: Number(devices?.n ?? 0) },
     termsAccepted: privacy?.terms_version === TERMS_VERSION,
     body: { heightCm: privacy?.height_cm ?? null, reachCm: privacy?.reach_cm ?? null },
   };
   c.header('Cache-Control', 'no-store');
   return c.json(me);
-});
-
-// The grade badge moment was shown: store the badge as it is now, so it isn't shown again.
-meRoutes.post('/grade/seen', async (c) => {
-  const u = await requirePlayer(c);
-  const db = c.env.DB;
-  const gym = await gymFromQuery(c);
-  if (gym instanceof Response) return gym;
-  const g = await gymLeague(db, gym.id);
-  if (!g) return c.json({ error: 'gym_not_found' }, 404);
-  const now = Date.now();
-  const grade = (await gradeBadges(db, gym.id, [u.id], now, g.cfg)).get(u.id)!;
-  await db
-    .prepare(
-      `INSERT INTO player_grades (user_id, gym_id, seen_consistent, seen_hardest, seen_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (user_id, gym_id) DO UPDATE SET seen_consistent = excluded.seen_consistent, seen_hardest = excluded.seen_hardest, seen_at = excluded.seen_at`,
-    )
-    .bind(u.id, gym.id, grade.consistent, grade.hardest, now)
-    .run();
-  return c.json({ ok: true });
 });
 
 const MIN_AGE = 18;
@@ -160,6 +133,11 @@ meRoutes.post('/profile', async (c) => {
     .bind(u.id, displayName, birthYear)
     .run();
   if (acceptTerms === true) await recordTerms(c.env.DB, u.id);
+  try {
+    await forgetEverywhere(c.env, [u.id]); // live maps re-read the name; the save is already committed
+  } catch (err) {
+    console.error('forgetEverywhere failed after profile save', err);
+  }
   return c.json({ ok: true });
 });
 

@@ -84,19 +84,28 @@ setRoutes.post('/walls/:id/sets', async (c) => {
   const at = Date.now();
   const id = crypto.randomUUID();
   try {
-    await db
-      .prepare(
-        `INSERT INTO setter_sets (id, gym_id, wall_id, name, set_date, notes, status, created_by, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
-      )
-      .bind(id, wall.gym_id, wall.id, b.name, b.setDate, b.notes, me.userId, at)
-      .run();
+    // The set and its climbs together: a set is never left half made.
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO setter_sets (id, gym_id, wall_id, name, set_date, notes, status, created_by, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+        )
+        .bind(id, wall.gym_id, wall.id, b.name, b.setDate, b.notes, me.userId, at),
+      ...climbInserts(db, id, wall.id, rows, at).statements,
+    ]);
   } catch (e) {
     if (isSecondPending(e)) return fail(c, 409, 'pending_exists'); // another pending set landed since the check
     throw e;
   }
-  await insertClimbs(db, id, wall.id, rows, at);
-  if (b.setNow) await publishSet(c.env, id, at);
+  if (b.setNow && (await publishSet(c.env, id, at)).lost) {
+    // Another publish of this wall is going up: "set now" didn't happen, so the set it made goes too.
+    await db.batch([
+      db.prepare("DELETE FROM setter_climbs WHERE set_id = ? AND EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'pending')").bind(id, id),
+      db.prepare("DELETE FROM setter_sets WHERE id = ? AND status = 'pending'").bind(id),
+    ]);
+    return fail(c, 409, 'not_pending');
+  }
   return c.json(await loadSet(db, (await setWithGym(db, id))!));
 });
 

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isSectionSpot, placeInSections, sectionsOf, type ClimbEdit, type SetterClimb } from '@vekt/shared';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 import { spread } from '../src/setter/publish';
 
 const DATE = '2026-11-18';
@@ -45,7 +45,7 @@ const tap = async (id: string, at: Pt, w: Who) => {
 };
 /** Saves the day's plan for w1 with `n` green V3s. */
 const plan = async (n: number) => {
-  const res = await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': n } }] }] }, ownerCookie);
+  const res = await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: await dayRev(f, 'sst', DATE, ownerCookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': n } }] }] }, ownerCookie);
   expect(res.status).toBe(200);
   return (await res.json()).walls[0];
 };

@@ -1,6 +1,6 @@
 // Report (C1 safety): 3 distinct reporters hide an item until the owner reviews it on /admin/reports.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MeSchema, type LayerStateDTO } from '@vekt/shared';
+import { AdminReportsSchema, MeSchema, type LayerStateDTO } from '@vekt/shared';
 import { app } from '../src/index';
 import { HIDDEN_CREW, HIDDEN_NAME, publicCrewNames, publicNames } from '../src/names';
 import { purgeDeleted } from '../src/purge';
@@ -46,6 +46,7 @@ async function player(name: string) {
   const res = await call('POST', '/api/auth/preview', { key: 'a'.repeat(32), name });
   const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
   await call('POST', '/api/me/profile', { displayName: name, birthYear: 1990 }, cookie);
+  forgot = []; // the profile save tells the maps; the tests watch only what moderation tells them
   const { id } = f.db.prepare('select id from players where display_name = ?').get(name) as { id: string };
   const { email } = f.db.prepare('select email from user where id = ?').get(id) as { email: string };
   return { cookie, id, email };
@@ -1060,5 +1061,26 @@ describe('reporting a spray comment (S5)', () => {
     seeded(setter, author);
     f.db.exec("update spray_problems set hidden_at = 1 where id = 'pr'");
     expect(await json(await report(q, 'spray_comment', 'kc'))).toEqual({ error: 'target_not_found' });
+  });
+});
+
+describe("the owner's review page under a flood", () => {
+  it('shows the newest 100 items and counts the rest as more', async () => {
+    const boss = await owner(await player('Boss'));
+    const ada = await player('Ada');
+    const insert = f.db.prepare(`insert into reports (id, reporter_id, target_type, target_id, reason, note, created_at) values (?, ?, 'player', ?, 'harassment', null, ?)`);
+    for (let i = 0; i < 105; i++) insert.run(`r${i}`, ada.id, `gone${i}`, NOW - 1000 + i);
+    const res = await call('GET', '/api/admin/reports', undefined, boss.cookie);
+    expect(res.status).toBe(200);
+    const list = AdminReportsSchema.parse(await res.json());
+    expect(list.items).toHaveLength(100);
+    expect(list.items[0]!.targetId).toBe('gone104');
+    expect(list.more).toBe(5);
+  });
+
+  it('says nothing about more when everything fits', async () => {
+    const boss = await owner(await player('Boss'));
+    const list = AdminReportsSchema.parse(await json(await call('GET', '/api/admin/reports', undefined, boss.cookie)));
+    expect(list.more).toBeUndefined();
   });
 });

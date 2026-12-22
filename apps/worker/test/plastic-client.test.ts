@@ -84,6 +84,17 @@ describe('plastic client', () => {
     expect(wallsFingerprint(gym, await fetchWalls(plasticQuery(r.fetch, 'b', 0), gym))).toBe(base);
   });
 
+  it('gives up on a request Plastic never answers, sign-in included', async () => {
+    const inits: (RequestInit | undefined)[] = [];
+    const hang = async (_url: string, init?: RequestInit) => {
+      inits.push(init);
+      return new Response(JSON.stringify({ token: 'b', data: { ok: 1 } }));
+    };
+    await refreshBearer(hang, 'r');
+    await plasticQuery(hang, 'b', 0)('q', '{ ok }');
+    expect(inits.map((i) => i?.signal instanceof AbortSignal && !i.signal.aborted)).toEqual([true, true]);
+  });
+
   it('refreshBearer reports a rotated refresh token only when Plastic sends a different one', async () => {
     const same = recordedFetch({}, undefined, () => ({ token: 'b1', refresh_token: 'old' }));
     expect(await refreshBearer(same.fetch, 'old')).toEqual({ bearer: 'b1' });

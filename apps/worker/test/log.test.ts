@@ -227,6 +227,39 @@ describe('POST /api/log: scoring a send', () => {
     expect(count('xp_ledger where user_id = ?', id)).toBe(1);
   });
 
+  it('a tap time before the climb\'s set started (tappedAt 0, a phone clock far behind) is filed at the set start, never 1970', async () => {
+    const { cookie } = await player();
+    const s = send('v1', { tappedAt: 0 });
+    await log(cookie, [s]);
+    expect(ascent(s.clientId)).toMatchObject({ effective_at: NOW - 20 * 24 * HOUR });
+  });
+
+  it('a live tap from a phone whose clock is 100 days behind lands at the set start, inside the set, not out of sight', async () => {
+    const { cookie } = await player();
+    const s = send('v1', { tappedAt: NOW - 100 * 24 * HOUR });
+    const body = await log(cookie, [s]);
+    expect(body.accepted).toHaveLength(1);
+    expect(ascent(s.clientId)).toMatchObject({ effective_at: NOW - 20 * 24 * HOUR, set_id: 's1' });
+  });
+
+  it('two devices logging one climb\'s first send at once: the one saved second is filed as a repeat, and said so', async () => {
+    const { cookie, id } = await player();
+    const real = env.DB.batch.bind(env.DB);
+    // The other device's request commits its first send between this request's read and its batch.
+    (env.DB as { batch: typeof real }).batch = async (stmts) => {
+      (env.DB as { batch: typeof real }).batch = real;
+      db.prepare(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat, tier_at_send,
+          logged_at, effective_at, geo_status, counts_for_territory) values ('other', 'other-c', ?, 'v1', 's1', 'w1', 'sst', 'vekt', 0, 0, 'BASE', ?, ?, 'verified', 1)`)
+        .run(id, NOW, NOW - 60_000);
+      return real(stmts);
+    };
+    const s = send('v1', { isFlash: true });
+    const body = await log(cookie, [s]);
+    expect(ascent(s.clientId)).toMatchObject({ is_repeat: 1, is_flash: 0, tries_before: null });
+    expect(body.accepted[0]).toMatchObject({ points: 0, kind: 'repeat' });
+    expect((applied[0] as { isRepeat: boolean }[])[0]).toMatchObject({ isRepeat: true, isFlash: false });
+  });
+
   it('an outlier send ≥ 2 tiers above placement is held for 24 h (nominal stretch points)', async () => {
     const { cookie } = await player();
     const s = send('v5');
@@ -692,6 +725,40 @@ describe('climb bounties pay at the send', () => {
     const repeat = await log(cookie, [send('v1'), send('v1')]);
     expect(repeat.bounties).toBeUndefined();
     expect((await log(cookie, [send('v3a')])).bounties).toBeUndefined(); // BASE player, CORE bounty
+    expect(bountyRows()).toEqual([]);
+  });
+
+  it('a replay pays a climb bounty the first request saved the send but never paid (cut off after the commit), once, stamped as then', async () => {
+    const id = addBounty('v1');
+    const { cookie, id: me } = await player();
+    const s = send('v1');
+    // The claim fails after the send is saved (the bounties table is out of reach for the first request).
+    db.exec('alter table bounties rename to bounties_away');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await log(cookie, [s])).bounties).toBeUndefined();
+    err.mockRestore();
+    db.exec('alter table bounties_away rename to bounties');
+    expect(bountyRows()).toEqual([]);
+    const paidAt = (db.prepare(`select created_at from xp_ledger where kind = 'send'`).get() as { created_at: number }).created_at;
+    vi.setSystemTime(NOW + HOUR);
+    const replay = await log(cookie, [s]);
+    expect(replay.bounties).toEqual([{ bountyId: id, clientId: s.clientId, kind: 'full', xp: 50, sealed: false }]);
+    expect(bountyRows()).toEqual([{ id: `bounty:${id}`, user_id: me, xp: 50, created_at: paidAt }]);
+    expect((await log(cookie, [s])).bounties).toBeUndefined(); // already paid: nothing more
+    expect(bountyRows()).toHaveLength(1);
+  });
+
+  it('a replay of a deleted send pays no bounty', async () => {
+    addBounty('v1');
+    const { cookie } = await player();
+    const s = send('v1');
+    db.exec('alter table bounties rename to bounties_away');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await log(cookie, [s]);
+    err.mockRestore();
+    db.exec('alter table bounties_away rename to bounties');
+    db.prepare(`insert into ascent_voids (ascent_id, user_id, client_id, voided_at) select id, user_id, client_id, ? from ascents where client_id = ?`).run(NOW, s.clientId);
+    expect((await log(cookie, [s])).bounties).toBeUndefined();
     expect(bountyRows()).toEqual([]);
   });
 

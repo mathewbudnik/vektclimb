@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { StripSchema } from '@vekt/shared';
 import type { Env } from '../index';
 import { endSetAndBank } from '../sets/lifecycle';
-import { body, fail, requireStaff, type Staff } from './access';
+import { body, fail, requireStaff, sessionEmail, type Staff } from './access';
 import { dropDeletedClimbMedia } from './media';
 import { requireVektRun } from './sets';
 import { staffName } from './staff';
@@ -65,6 +65,7 @@ export async function takeDown(env: Env, targets: Target[], column: 'stripped_at
 
 stripRoutes.post('/climbs/strip', async (c) => {
   const db = c.env.DB;
+  await sessionEmail(c); // signed out is 401 before anything is said about the ids
   const b = await body(c, StripSchema);
   let rows: Target[];
   if ('ids' in b) {
@@ -93,6 +94,7 @@ stripRoutes.post('/climbs/strip', async (c) => {
   if (gyms.length === 0) return c.json({ stripped: 0, wallStripped: false });
   const me = await requireStaff(c, gyms[0]!);
   await requireVektRun(c, gyms[0]!);
+  if (rows.some((r) => r.set_status === 'past')) return fail(c, 409, 'not_editable');
   const another = takenByAnother(rows, me);
   if (another) return c.json({ error: 'not_yours', holder: await staffName(db, another.claimed_by) }, 403);
   const { changed, bare } = await takeDown(c.env, rows, 'stripped_at', Date.now(), me);
@@ -101,6 +103,7 @@ stripRoutes.post('/climbs/strip', async (c) => {
 
 stripRoutes.delete('/climbs/:id', async (c) => {
   const db = c.env.DB;
+  await sessionEmail(c);
   const row = await db
     .prepare(`SELECT ${TARGET_COLS} FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id WHERE sc.id = ? AND sc.deleted_at IS NULL`)
     .bind(c.req.param('id'))
@@ -108,6 +111,7 @@ stripRoutes.delete('/climbs/:id', async (c) => {
   if (!row) return fail(c, 404, 'climb_not_found');
   const me = await requireStaff(c, row.gym_id);
   await requireVektRun(c, row.gym_id);
+  if (row.set_status === 'past') return fail(c, 409, 'not_editable');
   if (takenByAnother([row], me)) return c.json({ error: 'not_yours', holder: await staffName(db, row.claimed_by) }, 403);
   const { changed, bare } = await takeDown(c.env, [row], 'deleted_at', Date.now(), me);
   if (changed === 0) {

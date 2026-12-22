@@ -5,6 +5,7 @@ import {
   CommentBodySchema,
   parseSessionId,
   sessionId,
+  textProblem,
   type FeedPerson,
   type GymSlug,
   type SessionCard,
@@ -12,6 +13,7 @@ import {
   type SessionDetail,
 } from '@vekt/shared';
 import { Hono } from 'hono';
+import { ACT_LIMITS, takeAct } from '../act';
 import { requirePlayer } from '../auth';
 import { guardCommentPost } from '../comments';
 import { VISIBLE_CLIPS_SQL } from '../beta';
@@ -30,8 +32,8 @@ import { dayEditable } from '../voids';
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 const MIN_VISIT_MINUTES = 10;
-/** Comments one climber may post in any rolling hour. */
-export const COMMENTS_PER_HOUR = 30;
+/** Comments one climber may post in any rolling hour, deleted ones included. */
+export const COMMENTS_PER_HOUR = ACT_LIMITS.session_comment;
 
 const notFound = () => Response.json({ error: 'not_found' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
 
@@ -206,7 +208,7 @@ sessionDetailRoutes.post('/:userId/:gym/:day/comments', async (c) => {
   const player = await requirePlayer(c);
   c.header('Cache-Control', 'no-store');
   const parsed = CommentBodySchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: 'invalid', field: 'body', max: COMMENT_MAX }, 400);
+  if (!parsed.success || textProblem('comment', parsed.data.body) !== null) return c.json({ error: 'invalid', field: 'body', max: COMMENT_MAX }, 400);
   const refused = await guardCommentPost(c, player.id, parsed.data.body);
   if (refused) return refused;
   const target = targetOf(c.req.param('userId'), c.req.param('gym'), c.req.param('day'));
@@ -217,6 +219,8 @@ sessionDetailRoutes.post('/:userId/:gym/:day/comments', async (c) => {
   // Nobody comments on a private session, its owner included, nor on one with no scored send (nobody else could ever see it).
   if (!open || open.isPrivate || open.group.scored === 0) return notFound();
 
+  // A deleted comment's row is gone, so every post is also counted where a delete can't take it back.
+  if (!(await takeAct(db, player.id, 'session_comment', now))) return c.json({ error: 'rate_limited' }, 429);
   // The hourly count and the insert are one statement, so parallel posts can't slip past the limit.
   const id = crypto.randomUUID();
   const r = await db
@@ -247,6 +251,11 @@ commentRoutes.delete('/:id', async (c) => {
     .first<{ author_id: string; owner_id: string }>();
   // The author or the session's owner may delete; to anyone else it does not exist.
   if (!row || (row.author_id !== player.id && row.owner_id !== player.id)) return notFound();
-  await c.env.DB.prepare('DELETE FROM session_comments WHERE id = ?').bind(c.req.param('id')).run();
+  // Its reports and hold go with it, as a deleted clip's do: nothing is left for the owner to review.
+  const db = c.env.DB;
+  await db.batch([
+    db.prepare('DELETE FROM session_comments WHERE id = ?').bind(c.req.param('id')),
+    ...['reports', 'moderation_holds'].map((t) => db.prepare(`DELETE FROM ${t} WHERE target_type = 'comment' AND target_id = ?`).bind(c.req.param('id'))),
+  ]);
   return c.body(null, 204);
 });

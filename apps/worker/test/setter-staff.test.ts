@@ -72,4 +72,20 @@ describe('staff', () => {
     const list = (await (await f.call('GET', '/api/setter/gyms/sst/staff', undefined, o.cookie)).json()) as { email: string; role: string }[];
     expect(list.filter((r) => r.email === 'a@example.com')).toEqual([expect.objectContaining({ role: 'admin', joined: false })]);
   });
+
+  it('adding the only head setter again as a setter is refused and keeps them head setter; with a second head setter it goes through', async () => {
+    const a = await f.signIn('head');
+    f.addStaff(a.email, 'admin');
+    const role = async (email: string) => ((await (await f.call('GET', '/api/setter/gyms/sst/staff', undefined, a.cookie)).json()) as { email: string; role: string }[]).find((r) => r.email === email.toLowerCase())?.role;
+    const res = await f.call('POST', '/api/setter/gyms/sst/staff', { email: a.email, name: 'Head', role: 'setter' }, a.cookie);
+    expect([res.status, await res.json()]).toEqual([409, { error: 'last_admin' }]);
+    expect(await role(a.email)).toBe('admin');
+    // a removed head setter comes back as whatever they are added as
+    f.db.prepare("insert into setter_staff (id, gym_id, email, name, role, added_at, removed_at) values ('gone', 'sst', 'gone@example.com', 'Gone', 'admin', 0, 1)").run();
+    expect((await f.call('POST', '/api/setter/gyms/sst/staff', { email: 'gone@example.com', name: 'Gone', role: 'setter' }, a.cookie)).status).toBe(200);
+    expect(await role('gone@example.com')).toBe('setter');
+    await f.call('POST', '/api/setter/gyms/sst/staff', { email: 'b@example.com', name: 'B', role: 'admin' }, a.cookie);
+    expect((await f.call('POST', '/api/setter/gyms/sst/staff', { email: 'b@example.com', name: 'B', role: 'setter' }, a.cookie)).status).toBe(200);
+    expect(await role('b@example.com')).toBe('setter');
+  });
 });

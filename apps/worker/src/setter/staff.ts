@@ -50,13 +50,17 @@ staffRoutes.post('/gyms/:slug/staff', async (c) => {
   const gym = await gymOf(c, c.req.param('slug'));
   const me = await requireStaff(c, gym.id, 'admin');
   const add = await body(c, AddStaffSchema);
-  await c.env.DB
+  // Adding someone already on the staff changes their role, so the last head setter stays one, as with the role change (admin.ts).
+  const res = await c.env.DB
     .prepare(
       `INSERT INTO setter_staff (id, gym_id, email, name, role, added_by, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (gym_id, email) DO UPDATE SET name = excluded.name, role = excluded.role, removed_at = NULL`,
+       ON CONFLICT (gym_id, email) DO UPDATE SET name = excluded.name, role = excluded.role, removed_at = NULL
+         WHERE excluded.role = 'admin' OR setter_staff.role != 'admin' OR setter_staff.removed_at IS NOT NULL
+           OR EXISTS (SELECT 1 FROM setter_staff o WHERE o.gym_id = setter_staff.gym_id AND o.role = 'admin' AND o.removed_at IS NULL AND o.id != setter_staff.id)`,
     )
     .bind(crypto.randomUUID(), gym.id, add.email, add.name, add.role, me.userId, Date.now())
     .run();
+  if (res.meta.changes === 0) return fail(c, 409, 'last_admin');
   return c.json(await listStaff(c.env.DB, gym.id));
 });
 

@@ -42,6 +42,9 @@ const cpLen = (s: string) => [...s].length;
 const BIDI = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/u;
 const LINE_CONTROL = /[\p{Cc}\u2028\u2029]/u;
 const MULTILINE_CONTROL = /[^\P{Cc}\n]|[\u2028\u2029]/u;
+/** A comment may break a line at most this often, and never three times in a row, so one comment can't fill the screen. */
+const COMMENT_BREAKS_MAX = 10;
+const BREAK_RUN = /\n(?:[^\S\n]*\n){2,}/;
 
 /** The first rule broken by `value` (trimmed first), or null. A description may be empty (stored as null) and may hold newlines. */
 export function textProblem(field: TextField, value: string): TextRule | null {
@@ -50,6 +53,7 @@ export function textProblem(field: TextField, value: string): TextRule | null {
   if (cpLen(s) > TEXT_MAX[field]) return 'too_long';
   if (BIDI.test(s)) return 'bidi';
   if ((field === 'description' || field === 'comment' ? MULTILINE_CONTROL : LINE_CONTROL).test(s)) return 'control';
+  if (field === 'comment' && ((s.match(/\n/g)?.length ?? 0) > COMMENT_BREAKS_MAX || BREAK_RUN.test(s))) return 'control';
   if (/\p{M}{4,}/u.test(s)) return 'marks';
   if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(s)) return 'unreadable';
   return hasLink(s) ? 'link' : null;

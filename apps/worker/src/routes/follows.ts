@@ -1,5 +1,6 @@
 // /api/follows and /api/me/following: follow, unfollow and list (the Feed). Every refusal is the same 404.
 import { Hono } from 'hono';
+import { takeAct } from '../act';
 import { requirePlayer } from '../auth';
 import { canFollow } from '../feed/audience';
 import { feedPeople, fillGrades, relationsOf } from '../feed/person';
@@ -13,6 +14,7 @@ followRoutes.post('/:playerId', async (c) => {
   const player = await requirePlayer(c);
   c.header('Cache-Control', 'no-store');
   const target = c.req.param('playerId');
+  if (!(await takeAct(c.env.DB, player.id, 'follow', Date.now()))) return c.json({ error: 'rate_limited' }, 429);
   if (!(await canFollow(c.env.DB, player.id, target))) return c.json(NOT_FOUND, 404);
   await c.env.DB.prepare('INSERT OR IGNORE INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)').bind(player.id, target, Date.now()).run();
   return c.json({ ok: true });

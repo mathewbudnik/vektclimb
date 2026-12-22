@@ -1,7 +1,7 @@
 // K8: comments on a climb. GET /api/climbs/:id/comments (newest first, keyset paging, the viewer's filters applied in SQL),
 // POST /api/climbs/:id/comments, DELETE /api/climb-comments/:id (a soft delete by the author).
 // Top-level comments only: `parent_id` is reserved for replies and nothing here reads or writes it.
-import { CLIMB_COMMENTS_PAGE, COMMENT_MAX, CommentBodySchema, type ClimbComment } from '@vekt/shared';
+import { CLIMB_COMMENTS_PAGE, COMMENT_MAX, CommentBodySchema, textProblem, type ClimbComment } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import { guardCommentPost } from '../comments';
@@ -75,7 +75,7 @@ climbCommentRoutes.post('/:id/comments', async (c) => {
   const player = await requirePlayer(c);
   c.header('Cache-Control', NO_STORE);
   const parsed = CommentBodySchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: 'invalid', field: 'body', max: COMMENT_MAX }, 400);
+  if (!parsed.success || textProblem('comment', parsed.data.body) !== null) return c.json({ error: 'invalid', field: 'body', max: COMMENT_MAX }, 400);
   const refused = await guardCommentPost(c, player.id, parsed.data.body);
   if (refused) return refused;
   const db = c.env.DB;

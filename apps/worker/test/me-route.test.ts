@@ -49,17 +49,10 @@ describe('GET /api/me with ?gym=', () => {
     const res = await call('GET', '/api/me?gym=katy', me.cookie);
     expect(res.status).toBe(200);
     const body = MeSchema.parse(await res.json());
-    expect(body).toMatchObject({ id: me.id, profileComplete: true, grade: { consistent: null, hardest: null }, gradeSeen: null });
+    expect(body).toMatchObject({ id: me.id, profileComplete: true, grade: { consistent: null, hardest: null } });
     expect((await call('GET', '/api/me?gym=katy')).status).toBe(401);
   });
 
-  it('grade seen is stored for the gym in ?gym=', async () => {
-    const me = await player('Mat');
-    expect((await call('POST', '/api/me/grade/seen?gym=memorial', me.cookie)).status).toBe(200);
-    const rows = f.db.prepare('select gym_id from player_grades where user_id = ?').all(me.id) as { gym_id: string }[];
-    expect(rows).toEqual([{ gym_id: 'memorial' }]);
-    expect((await call('POST', '/api/me/grade/seen?gym=katy', me.cookie)).status).toBe(404);
-  });
 });
 
 describe('GET /api/me/profile across gyms', () => {
@@ -138,6 +131,23 @@ describe('POST /api/me/home-gym', () => {
     expect((await post(me.cookie, {})).status).toBe(400);
     expect(home(me.id)).toBeNull();
     expect((await post(undefined, { gym: 'sst' })).status).toBe(401);
+  });
+});
+
+describe('POST /api/me/profile rename', () => {
+  it('tells every live map to re-read the name', async () => {
+    const me = await player('Mat');
+    const forgot: [string[], string][] = [];
+    (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = {
+      idFromName: (n: string) => n,
+      get: () => ({ forgetNames: async (ids: string[], slug: string) => void forgot.push([ids, slug]) }),
+    };
+    const res = await app.request(`${ORIGIN}/api/me/profile`, {
+      method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', cookie: me.cookie, 'cf-connecting-ip': `10.7.3.${++ip}` },
+      body: JSON.stringify({ displayName: 'Matty', birthYear: 1990 }),
+    }, f.env);
+    expect(res.status).toBe(200);
+    expect(forgot.map(([ids, slug]) => [ids, slug]).sort()).toEqual([[[me.id], 'memorial'], [[me.id], 'sst']]);
   });
 });
 

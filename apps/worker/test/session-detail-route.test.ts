@@ -294,6 +294,13 @@ describe('session comments', () => {
     expect((await comment(a, a, { body: 'x'.repeat(COMMENT_MAX) })).status).toBe(201);
   });
 
+  it('a comment of many lines, stacked marks or a link is 400', async () => {
+    const a = await player('Ada');
+    send(a.id, NOW - HOUR);
+    for (const body of ['a\n'.repeat(250), 'a\n\n\nb', 'a' + '\u0301'.repeat(40), 'see www.example.com']) expect((await comment(a, a, { body })).status, body).toBe(400);
+    expect((await comment(a, a, { body: 'Strong day\n\nproud of it' })).status).toBe(201);
+  });
+
   it('the 31st comment within an hour is 429; an hour later it works again', async () => {
     const a = await player('Ada');
     const b = await player('Bo');
@@ -305,6 +312,19 @@ describe('session comments', () => {
     expect((await comment(a, a)).status).toBe(201); // the limit is per author
     vi.setSystemTime(NOW + HOUR + 1000);
     expect((await comment(b, a)).status).toBe(201);
+  });
+
+  it('deleting comments does not give back the hour: post and delete 30 times, the 31st post is 429', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    for (let i = 0; i < 30; i++) {
+      const res = await comment(b, a, { body: `c${i}` });
+      expect(res.status).toBe(201);
+      const { id } = (await res.json()) as { id: string };
+      expect((await call('DELETE', `/api/comments/${id}`, undefined, b.cookie)).status).toBe(204);
+    }
+    expect((await comment(b, a)).status).toBe(429);
   });
 
   it('a comment on a private, missing or blocked session is 404 and stores nothing', async () => {
@@ -338,6 +358,18 @@ describe('session comments', () => {
     expect((await call('POST', '/api/blocks', { userId: b.id }, a.cookie)).status).toBe(200);
     expect((await detail(a, a)).comments.map((k) => k.body)).toEqual(['from Cy']);
     expect((await detail(c, a)).comments.map((k) => k.body).sort()).toEqual(['from Bo', 'from Cy']);
+  });
+
+  it("DELETE takes the comment's reports and hold with it, so the owner's review page has no dead item", async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    const id = ((await (await comment(b, a)).json()) as { id: string }).id;
+    f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, note, created_at) values ('r1', '${a.id}', 'comment', '${id}', 'harassment', null, ${NOW})`);
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('comment', '${id}', ${NOW})`);
+    expect((await call('DELETE', `/api/comments/${id}`, undefined, b.cookie)).status).toBe(204);
+    expect(f.db.prepare("select count(*) n from reports where target_type = 'comment'").get()).toEqual({ n: 0 });
+    expect(f.db.prepare("select count(*) n from moderation_holds where target_type = 'comment'").get()).toEqual({ n: 0 });
   });
 
   it('DELETE: a third party gets 404, the author and the session owner 204', async () => {

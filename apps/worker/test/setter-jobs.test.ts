@@ -1,7 +1,7 @@
 // The setting day's pieces of work (src/setter/jobs.ts, docs/plan/setting-day.md).
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SetterJob } from '@vekt/shared';
-import { DAY, NOW } from './sets-fixture';
+import { addMemorial, DAY, NOW } from './sets-fixture';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 let f: SetterFixture;
@@ -478,5 +478,73 @@ describe('swapping two climbs', () => {
     expect((await job(id)).live).toEqual(j.live);
     expect(one(`select count(*) as n from climbs where source_id in ('${a.id}', '${b.id}')`).n).toBe(2);
     expect(sends()).toMatchObject([{ w: 'w1', same: 1, g: 'V5' }]);
+  });
+});
+
+describe('ids that belong to another climb', () => {
+  const foreign = () => {
+    addMemorial(f.db);
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('mss', 'memorial', 'memorial-w1', 'M', ${OLD}, 'current', ${OLD})`);
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms', 'memorial-w1', 'turf', ${OLD})`);
+    const id = uuid();
+    f.db.exec(`insert into climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, hold_color2, style_tags_json, is_feature, set_at) values
+      ('mc', 'ms', '${id}', 0, 10, 0, 'V9', 9, '#7f0f7e', '#7f0f7e', '[]', 0, ${OLD})`);
+    f.db.exec(`insert into setter_climbs (id, set_id, wall_id, live_climb_id, created_at, updated_at) values ('${id}', 'mss', 'memorial-w1', 'mc', ${OLD}, ${OLD})`);
+    return id;
+  };
+  const theirs = () => one("select c.set_id, c.removed_at, sc.set_id as ss, sc.wall_id, sc.deleted_at from climbs c join setter_climbs sc on sc.live_climb_id = c.id where c.id = 'mc'");
+  const untouched = { set_id: 'ms', removed_at: null, ss: 'mss', wall_id: 'memorial-w1', deleted_at: null };
+
+  it('refuses a new job or an added boulder that takes another gym’s climb id', async () => {
+    const id = foreign();
+    const res = await post('/gyms/sst/jobs', { id: uuid(), kind: 'strip', down: ['c2'], setters: 1, spots: [{ ...places(1)[0]!, id }] });
+    expect(res.status).toBe(409);
+    expect(await grades()).toEqual(['V1', 'V2', 'V3']);
+    const { id: j } = await strip(['c2'], 1);
+    expect((await edit(j, { op: 'add', spot: { ...places(1)[0]!, id } })).status).toBe(409);
+    expect((await edit(j, { op: 'resize', setters: 1, spots: [...(await job(j)).spots, { ...places(1)[0]!, id }] })).status).toBe(409);
+    expect(theirs()).toEqual(untouched);
+  });
+
+  it('leaves another gym’s climb alone when a job with the same id goes up and is taken back', async () => {
+    const { id } = await strip(['c2'], 1);
+    await setAll(id, [5]);
+    const spot = (await job(id)).spots[0]!.id;
+    // An id that landed in another gym after this job started.
+    addMemorial(f.db);
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms', 'memorial-w1', 'turf', ${OLD})`);
+    f.db.exec(`insert into climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, hold_color2, style_tags_json, is_feature, set_at) values
+      ('mc', 'ms', '${spot}', 0, 10, 0, 'V9', 9, '#7f0f7e', '#7f0f7e', '[]', 0, ${OLD})`);
+    expect((await post(`/jobs/${id}/publish`)).status).toBe(200);
+    expect(one("select set_id, removed_at from climbs where id = 'mc'")).toEqual({ set_id: 'ms', removed_at: null });
+    expect((await edit(id, { op: 'set', id: spot, grade: 7 })).status).toBe(200);
+    expect(one("select grade_label from climbs where id = 'mc'").grade_label).toBe('V9');
+    expect((await post(`/jobs/${id}/open`)).status).toBe(200);
+    expect(one("select set_id, removed_at from climbs where id = 'mc'")).toEqual({ set_id: 'ms', removed_at: null });
+  });
+
+  it('lets a taken-back job put back a boulder it took off (undo of remove)', async () => {
+    const id = uuid();
+    const [a, b] = places(2);
+    await post('/gyms/sst/jobs', { id, kind: 'fill', down: [], setters: 1, spots: [{ ...a!, grade: 9, colorId: red }, { ...b!, grade: 2, colorId: red }] });
+    expect((await post(`/jobs/${id}/publish`)).status).toBe(200);
+    expect((await post(`/jobs/${id}/open`)).status).toBe(200);
+    const spot = (await job(id)).spots[1]!;
+    expect((await edit(id, { op: 'remove', id: spot.id })).status).toBe(200);
+    expect((await edit(id, { op: 'add', spot, at: 1 })).status).toBe(200);
+    expect((await job(id)).spots.map((s) => s.id)).toEqual([a!.id, b!.id]);
+  });
+
+  it('refuses to publish over another gym’s setter climb with the same id', async () => {
+    const { id } = await strip(['c2'], 1);
+    await setAll(id, [5]);
+    const spot = (await job(id)).spots[0]!.id;
+    addMemorial(f.db);
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('mss', 'memorial', 'memorial-w1', 'M', ${OLD}, 'current', ${OLD})`);
+    f.db.exec(`insert into setter_climbs (id, set_id, wall_id, created_at, updated_at) values ('${spot}', 'mss', 'memorial-w1', ${OLD}, ${OLD})`);
+    expect((await post(`/jobs/${id}/publish`)).status).toBe(409);
+    expect(one(`select set_id, wall_id from setter_climbs where id = '${spot}'`)).toEqual({ set_id: 'mss', wall_id: 'memorial-w1' });
+    expect(await grades()).toEqual(['V1', 'V3']);
+    expect((await job(id)).state).toBe('open');
   });
 });

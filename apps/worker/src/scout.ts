@@ -1,5 +1,5 @@
 // Scout & Lock: the lock itself, shared by POST /api/climbs/:id/scout and the cron timeout.
-import { ACCURATE_XP, lockedStyles, medianOffset, shouldLock } from '@vekt/shared';
+import { ACCURATE_XP, MIN_SCOUTS_TO_LOCK, lockedStyles, medianOffset, shouldLock } from '@vekt/shared';
 
 export type ScoutVoteRow = { id: string; user_id: string; grade_offset: number | null; styles: string[]; at: number };
 
@@ -53,8 +53,10 @@ export async function lockDueScouts(db: D1Database, now: number): Promise<number
     .prepare(
       `SELECT c.id, c.grade_numeric, s.ended_at, w.gym_id, count(*) AS n, min(cs.at) AS first_at
        FROM climbs c JOIN climb_scouts cs ON cs.climb_id = c.id JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
-       WHERE c.scout_locked_at IS NULL GROUP BY c.id`,
+       WHERE c.scout_locked_at IS NULL GROUP BY c.id HAVING count(*) >= ?`,
     )
+    // Fewer scouts never lock, so they are not read again on every tick.
+    .bind(MIN_SCOUTS_TO_LOCK)
     .all<{ id: string; grade_numeric: number | null; ended_at: number | null; gym_id: string; n: number; first_at: number }>();
   let locked = 0;
   for (const c of due) {

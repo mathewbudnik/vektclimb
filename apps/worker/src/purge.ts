@@ -18,8 +18,8 @@ type Gym = { id: string; slug: string; timezone: string };
 /** Tables whose rows belong to one player, by `user_id`. */
 const OWN_TABLES = [
   'ascent_voids', // before 'ascents': a void row names a send, and both go in the same batch in this order
-  'ascents', 'bank_events', 'banners', 'xp_ledger', 'player_tiers', 'player_grades', 'log_requests', 'crew_attempts', 'export_requests', 'kaya_links',
-  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_ratings', 'climb_tries', 'projects', 'session_privacy', 'beta_clips', 'weekly_goals', 'gym_follows',
+  'ascents', 'bank_events', 'banners', 'xp_ledger', 'player_tiers', 'player_grades', 'log_requests', 'crew_attempts', 'export_requests', 'act_requests', 'kaya_links',
+  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_ratings', 'climb_tries', 'try_requests', 'projects', 'session_privacy', 'beta_clips', 'weekly_goals', 'gym_follows',
   'imported_sends', 'logbook_imports', 'spray_problem_saves', 'spray_logs', 'spray_likes', 'spray_votes', 'spray_acts', 'spray_bookmarks',
 ] as const;
 
@@ -110,7 +110,8 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
       `DELETE FROM reactions WHERE user_id = ?1
          OR (target_type = 'ascent' AND target_id IN (SELECT id FROM ascents WHERE user_id = ?1))
          OR (target_type = 'banner' AND target_id IN (SELECT id FROM banners WHERE user_id = ?1))
-         OR (target_type = 'fa' AND target_id IN (SELECT id FROM climbs WHERE fa_user_id = ?1))`,
+         OR (target_type = 'fa' AND target_id IN (SELECT id FROM climbs WHERE fa_user_id = ?1))
+         OR (target_type IN ('session', 'milestone') AND target_id > ?1 || ':' AND target_id < ?1 || ';')`, // ids that start with the author's id
       id,
     ),
     // Comments they wrote or got on their sessions go, with the reports and holds on them.
@@ -194,6 +195,10 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     q('DELETE FROM session WHERE user_id = ?', id),
     q('DELETE FROM user WHERE id = ?', id),
     q('DELETE FROM native_push_tokens WHERE player_id = ?', id),
+    // A setter who also climbed: their devices and prefs go, and the staff row stops pointing at them (it stays, as the gym's record).
+    q('DELETE FROM setter_push_subs WHERE user_id = ?', id),
+    q('DELETE FROM setter_push_prefs WHERE user_id = ?', id),
+    q('UPDATE setter_staff SET user_id = NULL WHERE user_id = ?', id),
     q("DELETE FROM push_throttle WHERE key = 'from:' || ?1", id), // other players' once-an-hour rows naming them
     // Other players' claimed social ids that embed them: a follow, a grade (id first) and a Respect (id last).
     q(

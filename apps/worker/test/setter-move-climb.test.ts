@@ -13,6 +13,7 @@ const DAY = 86_400_000;
 beforeEach(async () => {
   f = setterFixture();
   cookie = (await owner(f)).cookie;
+  f.db.exec("insert into setter_gyms (gym_id, run_by_vekt) values ('sst', 1)");
   f.db.exec(`update walls set name = 'Hummingbird 13', polyline_json = '[[0,0],[100,0]]', label_at_json = '[50,0]' where id = 'w1'`);
   f.db.exec(`update walls set name = 'Hummingbird 12', polyline_json = '[[200,0],[300,0]]', label_at_json = '[250,5]' where id = 'w2'`);
   f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order, kind) values

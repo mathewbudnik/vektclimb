@@ -214,6 +214,7 @@ ropeRoutes.post('/sets/:id/strip-anchors', async (c) => {
     return a != null && anchors.includes(a);
   });
   if (rows.length === 0) return c.json({ stripped: 0, wallStripped: false });
+  if (rows.some((r) => r.set_status === 'past')) return fail(c, 409, 'not_editable');
   const another = rows.find((r) => r.set_status === 'pending' && r.claimed_by && r.claimed_by !== me.staffId && me.role !== 'admin');
   if (another) return c.json({ error: 'not_yours', holder: await staffName(db, another.claimed_by) }, 403);
   const { changed, bare } = await takeDown(c.env, rows, 'stripped_at', Date.now(), me);

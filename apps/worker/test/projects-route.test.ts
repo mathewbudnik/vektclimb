@@ -137,6 +137,13 @@ describe('projects and tries routes', () => {
     expect(f.db.prepare('select tries from climb_tries order by day').all()).toEqual([{ tries: 1 }, { tries: 0 }]);
   });
 
+  it('a try tapped before the climb\'s set started (at 0) counts on the set\'s first day, never 1970', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    expect((await call('POST', '/api/climbs/c1/tries', { delta: 1, at: 0 }, me.cookie)).status).toBe(200);
+    expect(f.db.prepare('select day from climb_tries').all()).toEqual([{ day: '2026-11-13' }]);
+  });
+
   it('a replayed try counts on the day it was tapped, and a tap time in the future counts as now', async () => {
     const me = await player('Mat');
     climb('c1');
@@ -148,6 +155,22 @@ describe('projects and tries routes', () => {
       { day: '2026-11-18', tries: 1 },
       { day: '2026-11-19', tries: 1 },
     ]);
+  });
+
+  it('a try sent again with the same client id (its answer was lost) counts once, for plus and for minus', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    const post = async (body: unknown) => {
+      const res = await call('POST', '/api/climbs/c1/tries', body, me.cookie);
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { tries: number }).tries;
+    };
+    expect(await post({ delta: 1, at: NOW, clientId: 't1' })).toBe(1);
+    expect(await post({ delta: 1, at: NOW, clientId: 't1' })).toBe(1);
+    expect(await post({ delta: 1, at: NOW, clientId: 't2' })).toBe(2);
+    expect(await post({ delta: -1, at: NOW, clientId: 't3' })).toBe(1);
+    expect(await post({ delta: -1, at: NOW, clientId: 't3' })).toBe(1);
+    expect(await post({ delta: 1, at: NOW })).toBe(2); // an older build sends no id: counted as before
   });
 
   it('project on and off', async () => {

@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DAY, NOW } from './sets-fixture';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { adoptGym } from '../src/setter/adopt';
 
 let f: SetterFixture;
 let cookie: string;
@@ -54,6 +55,29 @@ describe('adopting a second time', () => {
     expect(rows("select stripped_at from setter_climbs where live_climb_id = 'b'")).toEqual([{ stripped_at: NOW + 5 }]);
     const wall = await (await f.call('GET', '/api/setter/walls/w1', undefined, cookie)).json();
     expect(wall.current.climbs.filter((c: { stripped: boolean }) => !c.stripped)).toHaveLength(3);
+  });
+
+  it('two adopts at once make one copy of each set and climb, and the second one says so', async () => {
+    followPlastic();
+    f.db.exec(`update sets set status = 'archived', ended_at = ${NOW + 7} where id = 's2'`);
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s3', 'w2', 'fresh', ${NOW + 7})`);
+    climb('g', 's3', 0, 3, '#7f0f7e');
+    // Both requests finish their reads before either writes: each batch waits until the other has reached it.
+    const db = f.env.DB;
+    let reached = 0;
+    let go!: () => void;
+    const both = new Promise<void>((resolve) => (go = resolve));
+    const racing = Object.assign({}, db, {
+      batch: async (s: D1PreparedStatement[]) => {
+        if (++reached === 2) go();
+        await both;
+        return db.batch(s);
+      },
+    }) as D1Database;
+    const done = await Promise.all([adoptGym(racing, 'sst', 'u', NOW + 8), adoptGym(racing, 'sst', 'u', NOW + 8)]);
+    expect(done.sort()).toEqual([false, true]);
+    expect(rows("select id from setter_sets where live_set_id = 's3'")).toHaveLength(1);
+    expect(standing('g')).toHaveLength(1);
   });
 
   it('a wall Plastic stripped bare has no current set', async () => {

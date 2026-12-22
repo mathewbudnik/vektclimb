@@ -2,6 +2,7 @@
 // Toggles: the same call twice puts it back. Reactions count toward nothing.
 import { ReactionSchema } from '@vekt/shared';
 import { Hono } from 'hono';
+import { takeAct } from '../act';
 import { requirePlayer } from '../auth';
 import { blockedWith } from '../blocks';
 import type { Env } from '../index';
@@ -22,6 +23,7 @@ reactionRoutes.post('/', async (c) => {
   const { targetType, targetId, kind } = parsed.data;
   const db = c.env.DB;
   c.header('Cache-Control', 'no-store');
+  if (!(await takeAct(db, player.id, 'reaction', Date.now()))) return c.json({ error: 'rate_limited' }, 429);
 
   const owner = await db.prepare(OWNER_SQL[targetType]).bind(targetId).first<{ user_id: string }>();
   if (!owner) return c.json({ error: 'target_not_found' }, 404);

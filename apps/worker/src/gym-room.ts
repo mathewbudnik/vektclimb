@@ -6,6 +6,7 @@ import { DEFAULT_CONFIG, crewMap, latestTierOn, monthOf, scoreLayers, scoreSends
 import { CREW_MAX_MEMBERS, InkIdSchema, isCharacterId, type CrewMapDTO, type InkId, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
 import { claimClimbBounties } from './bounties';
 import { tagList } from './db/snapshot';
+import { gameOn } from './game';
 import type { Env } from './index';
 import { HIDDEN_CREW, HIDDEN_NAME, NAME_CHUNK, publicCrewNames, publicPlayers } from './names';
 import { currentPlacement, nextPlacement, placementSends } from './placement';
@@ -14,9 +15,10 @@ const ALARM_MS = 15 * 60_000;
 /** Bump when the saved territory's shape changes (2: areas carry `ranked`; 4: one territory, layers per wall), so old saves rebuild on load. */
 const TERRITORY_FORMAT = 4;
 const MAX_SOCKETS = 500;
+/** Per client address, so one script cannot fill the room. Generous: everyone on the gym's Wi-Fi shares one address. */
+const MAX_SOCKETS_PER_IP = 100;
 const STANDINGS_SHOWN = 5;
 const CREWS_TTL_MS = 60_000;
-const PREV_SNAPSHOTS_KEPT = 4; // weekly previous-holder snapshots kept for late podium closes
 
 /** What POST /api/log hands over: the engine's ascent plus its hold. */
 type Incoming = Ascent & { holdUntil?: number | null };
@@ -97,8 +99,6 @@ export class GymRoom extends DurableObject<Env> {
   private territoryAscents: string | null = null;
   /** Who held each area and gym last (`area:<region>`, `gym:<yyyy-mm>`): a tie stays with them. */
   private prevHolders = new Map<string, string>();
-  /** Start of the league week the last `prevAt:` snapshot was taken in (null until the first recompute). */
-  private snapWeek: number | null = null;
   private ready: Promise<void> | null = null;
 
   /**
@@ -146,7 +146,6 @@ export class GymRoom extends DurableObject<Env> {
           this.hideSavedNames();
         }
         this.prevHolders = new Map(Object.entries((await this.storage.get<Record<string, string>>('prev')) ?? {}));
-        this.snapWeek = (await this.storage.get<number>('snapWeek')) ?? null;
         // A cache from before territory existed, or saved in an older shape (format 3 kept a layer and a
         // territory per tier): build it once, as a baseline. Nobody "took" a wall by the format changing.
         if (!this.territory || (await this.storage.get<number>('tf')) !== TERRITORY_FORMAT) {
@@ -157,7 +156,8 @@ export class GymRoom extends DurableObject<Env> {
         await this.recompute(true, exclude);
       }
       this.territoryChanged = false; // the first build is the baseline, nothing to announce
-      if ((await this.storage.getAlarm()) === null) await this.storage.setAlarm(Date.now() + ALARM_MS);
+      // No alarm where the game is off: nothing there fades, comes off hold or pays.
+      if (gameOn(this.env, await this.bind()) && (await this.storage.getAlarm()) === null) await this.storage.setAlarm(Date.now() + ALARM_MS);
     })().catch((e) => {
       this.ready = null; // try again next call
       throw e;
@@ -197,10 +197,11 @@ export class GymRoom extends DurableObject<Env> {
         .all<{ id: string; wall_id: string; set_id: string; grade_numeric: number; spatial_index: number; hold_color: string; style_tags_json: string; removed_at: number | null }>(),
       db
         .prepare(
+          // CROSS JOIN keeps this order: the gym's live sets first, then their ascents, never every ascent the gym has had.
           `SELECT a.id, a.user_id, a.climb_id, a.wall_id, a.set_id, a.tier_at_send, a.is_flash, a.is_repeat, a.effective_at
-           FROM ascents a JOIN sets s ON s.id = a.set_id
-           WHERE a.gym_id = ? AND s.status IN ('turf', 'fresh') AND s.ended_at IS NULL
-             AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)`,
+           FROM walls w CROSS JOIN sets s ON s.wall_id = w.id CROSS JOIN ascents a ON a.set_id = s.id
+           WHERE w.gym_id = ?1 AND a.gym_id = ?1 AND s.status IN ('turf', 'fresh') AND s.ended_at IS NULL
+             AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?2)`,
         )
         .bind(gym.id, now)
         .all<{ id: string; user_id: string; climb_id: string; wall_id: string; set_id: string; tier_at_send: Tier; is_flash: number; is_repeat: number; effective_at: number }>(),
@@ -462,23 +463,6 @@ export class GymRoom extends DurableObject<Env> {
   }
 
   /**
-   * Once per league week, before the first recompute of a new week updates them: keep who held each area
-   * as the week that just ended left it (`prevAt:<its start>`), so a late close ranks ties as at endsAt.
-   * The last few weeks are kept.
-   */
-  private async snapshotPrevHolders(now: number, timeZone: string): Promise<void> {
-    const week = weekOf(now, timeZone).start;
-    if (this.snapWeek !== null && week <= this.snapWeek) return;
-    if (this.snapWeek !== null) {
-      await this.storage.put(`prevAt:${weekOf(week - 1, timeZone).start}`, Object.fromEntries(this.prevHolders));
-      const keys = [...(await this.storage.list({ prefix: 'prevAt:' })).keys()].sort();
-      if (keys.length > PREV_SNAPSHOTS_KEPT) await this.storage.delete(keys.slice(0, keys.length - PREV_SNAPSHOTS_KEPT));
-    }
-    await this.storage.put('snapWeek', week);
-    this.snapWeek = week;
-  }
-
-  /**
    * Score the in-memory context (reloading it from D1 when `reload`), persist, and return what changed.
    * `baseline`: a rebuild that records no replay events, like the first build.
    */
@@ -486,7 +470,6 @@ export class GymRoom extends DurableObject<Env> {
     if (reload || !this.context) this.context = await this.loadContext(exclude);
     const x = this.context;
     const now = Date.now();
-    await this.snapshotPrevHolders(now, x.timeZone);
     if (this.crews && now - this.crewsAt >= CREWS_TTL_MS) this.crews = null; // expired: cold, so the recount below isn't skipped
     const scored = scoreLayers({ ascents: [...x.ascents.values()], climbs: x.climbs, walls: x.walls, cfg: x.cfg, now, turfStartAt: x.turfStartAt });
     await this.fillNames([...scored.values()].flatMap((l) => l.standings.slice(0, STANDINGS_SHOWN).map((s) => s.userId)));
@@ -653,7 +636,7 @@ export class GymRoom extends DurableObject<Env> {
    * Who is paid for the hold bounties of the week [weekStart, endsAt): whoever held each wall at `endsAt`,
    * whatever the bounty's tier (same scoring as podiumAt: later sends left out, fade counted at `endsAt`). A crew
    * holder pays each member who sent on that wall, at any tier, during the week; a solo holder is paid if they did.
-   * Reads only. The holder is the layer's own winner, so the `prevAt` tie snapshot is not needed here.
+   * Reads only. The holder is the layer's own winner.
    */
   holdBountiesAt(
     weekStart: number,
@@ -826,7 +809,11 @@ export class GymRoom extends DurableObject<Env> {
    * their placement recomputed (the same helpers as /api/log), then the layers are reloaded and diffed.
    */
   alarm(): Promise<void> {
-    return this.serial(() => this.doAlarm());
+    return this.serial(async () => {
+      // The game was turned off since this was armed: let it lapse (a room loaded with the game back on arms it again).
+      if (!gameOn(this.env, await this.bind())) return;
+      return this.doAlarm();
+    });
   }
   private async doAlarm(): Promise<void> {
     try {
@@ -835,7 +822,9 @@ export class GymRoom extends DurableObject<Env> {
       const db = this.env.DB;
       const now = Date.now();
       const since = this.meta?.lastTick ?? now - ALARM_MS;
-      const ctx = this.context ?? (await this.loadContext());
+      // A room woken from storage has no context yet: load it once here and score from it below, not again.
+      const fresh = !this.context;
+      const ctx = (this.context ??= await this.loadContext());
       const { results: due } = await db
         .prepare(
           `SELECT DISTINCT user_id FROM ascents
@@ -855,8 +844,8 @@ export class GymRoom extends DurableObject<Env> {
           .bind(user_id, ctx.gymId, next.tier, next.provisional ? 1 : 0, next.promotedAt)
           .run();
       }
-      await this.claimReleasedBounties(ctx.gymId, ctx.cfg, since, now);
-      const diffs = await this.recompute(true);
+      await this.claimReleasedBounties(ctx.gymId, ctx.cfg, ctx.timeZone, since, now);
+      const diffs = await this.recompute(!fresh);
       if (this.meta) {
         this.meta = { ...this.meta, lastTick: now };
         await this.storage.put('meta', this.meta);
@@ -867,8 +856,11 @@ export class GymRoom extends DurableObject<Env> {
     }
   }
 
-  /** Climb bounties for counting first sends whose outlier hold cleared in (since, now]; stamped at the send's own time. */
-  private async claimReleasedBounties(gymId: string, cfg: GymConfig, since: number, now: number): Promise<void> {
+  /**
+   * Climb bounties for counting first sends whose outlier hold cleared in (since, now]; stamped at the send's own time,
+   * unless that league week has already ended: then at `now`, so the XP lands in a week that still counts.
+   */
+  private async claimReleasedBounties(gymId: string, cfg: GymConfig, timeZone: string, since: number, now: number): Promise<void> {
     const db = this.env.DB;
     try {
       const { results } = await db
@@ -881,7 +873,8 @@ export class GymRoom extends DurableObject<Env> {
         .all<{ id: string; client_id: string; user_id: string; climb_id: string; tier_at_send: Tier; effective_at: number; logged_at: number }>();
       for (const a of results) {
         const send = { ascentId: a.id, clientId: a.client_id, userId: a.user_id, climbId: a.climb_id, tierAtSend: a.tier_at_send, effectiveAt: a.effective_at };
-        await claimClimbBounties(db, gymId, [send], a.logged_at, cfg);
+        const at = weekOf(a.logged_at, timeZone).start === weekOf(now, timeZone).start ? a.logged_at : now;
+        await claimClimbBounties(db, gymId, [send], at, cfg);
       }
     } catch (e) {
       console.error('claimReleasedBounties failed', e);
@@ -893,15 +886,21 @@ export class GymRoom extends DurableObject<Env> {
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
     const state = this.ctx as DurableObjectState;
-    if (state.getWebSockets().length >= MAX_SOCKETS) return new Response('too many connections', { status: 503 });
+    const ip = req.headers.get('x-client-ip');
+    const tags = ip ? [`ip:${ip}`] : [];
+    const full = () =>
+      state.getWebSockets().length >= MAX_SOCKETS || (!!ip && state.getWebSockets(tags[0]).length >= MAX_SOCKETS_PER_IP);
+    if (full()) return new Response('too many connections', { status: 503 });
     const snapshot = await this.serial(async () => {
       await this.bind(req.headers.get('x-gym-slug') ?? undefined);
       await this.load();
       return JSON.stringify(this.snapshot());
     });
+    // Again with no await before the accept: upgrades that arrive while a cold room loads all passed the check above.
+    if (full()) return new Response('too many connections', { status: 503 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    state.acceptWebSocket(server);
+    state.acceptWebSocket(server, tags);
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     server.send(snapshot);
     return new Response(null, { status: 101, webSocket: client });

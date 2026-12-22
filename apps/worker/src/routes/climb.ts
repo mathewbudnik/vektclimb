@@ -49,7 +49,7 @@ const strings = (json: string | null): string[] => {
   }
 };
 
-async function viewerId(c: { req: { raw: Request }; env: Env } & Parameters<typeof getAuth>[0]): Promise<string | null> {
+export async function viewerId(c: { req: { raw: Request }; env: Env } & Parameters<typeof getAuth>[0]): Promise<string | null> {
   if (!c.req.raw.headers.get('cookie') && !c.req.raw.headers.get('authorization')) return null;
   try {
     const id = (await getAuth(c).api.getSession({ headers: c.req.raw.headers }))?.user.id;

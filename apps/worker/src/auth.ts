@@ -58,15 +58,20 @@ const DISABLED_PATHS = [
   '/reset-password', '/send-verification-email', '/verify-email', '/verify-password',
 ];
 
+/** The environments that are not the live site, by name: a mistyped value is none of them, so it turns the test logins off. */
+const isTestEnv = (env: Env, ...names: string[]) => names.includes(env.ENVIRONMENT);
+/** No AUTH_URL (tests, wrangler dev) or one on this machine: a deploy against the live site always has its public URL. */
+const authUrlIsLocal = (env: Env) => !env.AUTH_URL || (h => h === 'localhost' || h.endsWith('.localhost') || h === '127.0.0.1' || h === '[::1]')(new URL(env.AUTH_URL).hostname);
+
 export const enabled = (env: Env) => ({
   google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
   magicLink: Boolean(env.EMAIL_FROM && env.EMAIL),
-  preview: Boolean(env.PREVIEW_LOGIN_KEY) && env.ENVIRONMENT !== 'production',
+  preview: Boolean(env.PREVIEW_LOGIN_KEY) && isTestEnv(env, 'development', 'preview', 'staging'),
   apple: Boolean(env.APPLE_CLIENT_ID && env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY && env.APPLE_APP_BUNDLE_ID),
-  emailOtp: Boolean(env.EMAIL && env.EMAIL_FROM) || (env.ENVIRONMENT !== 'production' && env.ENVIRONMENT !== 'staging'),
+  emailOtp: Boolean(env.EMAIL && env.EMAIL_FROM) || isTestEnv(env, 'development', 'preview'),
   // Local test servers (ENVIRONMENT "development"): sign in by email with no code. The staging test site
   // ("staging") also needs its STAGING_PASSCODE secret, and there only @vekt.test accounts get in.
-  devSignIn: env.ENVIRONMENT === 'development' || (env.ENVIRONMENT === 'staging' && Boolean(env.STAGING_PASSCODE)),
+  devSignIn: (env.ENVIRONMENT === 'development' && authUrlIsLocal(env)) || (env.ENVIRONMENT === 'staging' && Boolean(env.STAGING_PASSCODE)),
 });
 
 /** AUTH_URL when set (wrangler.jsonc: the public URL; .dev.vars: the dev server); else the request's origin (tests). */
@@ -266,7 +271,7 @@ async function sessionAndPlayer(c: C) {
 
 /**
  * Any signed-in user, profile done or not; 401 `{error:'unauthorized'}` otherwise. Only for
- * /api/me, /api/me/profile, /api/me/home-gym and /api/me/restore. `displayName` is the moderated
+ * /api/me, /api/me/profile, /api/me/home-gym, /api/me/delete and /api/me/restore. `displayName` is the moderated
  * players name, or '' before the profile exists (never Better Auth's `user.name`, which comes
  * unfiltered from the provider). `deletedAt` is set while a deleted account waits out its 30 days.
  */
@@ -363,6 +368,9 @@ export const nativeCors: MiddlewareHandler<{ Bindings: Env }> = async (c, next) 
 
 export const originCheck: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
   if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS') return next();
+  // Apple returns from web sign-in with a cross-site form POST. The library only turns that POST into a redirect
+  // to the GET callback, which then checks the OAuth state: the state is this route's CSRF check, not the Origin.
+  if (c.req.method === 'POST' && c.req.path.startsWith('/api/auth/') && CALLBACK.test(c.req.path.slice('/api/auth'.length))) return next();
   const origin = c.req.header('origin');
   const allowed = [new URL(c.req.url).origin, baseURL(c.env, c.req.url), ...NATIVE_ORIGINS];
   if (!origin || !allowed.includes(origin)) return c.json({ error: 'bad_origin' }, 403);
@@ -372,10 +380,12 @@ export const originCheck: MiddlewareHandler<{ Bindings: Env }> = async (c, next)
 // ---------- emailed-code rate limits (D1, so they hold across isolates) ----------
 
 const OTP_WINDOW_MS = 10 * 60 * 1000;
-const OTP_LIMITS = { 'send-email': 5, 'send-ip': 20, 'sign-in-email': 10 } as const;
+const OTP_LIMITS = { 'send-email': 5, 'send-ip': 20, 'sign-in-email': 10, 'review-day': 50 } as const;
+const REVIEW_WINDOW_MS = 24 * 60 * 60 * 1000; // the App Review address's fixed code gets a daily cap on top
 const OTP_PATHS: Record<string, (keyof typeof OTP_LIMITS)[]> = {
   '/api/auth/email-otp/send-verification-otp': ['send-email', 'send-ip'],
   '/api/auth/sign-in/email-otp': ['sign-in-email'],
+  '/api/auth/sign-in/magic-link': ['send-email', 'send-ip'], // also sends mail, so the same send limits
 };
 
 /**
@@ -385,15 +395,20 @@ const OTP_PATHS: Record<string, (keyof typeof OTP_LIMITS)[]> = {
  */
 async function otpRateLimit(c: C): Promise<Response | null> {
   const kinds = c.req.method === 'POST' ? OTP_PATHS[c.req.path] : undefined;
-  if (!kinds || !enabled(c.env).emailOtp) return null;
+  const on = enabled(c.env);
+  if (!kinds || !(c.req.path === '/api/auth/sign-in/magic-link' ? on.magicLink : on.emailOtp)) return null;
   // A clone, so Better Auth can still read the body.
   const body = (await c.req.raw.clone().json().catch(() => null)) as { email?: unknown } | null;
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : null;
   const ip = c.req.header('cf-connecting-ip') ?? 'unknown';
   const db = c.env.DB;
   const now = Date.now();
-  await db.prepare('DELETE FROM otp_attempts WHERE at < ?').bind(now - OTP_WINDOW_MS).run();
-  for (const kind of kinds) {
+  await db
+    .prepare("DELETE FROM otp_attempts WHERE (kind != 'review-day' AND at < ?1) OR (kind = 'review-day' AND at < ?2)")
+    .bind(now - OTP_WINDOW_MS, now - REVIEW_WINDOW_MS)
+    .run();
+  const reviewTry = kinds.includes('sign-in-email') && email != null && reviewCode(c.env, email) !== undefined;
+  for (const kind of reviewTry ? [...kinds, 'review-day' as const] : kinds) {
     const key = kind === 'send-ip' ? ip : email;
     if (key == null) continue; // no email: Better Auth refuses the body itself
     // Count and record in one statement, so concurrent tries can't slip past the limit.
@@ -402,7 +417,7 @@ async function otpRateLimit(c: C): Promise<Response | null> {
         `INSERT INTO otp_attempts (kind, key, at)
          SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM otp_attempts WHERE kind = ?1 AND key = ?2 AND at >= ?4) < ?5`,
       )
-      .bind(kind, key, now, now - OTP_WINDOW_MS, OTP_LIMITS[kind])
+      .bind(kind, key, now, now - (kind === 'review-day' ? REVIEW_WINDOW_MS : OTP_WINDOW_MS), OTP_LIMITS[kind])
       .run();
     if (recorded.meta.changes === 0) return c.json({ error: 'rate_limited' }, 429);
   }
@@ -447,6 +462,7 @@ export async function appleCode(c: C) {
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
+const DEV_MAX_ATTEMPTS = 10; // staging passcode tries per IP per window
 
 /** Constant-time string comparison: hash both sides, then compare every byte. */
 async function safeEqual(a: string, b: string): Promise<boolean> {
@@ -516,6 +532,19 @@ export async function devSignIn(c: C) {
   if (!body.success) return c.json({ error: 'invalid', field: 'email' }, 400);
   if (c.env.ENVIRONMENT === 'staging') {
     if (!body.data.email.endsWith('@vekt.test')) return c.json({ error: 'test_accounts_only', field: 'email' }, 403);
+    // Per IP, like previewLogin; the 'dev:' prefix keeps these counts apart from the preview key's.
+    const db = c.env.DB;
+    const ip = `dev:${c.req.header('cf-connecting-ip') ?? 'unknown'}`;
+    const now = Date.now();
+    await db.prepare('DELETE FROM preview_login_attempts WHERE at < ?').bind(now - WINDOW_MS).run();
+    const recorded = await db
+      .prepare(
+        `INSERT INTO preview_login_attempts (ip, at)
+         SELECT ?1, ?2 WHERE (SELECT count(*) FROM preview_login_attempts WHERE ip = ?1 AND at >= ?3) < ?4`,
+      )
+      .bind(ip, now, now - WINDOW_MS, DEV_MAX_ATTEMPTS)
+      .run();
+    if (recorded.meta.changes === 0) return c.json({ error: 'rate_limited' }, 429);
     if (!(await safeEqual(body.data.passcode ?? '', c.env.STAGING_PASSCODE!))) return c.json({ error: 'wrong_passcode', field: 'passcode' }, 403);
   }
   const { headers } = await getAuth(c).api.devSession({ body: { email: body.data.email }, headers: c.req.raw.headers, returnHeaders: true });

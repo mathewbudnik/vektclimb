@@ -267,7 +267,7 @@ export const WarningSchema = z.object({
 
 export const DayPlanSchema = z.object({
   walls: z.array(z.object({ wallId: z.string(), distribution: DistributionSchema })).max(40),
-  rev: z.string().optional(), // the day's rev the plan was made from; a different current rev answers 409 stale
+  rev: z.string(), // the day's rev the plan was made from; a different current rev answers 409 stale (a save without one is refused)
 });
 export type DayPlan = z.infer<typeof DayPlanSchema>;
 

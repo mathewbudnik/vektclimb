@@ -295,6 +295,17 @@ describe('GET /activity', () => {
     expect((await sends(await activity(x.S, x.a))).items).toHaveLength(0);
     expect((await sends(await activity(x.Q, x.a))).items).toHaveLength(1);
   });
+  it('leaves out a private or suspended account, crew included, but shows the climber their own rows', async () => {
+    seedLogs(x.a, 1, { users: [x.Q.id] });
+    db().prepare('update players set private_account = 1 where id = ?').run(x.Q.id);
+    expect((await sends(await activity(x.R, x.a))).items).toHaveLength(0);
+    expect((await sends(await activity(x.P, x.a))).items).toHaveLength(0);
+    expect((await sends(await activity(x.Q, x.a))).items).toHaveLength(1);
+    db().prepare('update players set private_account = 0, suspended_until = ? where id = ?').run(Date.now() + DAY, x.Q.id);
+    expect((await sends(await activity(x.R, x.a))).items).toHaveLength(0);
+    db().prepare('update players set suspended_until = ? where id = ?').run(Date.now() - DAY, x.Q.id);
+    expect((await sends(await activity(x.R, x.a))).items).toHaveLength(1);
+  });
   it('a block either way removes the rows', async () => {
     seedLogs(x.a, 1, { users: [x.Q.id] });
     seedLogs(x.a, 1, { users: [x.R.id] });

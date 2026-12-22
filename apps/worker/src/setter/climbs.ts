@@ -16,6 +16,7 @@ import { afterResponse, boardLink, noticeInserts, pushNotices, wallFacts, type N
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { gymWallRopes } from './ropes';
 import { labelPoint, wallOf } from './wall';
+import { requireVektRun } from './sets';
 
 export const climbRoutes = new Hono<{ Bindings: Env }>();
 
@@ -94,6 +95,18 @@ async function editedDraft(db: D1Database, row: ClimbWithGym, actor: string, wha
   return [{ staffId: row.claimed_by, kind: 'edited', text, link: boardLink(facts.slug, date, row.wall_id) }];
 }
 
+/** The ids given that are not an active staff member of the gym (setter reports count by these ids). */
+async function notStaff(db: D1Database, gymId: string, ids: string[]): Promise<string[]> {
+  const want = [...new Set(ids)];
+  if (!want.length) return [];
+  const { results } = await db
+    .prepare('SELECT id FROM setter_staff WHERE gym_id = ? AND removed_at IS NULL AND id IN (SELECT value FROM json_each(?))')
+    .bind(gymId, JSON.stringify(want))
+    .all<{ id: string }>();
+  const staff = new Set(results.map((r) => r.id));
+  return want.filter((id) => !staff.has(id));
+}
+
 type TagRow = {
   id: string; gym_id: string; set_status: string; claimed_by: string | null; stripped_at: number | null;
   tags_json: string; version: number; live_climb_id: string | null;
@@ -121,6 +134,7 @@ climbRoutes.post('/climbs/tag', async (c) => {
     return c.json(result);
   }
   const me = await requireStaff(c, gyms[0]!);
+  await requireVektRun(c, gyms[0]!);
   // Every key to add must be a live tag at the gym; one read (skipped when all are skills, which no gym can retire),
   // and nothing is written if one isn't.
   if (b.add.some((t) => !isBuiltinKey(t))) {
@@ -193,6 +207,7 @@ climbRoutes.post('/climbs/tag', async (c) => {
 
 climbRoutes.get('/climbs/:id', async (c) => {
   c.header('Cache-Control', 'private, no-store');
+  await sessionEmail(c);
   const row = await climbWithGym(c.env.DB, c.req.param('id'));
   if (!row) return fail(c, 404, 'climb_not_found');
   await requireStaff(c, row.gym_id);
@@ -201,6 +216,7 @@ climbRoutes.get('/climbs/:id', async (c) => {
 
 climbRoutes.get('/climbs/:id/walls', async (c) => {
   c.header('Cache-Control', 'private, no-store');
+  await sessionEmail(c);
   const row = await climbWithGym(c.env.DB, c.req.param('id'));
   if (!row) return fail(c, 404, 'climb_not_found');
   await requireStaff(c, row.gym_id);
@@ -210,10 +226,14 @@ climbRoutes.get('/climbs/:id/walls', async (c) => {
 
 climbRoutes.put('/climbs/:id', async (c) => {
   const db = c.env.DB;
+  await sessionEmail(c);
   const id = c.req.param('id');
   const row = await climbWithGym(db, id);
   if (!row) return fail(c, 404, 'climb_not_found');
   const me = await requireStaff(c, row.gym_id);
+  await requireVektRun(c, row.gym_id);
+  // As in bulk edit: a past set's climbs are history, and a stripped climb is off the wall.
+  if (row.set_status === 'past' || row.stripped_at != null) return fail(c, 409, 'not_editable');
   const e = await body(c, ClimbEditSchema);
   const unknownTag = await checkTags(db, row.gym_id, e.tags, JSON.parse(row.tags_json) as string[]);
   if (unknownTag) return c.json({ error: 'unknown_tag', tag: unknownTag }, 400);
@@ -223,6 +243,9 @@ climbRoutes.put('/climbs/:id', async (c) => {
   if (pending && row.claimed_by && row.claimed_by !== me.staffId && me.role !== 'admin') return c.json({ error: 'not_yours', holder: await staffName(db, row.claimed_by) }, 403);
   if (pending && (e.colorId !== row.color_id || e.grade !== row.grade)) return fail(c, 409, 'planned_in_day');
   const setterIds = pending && row.claimed_by && !e.setterIds.includes(row.claimed_by) ? [row.claimed_by, ...e.setterIds] : e.setterIds;
+  // A setter already credited on the climb stays creditable after leaving the team; anyone new must be on it.
+  const had = JSON.parse(row.setter_ids_json) as string[];
+  if ((await notStaff(db, row.gym_id, e.setterIds)).some((s) => !had.includes(s))) return fail(c, 400, 'setter_not_found');
   if (e.colorId) {
     const ok = await db.prepare('SELECT 1 AS x FROM setter_colors WHERE id = ? AND gym_id = ?').bind(e.colorId, row.gym_id).first();
     if (!ok) return fail(c, 400, 'color_not_found');
@@ -312,6 +335,7 @@ climbRoutes.post('/climbs/edit-many', async (c) => {
   if (gyms.length > 1) return fail(c, 400, 'mixed_gyms');
   if (results.length !== ids.length || gyms.length === 0) return fail(c, 404, 'climb_not_found');
   const me = await requireStaff(c, gyms[0]!);
+  await requireVektRun(c, gyms[0]!);
   const s = b.set;
   if (results.some((r) => r.set_status === 'past' || r.stripped_at != null)) return fail(c, 409, 'not_editable');
   if (results.some((r) => r.set_status === 'pending') && (s.colorId !== undefined || s.grade !== undefined)) return fail(c, 409, 'planned_in_day');
@@ -320,6 +344,10 @@ climbRoutes.post('/climbs/edit-many', async (c) => {
   if (s.colorId) {
     const ok = await db.prepare('SELECT 1 AS x FROM setter_colors WHERE id = ? AND gym_id = ?').bind(s.colorId, gyms[0]).first();
     if (!ok) return fail(c, 400, 'color_not_found');
+  }
+  if (s.setterIds) {
+    const gone = await notStaff(db, gyms[0]!, s.setterIds);
+    if (results.some((r) => gone.some((g) => !(JSON.parse(r.setter_ids_json) as string[]).includes(g)))) return fail(c, 400, 'setter_not_found');
   }
   const asked = new Map(b.climbs.map((x) => [x.id, x.version]));
   if (results.some((r) => r.version !== asked.get(r.id))) return fail(c, 409, 'stale');

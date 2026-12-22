@@ -3,8 +3,10 @@
 import { anchorFraction, gradeLabelOf, isBuiltinKey, pointAlong, publishCheck, type PublishProblem } from '@vekt/shared';
 import type { Env } from '../index';
 import { endSetAndBank, startNewSet, type NewClimb } from '../sets/lifecycle';
+import { notifyRoom } from '../sets/fresh';
+import { dropRecaps, putBackStatements } from '../sets/putBack';
 import { CLIMB_COLS, type ClimbRow } from './dto';
-import { colorHex } from './mirror';
+import { colorHex, HOUSE } from './mirror';
 import { labelPoint, wallOf } from './wall';
 import { anchorOf, wallRope, type WallRope } from './ropes';
 
@@ -121,9 +123,15 @@ export async function publishSet(
   let next = 0;
   const placed = withAnchor.map((c) => ({ ...c, pin: spotOf(c, rope, line) ?? fill[next++]! }));
 
+  // One read for every colour of the set, not one per climb.
+  const { results: colorRows } = await db
+    .prepare('SELECT id, hex, hex2 FROM setter_colors WHERE id IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify([...new Set(placed.flatMap((c) => (c.color_id ? [c.color_id] : [])))]))
+    .all<{ id: string; hex: string; hex2: string | null }>();
+  const colorOf = new Map(colorRows.map((r) => [r.id, r]));
   const news: NewClimb[] = [];
   for (const [i, c] of placed.entries()) {
-    const { hex, hex2 } = await colorHex(db, c.color_id);
+    const { hex, hex2 } = (c.color_id ? colorOf.get(c.color_id) : undefined) ?? { hex: HOUSE, hex2: null };
     news.push({
       sourceId: c.id,
       spatialIndex: i,
@@ -139,6 +147,12 @@ export async function publishSet(
     });
   }
 
+  // A press cut off after its new live set went up (the last batch below failed) left that set on the wall, started at
+  // this set's stamp: the next press finishes onto it, rather than ending a set climbers may already be logging on.
+  const begun = set.published_at === null
+    ? null
+    : await db.prepare("SELECT id FROM sets WHERE wall_id = ? AND started_at = ? AND status != 'archived' AND ended_at IS NULL").bind(set.wall_id, set.published_at).first<{ id: string }>();
+
   // Another set of the wall is going up while it is stamped and not yet current. A past set that has been up since has an end after its stamp.
   const claim = await db
     .prepare(
@@ -150,14 +164,39 @@ export async function publishSet(
     .run();
   if (claim.meta.changes === 0) return { published: 0, heldBack: [], lost: true };
   let liveSetId: string;
-  try {
-    await endSetAndBank(env, set.wall_id, at);
-    ({ setId: liveSetId } = await startNewSet(env, set.wall_id, news, at));
-  } catch (e) {
-    await db.prepare('UPDATE setter_sets SET published_at = ? WHERE id = ? AND published_at = ?').bind(set.published_at, setId, at).run();
-    throw e;
+  if (begun) liveSetId = begun.id;
+  else {
+    const up = await db.prepare("SELECT id FROM sets WHERE wall_id = ? AND status != 'archived' AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1").bind(set.wall_id).first<{ id: string }>();
+    try {
+      await endSetAndBank(env, set.wall_id, at);
+      ({ setId: liveSetId } = await startNewSet(env, set.wall_id, news, at));
+    } catch (e) {
+      await db.prepare('UPDATE setter_sets SET published_at = ? WHERE id = ? AND published_at = ?').bind(set.published_at, setId, at).run();
+      if (up) await putOldBack(env, set.wall_id, up.id, at);
+      throw e;
+    }
   }
+  // Onto a set a cut-off press started: the climbs as they are now, as a fresh start would have them.
+  const sync = begun
+    ? [
+        ...news.flatMap((n) => [
+          db
+            .prepare('UPDATE climbs SET removed_at = NULL, spatial_index = ?, pin_x = ?, pin_y = ?, grade_label = ?, grade_numeric = ?, hold_color = ?, hold_color2 = ?, set_at = ?, style_tags_json = ? WHERE set_id = ? AND source_id = ?')
+            .bind(n.spatialIndex, n.pinX, n.pinY, n.gradeLabel, n.gradeNumeric, n.holdColor, n.holdColor2 ?? null, n.setAt ?? null, JSON.stringify(n.styleTags ?? []), liveSetId, n.sourceId ?? null),
+          db
+            .prepare(
+              `INSERT INTO climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, grade_source, hold_color, hold_color2, set_at, style_tags_json, is_feature)
+               SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'setter', ?9, ?10, ?11, ?12, 0 WHERE NOT EXISTS (SELECT 1 FROM climbs WHERE set_id = ?2 AND source_id = ?3)`,
+            )
+            .bind(crypto.randomUUID(), liveSetId, n.sourceId ?? null, n.spatialIndex, n.pinX, n.pinY, n.gradeLabel, n.gradeNumeric, n.holdColor, n.holdColor2 ?? null, n.setAt ?? null, JSON.stringify(n.styleTags ?? [])),
+        ]),
+        db
+          .prepare('UPDATE climbs SET removed_at = ? WHERE set_id = ? AND removed_at IS NULL AND source_id NOT IN (SELECT value FROM json_each(?))')
+          .bind(at, liveSetId, JSON.stringify(news.map((n) => n.sourceId))),
+      ]
+    : [];
   await db.batch([
+    ...sync,
     // everything in the set that didn't go up just now, whatever its status is by now: a slot finished since the read is not left behind
     ...(opts.finishedOnly
       ? [
@@ -187,6 +226,27 @@ export async function publishSet(
     ...(opts.extra ?? []),
   ]);
   return { published: placed.length, heldBack };
+}
+
+/**
+ * The wall's old set came down and the new one never started: it goes back up as it was, bank taken back (as a job put
+ * back does), so the wall isn't bare until the next press. Best effort; a set that went up meanwhile is left alone.
+ */
+async function putOldBack(env: Env, wallId: string, setId: string, at: number): Promise<void> {
+  const db = env.DB;
+  try {
+    const [, , reopened] = await db.batch([
+      db.prepare("INSERT INTO setter_guard (n) SELECT count(*) FROM sets WHERE wall_id = ? AND status != 'archived' AND ended_at IS NULL").bind(wallId),
+      db.prepare('DELETE FROM setter_guard'),
+      ...putBackStatements(db, setId, at),
+    ]);
+    if (!reopened!.meta.changes) return;
+    await dropRecaps(env, setId);
+    const gym = await db.prepare('SELECT g.slug FROM walls w JOIN gyms g ON g.id = w.gym_id WHERE w.id = ?').bind(wallId).first<{ slug: string }>();
+    if (gym) await notifyRoom(env, gym.slug, { type: 'restored', wallId, setId, at });
+  } catch (e) {
+    console.error(`publish: the old set of ${wallId} was not put back`, e);
+  }
 }
 
 /** Put one setter climb of a current set on the live set, after its last climb. Returns false when the set isn't up, or the climb has no grade or no colour yet. */

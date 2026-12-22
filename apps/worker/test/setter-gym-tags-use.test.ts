@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ClimbEdit, SetterClimb, SetterTag } from '@vekt/shared';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 import { addLiveClimb } from '../src/setter/publish';
 
 const API = '/api/setter';
@@ -47,7 +47,7 @@ const plan = async () => {
   const colors = await (await f.call('POST', `${API}/gyms/sst/colors`, { name: 'Green', hex: '#22aa44' }, cookie)).json();
   const green = colors.find((c: { name: string }) => c.name === 'Green').id as string;
   f.db.exec(`update setter_sets set set_date = ${NOW - 30 * 86_400_000}`);
-  const d = await (await f.call('PUT', `${API}/gyms/sst/day/2026-11-18`, { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 1 } }] }] }, cookie)).json();
+  const d = await (await f.call('PUT', `${API}/gyms/sst/day/2026-11-18`, { rev: await dayRev(f, 'sst', '2026-11-18', cookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 1 } }] }] }, cookie)).json();
   return { setId: d.walls[0].set.id as string, slot: d.walls[0].set.climbs[0].id as string };
 };
 

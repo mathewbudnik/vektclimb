@@ -2,7 +2,7 @@
 // and fake sockets.
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CONFIG } from '@vekt/engine';
+import { DEFAULT_CONFIG, weekOf } from '@vekt/engine';
 import { CREW_MAX_MEMBERS, defaultInk, type LiveMessage } from '@vekt/shared';
 import { GymRoom } from '../src/gym-room';
 import type { Env } from '../src/index';
@@ -399,6 +399,41 @@ describe('GymRoom alarm', () => {
     expect(ws.sent[0]).toMatchObject({ type: 'diff' });
     expect(storage.alarm).toBe(T0 + 2 * HOUR + 15 * 60_000);
   });
+
+  it('a gym with the game off does not keep a 15-minute alarm or reread D1 on it (be-perf-8)', async () => {
+    const off = new GymRoom(
+      { id: { name: 'sst' }, storage, getWebSockets: () => sockets } as unknown as DurableObjectState,
+      { DB: d1(db), GAME_OFF_GYMS: 'sst' } as Env,
+    );
+    await off.getState();
+    expect(storage.alarm).toBeNull();
+    storage.alarm = T0; // armed before the game was turned off
+    const loads = vi.spyOn(off as unknown as { loadContext: () => Promise<unknown> }, 'loadContext');
+    vi.setSystemTime(T0 + HOUR);
+    await off.alarm();
+    expect(loads).not.toHaveBeenCalled();
+    expect(storage.alarm).toBe(T0); // not re-armed (the runtime clears a fired alarm)
+  });
+
+  it('keeps no weekly previous-holder snapshots nothing reads (be-data-11)', async () => {
+    const r = room();
+    insertAscent(asc('1', 'ua', 'a'));
+    await r.alarm();
+    vi.setSystemTime(T0 + 8 * 24 * HOUR);
+    await r.alarm();
+    expect([...storage.data.keys()].filter((k) => k.startsWith('prevAt:') || k === 'snapWeek')).toEqual([]);
+  });
+
+  it('a room woken from storage by the alarm reads the gym from D1 once, not twice (be-data-5)', async () => {
+    insertAscent(asc('1', 'ua', 'a'));
+    await room().getState(); // saves the room
+    const cold = room();
+    const loads = vi.spyOn(cold as unknown as { loadContext: () => Promise<unknown> }, 'loadContext');
+    vi.setSystemTime(T0 + HOUR);
+    await cold.alarm();
+    expect(loads).toHaveBeenCalledTimes(1);
+    expect((await cold.getState()).layers[0]!.standings.map((s) => s.userId)).toEqual(['ua']);
+  });
 });
 
 describe('GymRoom alarm: climb bounties for released holds', () => {
@@ -436,6 +471,17 @@ describe('GymRoom alarm: climb bounties for released holds', () => {
     vi.setSystemTime(T0 + 2 * HOUR);
     await r.alarm();
     expect(rows().map((x) => (x as { id: string }).id).sort()).toEqual([`bounty:${bounty}`, `bounty:${bounty}:ub`]);
+  });
+
+  it('a send whose league week closed while it was held is paid in the current week, not the closed one (be-data-10)', async () => {
+    const { endsAt } = weekOf(T0, 'America/Chicago');
+    vi.setSystemTime(endsAt - HOUR);
+    const r = room();
+    await r.alarm(); // first tick sets lastTick
+    insertAscent({ ...asc('held', 'ub', 'b'), effectiveAt: endsAt - 2 * HOUR }, { holdUntil: endsAt + HOUR });
+    vi.setSystemTime(endsAt + 2 * HOUR);
+    await r.alarm();
+    expect(rows()).toEqual([{ id: `bounty:${bounty}`, user_id: 'ub', xp: 50, created_at: endsAt + 2 * HOUR }]);
   });
 });
 
@@ -1031,5 +1077,53 @@ describe('GymRoom inks follow names', () => {
     expect(l.holder?.ink).toBe('pink');
     expect(l.standings.find((s) => s.userId === 'ub')?.ink).toBe(defaultInk('ub'));
     expect((storage.data.get('l:w1') as { holder: { ink: string } }).holder.ink).toBe('pink');
+  });
+});
+
+describe('GymRoom live sockets: per-address cap (sec-routes-5)', () => {
+  const upgrade = (ip?: string) =>
+    new Request('http://room/live', { headers: { Upgrade: 'websocket', 'x-gym-slug': 'sst', ...(ip ? { 'x-client-ip': ip } : {}) } });
+  const tagged = (byTag: Record<string, unknown[]>) =>
+    new GymRoom(
+      { id: { name: 'sst' }, storage, getWebSockets: (tag?: string) => (tag ? (byTag[tag] ?? []) : sockets) } as unknown as DurableObjectState,
+      { DB: d1(db) } as Env,
+    );
+
+  it('one address holding 100 sockets is refused another, so it cannot fill the room', async () => {
+    const r = tagged({ 'ip:203.0.113.9': Array.from({ length: 100 }, () => new FakeSocket()) });
+    const res = await r.fetch(upgrade('203.0.113.9'));
+    expect(res.status).toBe(503);
+  });
+
+  it('upgrades that arrive together while the room loads cannot pass the cap together', async () => {
+    const mine = Array.from({ length: 99 }, () => new FakeSocket());
+    const acceptWebSocket = vi.fn((ws: unknown, tags: string[]) => {
+      sockets.push(ws as FakeSocket);
+      if (tags[0] === 'ip:203.0.113.9') mine.push(ws as FakeSocket);
+    });
+    const r = new GymRoom(
+      {
+        id: { name: 'sst' }, storage, acceptWebSocket, setWebSocketAutoResponse: () => {},
+        getWebSockets: (tag?: string) => (tag === 'ip:203.0.113.9' ? mine : sockets),
+      } as unknown as DurableObjectState,
+      { DB: d1(db) } as Env,
+    );
+    const slow = r as unknown as { loadContext: () => Promise<unknown> };
+    const loadContext = slow.loadContext.bind(r);
+    vi.spyOn(slow, 'loadContext').mockImplementation(async () => {
+      await new Promise((ok) => setTimeout(ok, 5));
+      return loadContext();
+    });
+    vi.stubGlobal('WebSocketPair', class { 0 = new FakeSocket(); 1 = new FakeSocket(); });
+    vi.stubGlobal('WebSocketRequestResponsePair', class {});
+    try {
+      // Node's Response refuses status 101, so an accepted upgrade rejects here; the accept count is what matters.
+      const results = await Promise.allSettled([r.fetch(upgrade('203.0.113.9')), r.fetch(upgrade('203.0.113.9'))]);
+      expect(acceptWebSocket).toHaveBeenCalledTimes(1);
+      expect(results.filter((x) => x.status === 'fulfilled' && x.value.status === 503)).toHaveLength(1);
+      expect(mine).toHaveLength(100);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
