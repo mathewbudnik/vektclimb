@@ -5,6 +5,7 @@ import type { Env } from '../index';
 import { tagList, validFloorLines, validParts } from '../db/snapshot';
 import { gymOf, requireStaff } from './access';
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
+import { stampOf } from './targets';
 import { labelPoint } from './wall';
 
 export const floorRoutes = new Hono<{ Bindings: Env }>();
@@ -85,5 +86,8 @@ floorRoutes.get('/gyms/:slug/floor', async (c) => {
       })),
     })),
   };
-  return c.json(payload);
+  // The drawing rarely changes and the map re-reads every 30 seconds: the same answer again is a 204.
+  const rev = stampOf(payload);
+  if (c.req.query('rev') === rev) return c.body(null, 204);
+  return c.json({ ...payload, rev });
 });

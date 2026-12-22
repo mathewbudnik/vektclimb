@@ -6,6 +6,8 @@ import { PartSchema } from './api';
 const Pt = z.tuple([z.number(), z.number()]);
 
 export const SetterFloorSchema = z.object({
+  /** A stamp of everything below; GET /floor?rev=<this> answers 204 while it holds. */
+  rev: z.string().optional(),
   /** Plastic's traced floor outlines (pad edges, building edges, stairs), plan units. */
   floorLines: z.array(z.array(Pt)),
   pads: z.array(z.array(Pt)),

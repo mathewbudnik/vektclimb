@@ -33,6 +33,14 @@ describe('floor', () => {
     const floor = await (await f.call('GET', '/api/setter/gyms/sst/floor', undefined, cookie)).json();
     expect(floor.walls.find((w: { id: string }) => w.id === 'w1').climbs).toHaveLength(1);
   });
+
+  it('answers 204 to the rev it last gave until something on the map changes', async () => {
+    const { rev } = await (await f.call('GET', '/api/setter/gyms/sst/floor', undefined, cookie)).json();
+    const again = () => f.call('GET', `/api/setter/gyms/sst/floor?rev=${encodeURIComponent(rev)}`, undefined, cookie);
+    expect((await again()).status).toBe(204);
+    f.db.exec(`update setter_climbs set grade = 6 where live_climb_id = 'c1'`);
+    expect((await again()).status).toBe(200);
+  });
 });
 
 // Plastic sends a bare number for some single-tag climbs, and five were stored that way.
