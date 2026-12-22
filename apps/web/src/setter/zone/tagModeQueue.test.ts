@@ -9,7 +9,7 @@ vi.mock('../api', async (orig) => {
   return { ...real, call: vi.fn(async (method: string, path: string, body?: unknown) => (calls.push({ method, path, body }), answer())) };
 });
 
-const { memoryStore, setStore } = await import('../live/offlineQueue');
+const { memoryStore, replay, setStore } = await import('../live/offlineQueue');
 const { sendTap } = await import('./tagMode');
 
 const store = memoryStore();
@@ -38,5 +38,15 @@ describe('sending a tap', () => {
     };
     expect(await sendTap(body, about)).toEqual({ queued: true });
     expect(await store.all()).toEqual([expect.objectContaining({ method: 'POST', path: '/climbs/tag', body, climbId: 'c1', state: 'waiting', ...about })]);
+  });
+
+  it('a kept tap the server skipped on replay is failed, not counted as sent', async () => {
+    answer = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await sendTap(body, about);
+    answer = async () => ({ changed: [], skipped: [{ id: 'c1', reason: 'stale' }], saved: [] });
+    expect(await replay()).toBe(0);
+    expect(await store.all()).toEqual([expect.objectContaining({ path: '/climbs/tag', state: 'failed', status: 409 })]);
   });
 });

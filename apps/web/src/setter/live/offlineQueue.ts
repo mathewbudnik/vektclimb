@@ -133,7 +133,13 @@ export function replay(): Promise<number> {
         if (held.has(item.climbId)) continue;
         const body = versions.has(item.climbId) && 'version' in item.body ? { ...item.body, version: versions.get(item.climbId) } : item.body;
         try {
-          const res = await call<{ version?: number }>(item.method, item.path, body);
+          const res = await call<{ version?: number; skipped?: { id: string; reason: string }[] }>(item.method, item.path, body);
+          // A tag tap the server passed over (someone changed the climb, it isn't theirs, it's gone) didn't go.
+          const skip = res?.skipped?.find((x) => x.id === item.climbId);
+          if (skip) {
+            await store.put({ ...item, state: 'failed', status: skip.reason === 'stale' ? 409 : skip.reason === 'not_yours' ? 403 : 404 });
+            continue;
+          }
           if (typeof res?.version === 'number') await carry(at, item.climbId, res.version);
           await store.delete(item.id);
           sent += 1;
