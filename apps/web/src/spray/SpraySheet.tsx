@@ -14,13 +14,21 @@ import { GlassSheet, SheetHeadButton, type Detent } from '../design/sheetKit';
 import { Sheet } from '../safety/PersonMenu';
 import { useSprayGlass } from './glass';
 
-type Props = { title: string; onClose: () => void; children: ReactNode; /** Map-first: 'full' for the long forms (filter, report). */ detent?: Exclude<Detent, 'small'> };
+type Props = {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** Map-first: 'full' for the long forms (filter, report). */
+  detent?: Exclude<Detent, 'small'>;
+  /** Map-first: closing goes back a step inside this same sheet (the hold picker to the filters), so the content changes in place with no slide. */
+  back?: boolean;
+};
 
-export function SpraySheet({ title, onClose, children, detent = 'half' }: Props) {
+export function SpraySheet({ title, onClose, children, detent = 'half', back = false }: Props) {
   const glass = useSprayGlass();
   if (!glass) return <Sheet title={title} onClose={onClose}>{children}</Sheet>;
   return (
-    <GlassModal title={title} onClose={onClose} start={detent}>
+    <GlassModal title={title} onClose={onClose} start={detent} back={back}>
       {children}
     </GlassModal>
   );
@@ -65,7 +73,7 @@ function Scrim({ onTap }: { onTap: () => void }) {
   );
 }
 
-function GlassModal({ title, onClose, start, children }: { title: string; onClose: () => void; start: Detent; children: ReactNode }) {
+function GlassModal({ title, onClose, start, back, children }: { title: string; onClose: () => void; start: Detent; back: boolean; children: ReactNode }) {
   const [detent, setDetent] = useState<Detent>(start);
   const titleId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -73,8 +81,10 @@ function GlassModal({ title, onClose, start, children }: { title: string; onClos
   const body = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  const stepBack = useRef(back);
+  stepBack.current = back;
   const [shown, setShown] = useState(true);
-  const shut = useRef(() => setShown(false)).current;
+  const shut = useRef(() => (stepBack.current ? close.current() : setShown(false))).current;
   // An owner that closes the sheet unmounts it once it has slid away; one that keeps it renders it again, and it comes back up.
   const [asked, setAsked] = useState(0);
   const slidAway = () => {
@@ -118,7 +128,7 @@ function GlassModal({ title, onClose, start, children }: { title: string; onClos
     const watch = new ResizeObserver(fit);
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
+  }, [shown]);
   return createPortal(
     // React events bubble through portals: keep taps in here from reaching the screen behind.
     // The dialog box is the whole screen (its scrim and its sheet), so it has a size and reads as visible.
