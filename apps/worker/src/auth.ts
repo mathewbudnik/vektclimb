@@ -377,7 +377,8 @@ export const originCheck: MiddlewareHandler<{ Bindings: Env }> = async (c, next)
 // ---------- emailed-code rate limits (D1, so they hold across isolates) ----------
 
 const OTP_WINDOW_MS = 10 * 60 * 1000;
-const OTP_LIMITS = { 'send-email': 5, 'send-ip': 20, 'sign-in-email': 10 } as const;
+const OTP_LIMITS = { 'send-email': 5, 'send-ip': 20, 'sign-in-email': 10, 'review-day': 50 } as const;
+const REVIEW_WINDOW_MS = 24 * 60 * 60 * 1000; // the App Review address's fixed code gets a daily cap on top
 const OTP_PATHS: Record<string, (keyof typeof OTP_LIMITS)[]> = {
   '/api/auth/email-otp/send-verification-otp': ['send-email', 'send-ip'],
   '/api/auth/sign-in/email-otp': ['sign-in-email'],
@@ -399,8 +400,12 @@ async function otpRateLimit(c: C): Promise<Response | null> {
   const ip = c.req.header('cf-connecting-ip') ?? 'unknown';
   const db = c.env.DB;
   const now = Date.now();
-  await db.prepare('DELETE FROM otp_attempts WHERE at < ?').bind(now - OTP_WINDOW_MS).run();
-  for (const kind of kinds) {
+  await db
+    .prepare("DELETE FROM otp_attempts WHERE (kind != 'review-day' AND at < ?1) OR (kind = 'review-day' AND at < ?2)")
+    .bind(now - OTP_WINDOW_MS, now - REVIEW_WINDOW_MS)
+    .run();
+  const reviewTry = kinds.includes('sign-in-email') && email != null && reviewCode(c.env, email) !== undefined;
+  for (const kind of reviewTry ? [...kinds, 'review-day' as const] : kinds) {
     const key = kind === 'send-ip' ? ip : email;
     if (key == null) continue; // no email: Better Auth refuses the body itself
     // Count and record in one statement, so concurrent tries can't slip past the limit.
@@ -409,7 +414,7 @@ async function otpRateLimit(c: C): Promise<Response | null> {
         `INSERT INTO otp_attempts (kind, key, at)
          SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM otp_attempts WHERE kind = ?1 AND key = ?2 AND at >= ?4) < ?5`,
       )
-      .bind(kind, key, now, now - OTP_WINDOW_MS, OTP_LIMITS[kind])
+      .bind(kind, key, now, now - (kind === 'review-day' ? REVIEW_WINDOW_MS : OTP_WINDOW_MS), OTP_LIMITS[kind])
       .run();
     if (recorded.meta.changes === 0) return c.json({ error: 'rate_limited' }, 429);
   }
