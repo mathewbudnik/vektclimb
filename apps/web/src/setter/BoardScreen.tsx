@@ -65,7 +65,8 @@ export function MapDay({ slug, date, today, shell, title = dayLabel(date, 'weekd
   const ropes = useSetterRopes(slug);
   if (day.isPending) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
   if (!day.data) return <SetterShell gym={shell} title={title}><Note>The board didn’t load. Reload and try again.</Note></SetterShell>;
-  // Today is the setting day (day/DayBoard.tsx, owner 2026-12-19). Its plan made ahead, when there is one, is a link from there.
+  // Today is the setting day (day/DayBoard.tsx, owner 2026-12-19). Its plan made ahead, when there is one, is the link
+  // 'Today’s plan: <walls>' on its whole-gym view, which opens this board at ?board=1.
   if (date === today && !plans && (!floor.data || floor.data.walls.some((w) => kindOf(ropes.data, w.id) !== 'rope'))) return <DayScreen slug={slug} date={date} shell={shell} onDays={onPickDay} />;
   if (!day.data.walls.some((w) => w.set)) {
     const picker = showsPicker(day.data, date, today, floor.data, ropes.data);

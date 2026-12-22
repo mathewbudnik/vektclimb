@@ -82,8 +82,9 @@ type Props = {
   boulder: (wallId: string) => boolean;
   /** The climbs as plan points, by id. */
   pins: Map<string, Pt>;
-  /** Today was planned the old way: the old plans' reset waits for that board. */
-  plans: boolean;
+  /** Today was planned the old way, these walls: a link opens that board, and the old plans' reset waits for it. */
+  plans: string[];
+  onPlan: () => void;
   /** Walls left with an earlier day's plan, or bare: reset from here. */
   old: ResetWall[];
   lookOld: () => Promise<ResetWall[]>;
@@ -96,7 +97,7 @@ type Props = {
   viewOnly?: boolean;
 };
 
-export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, desktop, onOpen, onDays, viewOnly = false }: Props) {
+export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, onPlan, old, lookOld, resetOld, desktop, onOpen, onDays, viewOnly = false }: Props) {
   // Silver Street only until it has been tried at the other gyms.
   const beltOn = BELT && slug === 'sst';
   const reduced = useReducedMotion() ?? false;
@@ -1172,7 +1173,12 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{link.text}</span>
           </button>
         )}
-        {whole && !viewOnly && !plans && old.length > 0 && (
+        {whole && !viewOnly && plans.length > 0 && (
+          <button type="button" data-back data-todays-plan onClick={onPlan} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] max-w-full items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
+            <span className="truncate rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{`Today’s plan: ${plans.join(', ')}`}</span>
+          </button>
+        )}
+        {whole && !viewOnly && !plans.length && old.length > 0 && (
           <button type="button" data-back data-old-plans onClick={() => void askOld()} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{`${old.length} old ${old.length === 1 ? 'plan' : 'plans'} to reset`}</span>
           </button>
