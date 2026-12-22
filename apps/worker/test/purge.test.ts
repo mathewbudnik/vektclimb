@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { weekOf } from '@vekt/engine';
 import { LeagueBoardSchema } from '@vekt/shared';
 import { app } from '../src/index';
+import { ensureWeek } from '../src/league';
 import { purgeDeleted } from '../src/purge';
 import { DAY, HOUR, addPlayer, fixture, type Fixture } from './sets-fixture';
 
@@ -380,8 +381,8 @@ describe('purgeDeleted', () => {
     const board = async (q = '') =>
       LeagueBoardSchema.parse(await (await app.request(`${ORIGIN}/api/gyms/sst/league${q}`, { headers: { origin: ORIGIN } }, f.env)).json());
     expect((await board('?week=last')).rows.map((r) => r.displayName)).toEqual(['A climber', 'Mate']);
-    // Opening this week from last week's rows doesn't bring them back.
-    await board();
+    // Opening this week from last week's rows (the cron's roll) doesn't bring them back.
+    await ensureWeek(f.env.DB, 'sst', NOW);
     expect(f.db.prepare('select user_id from league_members where week_start = ?').all(THIS_WEEK)).toEqual([{ user_id: 'mate' }]);
   });
 
