@@ -205,6 +205,14 @@ describe('POST /api/climbs/:id/comments', () => {
     expect((await post('c1', { id: 'not-a-uuid', body: 'x' }, me.cookie)).status).toBe(400);
   });
 
+  it('two retries at once with one id make one comment', async () => {
+    const me = await player('Mat');
+    const id = '9d1c1c0e-3a52-4f3e-9c55-2a1a5b0f8c11';
+    const [a, b] = await Promise.all([post('c1', { id, body: 'same' }, me.cookie), post('c1', { id, body: 'same' }, me.cookie)]);
+    expect([a.status, b.status].sort()).toEqual([200, 201]);
+    expect(rows()).toHaveLength(1);
+  });
+
   it('a retry at the hourly limit still gets its stored comment back', async () => {
     const me = await player('Mat');
     const id = '7d1c1c0e-3a52-4f3e-9c55-2a1a5b0f8c11';

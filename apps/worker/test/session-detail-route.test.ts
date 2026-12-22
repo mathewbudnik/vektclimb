@@ -310,6 +310,16 @@ describe('session comments', () => {
     expect(stored()).toBe(1);
   });
 
+  it('two retries at once with one id make one comment', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    const id = 'ad1c1c0e-3a52-4f3e-9c55-2a1a5b0f8c11';
+    const [x, y] = await Promise.all([comment(b, a, { id, body: 'same' }), comment(b, a, { id, body: 'same' })]);
+    expect([x.status, y.status].sort()).toEqual([200, 201]);
+    expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(1);
+  });
+
   it('a NEVER word is 400 comment_not_allowed: no row, no echo, the hourly count does not move; swearing still posts', async () => {
     const a = await player('Ada');
     const b = await player('Bo');
