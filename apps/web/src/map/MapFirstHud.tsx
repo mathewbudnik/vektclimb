@@ -83,8 +83,9 @@ export function MapFirstHud({
   const shift = (y: number) => (sheetUp && !reduced ? y : 0);
   return (
     <div data-hud data-glass-layer data-map-first-hud data-calm={calm} data-sheet-up={sheetUp || undefined} className="pointer-events-none absolute inset-0 z-30">
-      {/* Bounded short of the Whole gym button (right-4, 44 px): a long place name truncates rather than pushing the Setter pill under it. */}
-      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4 flex max-w-[calc(100%-92px)] items-center gap-2" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} inert={sheetUp} style={{ pointerEvents: show ? 'auto' : 'none' }}>
+      {/* Bounded short of the Whole gym button (44 px, 16 px in): a long place name truncates rather than pushing the Setter pill under it.
+          Each side keeps clear of a notch or camera hole there in landscape (16 px in portrait, as before). */}
+      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-[max(16px,env(safe-area-inset-left))] flex max-w-[calc(100%-60px-max(16px,env(safe-area-inset-left))-max(16px,env(safe-area-inset-right)))] items-center gap-2" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} inert={sheetUp} style={{ pointerEvents: show ? 'auto' : 'none' }}>
         {place ? (
           <GlassButton
             data-control="place"
@@ -115,7 +116,7 @@ export function MapFirstHud({
         {show && away && onHome && (
           <motion.div
             key="home"
-            className="absolute top-[max(14px,env(safe-area-inset-top))] right-4"
+            className="absolute top-[max(14px,env(safe-area-inset-top))] right-[max(16px,env(safe-area-inset-right))]"
             initial={{ opacity: 0, scale: reduced ? 1 : 0.85 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.1 } }}
@@ -130,7 +131,7 @@ export function MapFirstHud({
       {onTurn && (
         <motion.div
           data-turn-buttons
-          className="absolute top-[calc(max(14px,env(safe-area-inset-top))+56px)] right-4 hidden flex-col gap-2 pointer-fine:flex"
+          className="absolute top-[calc(max(14px,env(safe-area-inset-top))+56px)] right-[max(16px,env(safe-area-inset-right))] hidden flex-col gap-2 pointer-fine:flex"
           animate={{ opacity: show ? 1 : 0 }}
           transition={fade}
           inert={sheetUp}
