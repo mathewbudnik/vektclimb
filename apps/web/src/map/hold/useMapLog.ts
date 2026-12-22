@@ -281,11 +281,6 @@ export function createMapLog(deps: MapLogDeps) {
       void post(e);
     },
 
-    /**
-     * The server's sent list has new data: a climb it has no longer needs its local tick, so the list is the truth from
-     * here and a send deleted later (Sessions) reads unsent again. Not the queued sends: a queue entry clears before the
-     * list refetches, and the mark would read unsent in between.
-     */
     /** Another player, or nobody: the ticks made on this phone were the last player's. */
     forgetLocal() {
       if (localSent.size === 0) return;
@@ -293,6 +288,11 @@ export function createMapLog(deps: MapLogDeps) {
       publish();
     },
 
+    /**
+     * The server's sent list has new data: a climb it has no longer needs its local tick, so the list is the truth from
+     * here and a send deleted later (Sessions) reads unsent again. Not the queued sends: a queue entry clears before the
+     * list refetches, and the mark would read unsent in between.
+     */
     confirm(ids: ReadonlySet<string> | undefined) {
       if (!ids) return;
       const before = localSent;
