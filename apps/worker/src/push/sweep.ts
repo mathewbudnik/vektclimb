@@ -8,9 +8,6 @@ import { composePushes, isQuiet, isSocial } from './compose';
 import { PUT_BACK_SQL, canBeReady } from './newSetDue';
 import { sendPush, type PushSub } from './webpush';
 
-/** The sweep's own trigger, every 10 minutes off the main tick's minutes; must match wrangler.jsonc. */
-export const PUSH_CRON = '2,12,22,32,42,52 * * * *';
-
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const LOOKBACK_MS = 2 * DAY;
