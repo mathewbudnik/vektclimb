@@ -913,6 +913,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     link = { text: 'Cancel', on: () => setClearing(null) };
   } else if (marks.a) {
     status = `${climbs(stretch.length)} marked`;
+    if (marks.b === marks.a) hint = 'Tap the last climb coming down';
     const was = marks;
     link = { text: 'Start over', on: () => (setMarks(none), act('starting over', [], () => setMarks(was))) };
   } else if (adding) {
@@ -940,7 +941,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       const on = cardAt ? cardOf.get(cardAt)!.wallId : wall;
       const l = [...cardOf.values()].filter((c) => c.wallId === on);
       const k = l.findIndex((c) => c.id === cardAt);
-      hint = cardAt ? `${flip ? l.length - k : k + 1} of ${l.length}` : `${climbs(l.length)}. Tap one`;
+      hint = cardAt ? `${flip ? l.length - k : k + 1} of ${l.length}` : `${climbs(l.length)}. Tap one${viewOnly ? '' : ', or bare wall to add'}`;
     } else hint = 'Or bare wall, to add a boulder';
   }
   const lateHere = whole ? late.jobs.length > 0 : !!job && !sel && late.jobs.some((j) => j.id === job.id);
@@ -1046,8 +1047,17 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       const [jid, i] = parse(c.id);
       choose(jobs.find((j) => j.id === jid)!, i);
     };
+    // The first of a strip, as a stretch of one: the next tap on a climb is the last.
+    const stripFrom = () => {
+      setInfo(false);
+      setCard(null);
+      setEdited(false);
+      calm();
+      setMarks({ a: c.id, b: c.id });
+      pressFeedback('tick');
+    };
     bar = info
-      ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={viewOnly ? undefined : change} onClose={() => setInfo(false)} /> }
+      ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={viewOnly ? undefined : change} onStrip={viewOnly || isNew(c.id) ? undefined : stripFrom} onClose={() => setInfo(false)} /> }
       : { key: 'belt', node: <div style={{ width: root.current?.clientWidth ?? innerWidth }}><Belt key={cardRegion} cards={belt.cards} loop={belt.loop} at={cardAt} wide={(root.current?.clientWidth ?? innerWidth) >= 700} onAt={beltAt} onOpen={(id) => { setCard(id); setInfo(true); pressFeedback('tick'); }} /></div> };
   }
   // A question waits over whatever else is open.
