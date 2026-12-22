@@ -9,7 +9,7 @@
 // slid away; an owner that keeps it open from onClose gets it back, showing whatever it shows now. With one sheet open
 // over another, Escape closes only the top one (sheetStack). Sheets render into document.body, so a sheet opened from
 // inside another stacks beside it.
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { GlassSheet, SheetHeadButton, type Detent } from '../design/sheetKit';
@@ -38,6 +38,24 @@ function splitTitle(children: ReactNode): { title: ReactElement<{ className?: st
   const first = all[0];
   if (isValidElement<{ className?: string; children?: ReactNode; id?: string }>(first) && first.type === 'h2') return { title: first, rest: all.slice(1) };
   return { title: null, rest: all };
+}
+
+/** The dim page behind. While it fades out it takes no taps, so a tap on the page right after Close lands there. */
+function Scrim({ onTap }: { onTap: () => void }) {
+  const present = useIsPresent();
+  return (
+    <motion.button
+      type="button"
+      tabIndex={-1}
+      aria-hidden="true"
+      data-sheet-scrim
+      className={`${present ? 'pointer-events-auto' : 'pointer-events-none'} absolute inset-0 bg-black/45`}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.2 } }}
+      onClick={onTap}
+    />
+  );
 }
 
 export function Sheet({ label, onClose, children, footer, header: pageHead, onRequestClose }: Props) {
@@ -127,20 +145,7 @@ export function Sheet({ label, onClose, children, footer, header: pageHead, onRe
   const sheet = (
     <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="pointer-events-none fixed inset-0 z-40 outline-none">
       <AnimatePresence onExitComplete={slidAway}>
-        {shown && (
-          <motion.button
-            key="scrim"
-            type="button"
-            tabIndex={-1}
-            aria-hidden="true"
-            data-sheet-scrim
-            className="pointer-events-auto absolute inset-0 bg-black/45"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.2 } }}
-            onClick={shut}
-          />
-        )}
+        {shown && <Scrim key="scrim" onTap={shut} />}
         {shown && (
           <GlassSheet key="sheet" name="setter" detent={detent} setDetent={setDetent} onClose={shut} header={header}>
             <div className={`-mb-10 flex flex-col ${detent === 'full' ? 'min-h-[calc(100%+2.5rem)]' : ''}`}>
