@@ -48,10 +48,11 @@ export function useGrowFrom(el: React.RefObject<HTMLElement | null>, progress: P
 
 /**
  * Where the menu lands: under its control when the control is in the top half of the screen, over it otherwise;
- * lined up with the control's left edge, right edge or middle, and kept 10 px inside the screen.
+ * lined up with the control's left edge, right edge or middle, and kept 10 px inside the screen. One taller than the
+ * screen (a long menu on a phone in landscape) is cut to fit, and its list scrolls.
  */
 export function menuPlace(from: Box, rows: number, groups: number, align: 'left' | 'right' | 'centre', vw: number, vh: number, width = DEFAULT_WIDTH): Box {
-  const height = rows * ROW + (groups - 1) * GROUP_GAP + PAD * 2;
+  const height = Math.min(rows * ROW + (groups - 1) * GROUP_GAP + PAD * 2, vh - EDGE * 2);
   const want = align === 'left' ? from.left : align === 'right' ? from.left + from.width - width : from.left + from.width / 2 - width / 2;
   const left = Math.max(EDGE, Math.min(vw - width - EDGE, want));
   const below = from.top + from.height / 2 < vh / 2;
@@ -160,7 +161,7 @@ export function GlassMenu({
         className="vekt-glass-menu fixed z-50 overflow-hidden rounded-[20px] font-normal will-change-transform"
         style={{ '--menu-accent': accent, ...place, pointerEvents: present ? 'auto' : 'none' } as CSSProperties}
       >
-        <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width, paddingBlock: PAD }}>
+        <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width, paddingBlock: PAD, maxHeight: '100%', overflowY: 'auto' }}>
           {groups.map((g, gi) => {
             const gutter = g.some((it) => it.on);
             return (
