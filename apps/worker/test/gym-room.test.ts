@@ -400,6 +400,21 @@ describe('GymRoom alarm', () => {
     expect(storage.alarm).toBe(T0 + 2 * HOUR + 15 * 60_000);
   });
 
+  it('a gym with the game off does not keep a 15-minute alarm or reread D1 on it (be-perf-8)', async () => {
+    const off = new GymRoom(
+      { id: { name: 'sst' }, storage, getWebSockets: () => sockets } as unknown as DurableObjectState,
+      { DB: d1(db), GAME_OFF_GYMS: 'sst' } as Env,
+    );
+    await off.getState();
+    expect(storage.alarm).toBeNull();
+    storage.alarm = T0; // armed before the game was turned off
+    const loads = vi.spyOn(off as unknown as { loadContext: () => Promise<unknown> }, 'loadContext');
+    vi.setSystemTime(T0 + HOUR);
+    await off.alarm();
+    expect(loads).not.toHaveBeenCalled();
+    expect(storage.alarm).toBe(T0); // not re-armed (the runtime clears a fired alarm)
+  });
+
   it('keeps no weekly previous-holder snapshots nothing reads (be-data-11)', async () => {
     const r = room();
     insertAscent(asc('1', 'ua', 'a'));

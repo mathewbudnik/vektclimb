@@ -6,6 +6,7 @@ import { DEFAULT_CONFIG, crewMap, latestTierOn, monthOf, scoreLayers, scoreSends
 import { CREW_MAX_MEMBERS, InkIdSchema, isCharacterId, type CrewMapDTO, type InkId, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
 import { claimClimbBounties } from './bounties';
 import { tagList } from './db/snapshot';
+import { gameOn } from './game';
 import type { Env } from './index';
 import { HIDDEN_CREW, HIDDEN_NAME, NAME_CHUNK, publicCrewNames, publicPlayers } from './names';
 import { currentPlacement, nextPlacement, placementSends } from './placement';
@@ -155,7 +156,8 @@ export class GymRoom extends DurableObject<Env> {
         await this.recompute(true, exclude);
       }
       this.territoryChanged = false; // the first build is the baseline, nothing to announce
-      if ((await this.storage.getAlarm()) === null) await this.storage.setAlarm(Date.now() + ALARM_MS);
+      // No alarm where the game is off: nothing there fades, comes off hold or pays.
+      if (gameOn(this.env, await this.bind()) && (await this.storage.getAlarm()) === null) await this.storage.setAlarm(Date.now() + ALARM_MS);
     })().catch((e) => {
       this.ready = null; // try again next call
       throw e;
@@ -807,7 +809,11 @@ export class GymRoom extends DurableObject<Env> {
    * their placement recomputed (the same helpers as /api/log), then the layers are reloaded and diffed.
    */
   alarm(): Promise<void> {
-    return this.serial(() => this.doAlarm());
+    return this.serial(async () => {
+      // The game was turned off since this was armed: let it lapse (a room loaded with the game back on arms it again).
+      if (!gameOn(this.env, await this.bind())) return;
+      return this.doAlarm();
+    });
   }
   private async doAlarm(): Promise<void> {
     try {
