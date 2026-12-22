@@ -963,7 +963,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
             >
               {face.text}
               {sh.done && (
-                <span data-tick className={`absolute -top-[5px] -right-[5px] grid size-[12px] place-items-center rounded-full bg-[#F2F2F3] text-[#121214] ${pop === k ? 'vekt-pop' : ''}`} style={{ boxShadow: `0 0 0 1px ${SCREEN}` }}>
+                <span data-tick className={`absolute -top-[5px] -right-[5px] grid size-[12px] place-items-center rounded-full bg-fg text-bg ${pop === k ? 'vekt-pop' : ''}`} style={{ boxShadow: `0 0 0 1px ${SCREEN}` }}>
                   <RemixIcon name="check" className="size-[10px]" />
                 </span>
               )}

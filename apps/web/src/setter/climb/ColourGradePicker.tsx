@@ -28,7 +28,7 @@ export const colourShort = (name: string): string => {
 
 /** A round glass control, white once picked. `.vekt-glass` is unlayered, so the picked and pressed fills need the important form. */
 const circle =
-  'vekt-glass grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-[12px] font-semibold text-fg-muted active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-fg aria-pressed:!text-[#121214]';
+  'vekt-glass grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-[12px] font-semibold text-fg-muted active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-fg aria-pressed:!text-bg';
 
 // Each row scrolls sideways, which clips what spills past it: the glass lift (a 40 px shadow) would end in a hard dark
 // band under the row, so the row's controls get a short lift that fits inside its padding.

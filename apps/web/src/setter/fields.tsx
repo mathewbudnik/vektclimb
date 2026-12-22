@@ -174,7 +174,7 @@ export function Rows({ children, className = '', name }: { children: ReactNode; 
 /** The kit's check circle (SheetRow `checked`), which the kit doesn't export: for a tick that isn't a whole row (a task's tick). */
 export function CheckCircle({ on }: { on: boolean }) {
   return (
-    <span aria-hidden="true" className={`grid size-[22px] shrink-0 place-items-center rounded-full ${on ? 'bg-fg text-[#121214]' : 'border border-white/25'}`}>
+    <span aria-hidden="true" className={`grid size-[22px] shrink-0 place-items-center rounded-full ${on ? 'bg-fg text-bg' : 'border border-white/25'}`}>
       {on && <RemixIcon name="check" className="size-4" />}
     </span>
   );
@@ -208,7 +208,7 @@ export function CheckBox({ className = '', ...props }: Omit<ComponentProps<'inpu
         {...props}
         className="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-full border border-white/25 checked:border-transparent checked:bg-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--setter-accent)] disabled:cursor-default disabled:opacity-40"
       />
-      <RemixIcon name="check" className="pointer-events-none relative size-4 text-[#121214] opacity-0 peer-checked:opacity-100" />
+      <RemixIcon name="check" className="pointer-events-none relative size-4 text-bg opacity-0 peer-checked:opacity-100" />
     </span>
   );
 }

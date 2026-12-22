@@ -73,7 +73,7 @@ describe('the keyboard hold picker in glass', () => {
     expect(none).toContain('Hold 2, not used');
     expect(none.match(/<button type="button" disabled=""[^>]*class="vekt-glass/g)).toHaveLength(5);
     const chosen = renderToStaticMarkup(<HoldPicker order={['h1', 'h2']} state={{ ...initPick(), chosen: 'h1', roles: new Map([['h1', 'start']]) }} dispatch={noop} />);
-    expect(chosen).toMatch(/aria-pressed="true"[^>]*style="background:#F2F2F3;color:#121214">Start</);
+    expect(chosen).toMatch(/aria-pressed="true"[^>]*style="background:var\(--fg\);color:var\(--bg\)">Start</);
     expect(chosen).not.toContain('disabled=""');
   });
 });

@@ -116,7 +116,7 @@ export function GlassIconButton({
 
 /** One of a few choices as a glass capsule (the vote grades, a hold's role); the picked one is the kit's light fill. */
 export const CHOICE_GLASS = `vekt-glass ${TAP_MARK} inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3 text-[15px] font-semibold tabular-nums disabled:cursor-default disabled:opacity-40 ${FOCUS_RING}`;
-export const CHOICE_PICKED = { background: '#F2F2F3', color: '#121214' };
+export const CHOICE_PICKED = { background: 'var(--fg)', color: 'var(--bg)' };
 
 const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
 /** Inline: the kit's glass sets its own text colour over utility classes (glass.css is unlayered). */
