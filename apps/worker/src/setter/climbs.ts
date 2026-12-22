@@ -217,6 +217,8 @@ climbRoutes.put('/climbs/:id', async (c) => {
   if (!row) return fail(c, 404, 'climb_not_found');
   const me = await requireStaff(c, row.gym_id);
   await requireVektRun(c, row.gym_id);
+  // As in bulk edit: a past set's climbs are history, and a stripped climb is off the wall.
+  if (row.set_status === 'past' || row.stripped_at != null) return fail(c, 409, 'not_editable');
   const e = await body(c, ClimbEditSchema);
   const unknownTag = await checkTags(db, row.gym_id, e.tags, JSON.parse(row.tags_json) as string[]);
   if (unknownTag) return c.json({ error: 'unknown_tag', tag: unknownTag }, 400);

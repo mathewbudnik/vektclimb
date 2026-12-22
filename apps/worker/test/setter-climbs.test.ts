@@ -81,6 +81,19 @@ describe('climb edits', () => {
     expect(live()).toEqual({ grade_label: 'V4', grade_numeric: 4, pin_x: 10, pin_y: 20, style_tags_json: '[]' });
   });
 
+  it('refuses to edit a climb of a past set or a stripped climb', async () => {
+    const climb = (await wall()).current.climbs[0] as SetterClimb;
+    f.db.exec(`update setter_sets set status = 'past' where id = '${climb.setId}'`);
+    const past = await f.call('PUT', `/api/setter/climbs/${climb.id}`, edit(climb, { grade: 6 }), cookie);
+    expect(past.status).toBe(409);
+    expect(await past.json()).toEqual({ error: 'not_editable' });
+    expect(live()).toMatchObject({ grade_label: 'V4' });
+    f.db.exec(`update setter_sets set status = 'current' where id = '${climb.setId}'`);
+    f.db.exec(`update setter_climbs set stripped_at = 1 where id = '${climb.id}'`);
+    const stripped = await f.call('PUT', `/api/setter/climbs/${climb.id}`, edit(climb, { notes: 'gone' }), cookie);
+    expect(await stripped.json()).toEqual({ error: 'not_editable' });
+  });
+
   it('refuses staff of another gym', async () => {
     f.db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values ('m', 'memorial', 'Memorial', 'America/Chicago', 0, 0, '{}', '{}')`);
     const s = await f.signIn('other');
