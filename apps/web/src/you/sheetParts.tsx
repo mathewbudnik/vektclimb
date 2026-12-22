@@ -13,7 +13,6 @@ export const ACCENT = accentFor('turquoise', 'medium');
 export const ACCENT_DEEP = accentFor('turquoise', 'top');
 
 export const MUTED = '#9A99A2';
-export const QUIET = '#77767E';
 
 /**
  * A sheet page's header: the title and one quiet line, Close at the end; an optional lead (the avatar) before the title.

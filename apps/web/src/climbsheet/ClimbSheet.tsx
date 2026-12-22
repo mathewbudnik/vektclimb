@@ -395,7 +395,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
           ) : state.kind === 'missing' ? (
             'Not found'
           ) : (
-            <span className="text-[#77767E]">Loading</span>
+            <span className="text-fg-muted">Loading</span>
           )}
         </h2>
         {facts && (

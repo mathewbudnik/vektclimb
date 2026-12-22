@@ -40,7 +40,7 @@ import {
   xpToNextLabel,
   type SessionRowData,
 } from './profileSheet';
-import { ACCENT, ACCENT_DEEP, BigNumbers, InfoRow, MUTED, PageHeader, QUIET, Quiet, Retry, SectionHead, SignInPrompt } from './sheetParts';
+import { ACCENT, ACCENT_DEEP, BigNumbers, InfoRow, MUTED, PageHeader, Quiet, Retry, SectionHead, SignInPrompt } from './sheetParts';
 import { wallsClimbed, weekBars } from './youStats';
 import { PARKED } from '../parked';
 import { FollowLine, SendsUpNow } from '../climber/SocialPages';
@@ -317,7 +317,7 @@ function WeeksChart({ weeks }: { weeks: readonly { weekStart: string; sends: num
           />
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[12px]" style={{ color: QUIET }}>
+      <div className="mt-1.5 flex justify-between text-[12px]" style={{ color: MUTED }}>
         <span>8 weeks ago</span>
         <span>This week</span>
       </div>
@@ -384,7 +384,7 @@ function Grades({ pyramid, empty }: { pyramid: Pyramid; empty: string }) {
                   {r.flashes > 0 && <span className="h-full rounded-[3px]" style={{ width: `${(r.flashes / max) * 100}%`, background: ACCENT }} />}
                   {after > 0 && <span className="h-full rounded-[3px]" style={{ width: `${(after / max) * 100}%`, background: ACCENT_DEEP }} />}
                 </span>
-                <span aria-hidden className="text-right text-[15px] tabular-nums" style={{ color: r.sends ? undefined : QUIET }}>
+                <span aria-hidden className="text-right text-[15px] tabular-nums" style={{ color: r.sends ? undefined : MUTED }}>
                   {r.sends}
                 </span>
               </div>
