@@ -426,6 +426,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const [unsavedId, setUnsavedId] = useState<string | null>(null);
   const me = useMe();
   const [k, setK] = useState(1);
+  const [zoomed, setZoomed] = useState(false);
   const [saving, setSaving] = useState(false);
   const once = useRef(makeOnce()).current;
   const savedRef = useRef(false);
@@ -549,13 +550,16 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
         url={url}
         alt={`Photo of ${wallName}, the ${angleDeg}° spray wall at ${gymName}`}
         mode={mode}
-        touch={mode === 'edit' ? 'none' : 'pan-y'}
+        touch={mode === 'edit' || zoomed ? 'none' : 'pan-y'}
         wheel={mode === 'edit' ? 'always' : 'gated'}
         help={mode === 'edit' ? pickHelp : undefined}
         findTarget={mode === 'edit' ? findTarget : undefined}
         onIntent={mode === 'edit' ? (intent) => intent.kind === 'tap' && intent.target.kind === 'hold' && dispatchPick({ type: 'tap', id: intent.target.id, t: Date.now() }) : undefined}
         onKey={mode === 'edit' ? onKey : undefined}
-        onSettle={(s) => setK(s.k)}
+        onSettle={(s) => {
+          setK(s.k);
+          setZoomed(s.zoomed);
+        }}
         className="w-full bg-tile"
         style={ratio}
       >
