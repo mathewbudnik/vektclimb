@@ -111,12 +111,18 @@ export function replay(): Promise<number> {
       const versions = new Map<string, number>();
       // climbs with a save that has to wait: their later saves wait behind it
       const held = new Set<string>();
-      for (const item of (await store.all()).filter((x) => x.state === 'waiting').sort((a, b) => a.at - b.at)) {
+      const list = (await store.all()).filter((x) => x.state === 'waiting').sort((a, b) => a.at - b.at);
+      // Kept on the phone too, so a replay that stops before a later save on the climb still sends it with this version.
+      const carry = async (at: number, climbId: string, version: number) => {
+        versions.set(climbId, version);
+        for (const x of list.slice(at + 1)) if (x.climbId === climbId && 'version' in x.body) await store.put({ ...x, body: { ...x.body, version } });
+      };
+      for (const [at, item] of list.entries()) {
         if (held.has(item.climbId)) continue;
         const body = versions.has(item.climbId) && 'version' in item.body ? { ...item.body, version: versions.get(item.climbId) } : item.body;
         try {
           const res = await call<{ version?: number }>(item.method, item.path, body);
-          if (typeof res?.version === 'number') versions.set(item.climbId, res.version);
+          if (typeof res?.version === 'number') await carry(at, item.climbId, res.version);
           await store.delete(item.id);
           sent += 1;
         } catch (e) {
@@ -130,7 +136,7 @@ export function replay(): Promise<number> {
           if (e instanceof SetterError && e.status === 409 && item.method === 'PUT') {
             const now = await call<Record<string, unknown>>('GET', `/climbs/${item.climbId}`).catch(() => null);
             if (now && Object.entries(fieldsOf(item.body)).every(([k, v]) => same(now[k], v))) {
-              if (typeof now.version === 'number') versions.set(item.climbId, now.version);
+              if (typeof now.version === 'number') await carry(at, item.climbId, now.version);
               await store.delete(item.id);
               sent += 1;
               continue;

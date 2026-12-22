@@ -99,6 +99,20 @@ describe('offline queue', () => {
     expect(await store.all()).toEqual([]);
   });
 
+  it('a later save on the same climb keeps the version an earlier one left, even when the replay stops between them', async () => {
+    offline();
+    await sendOrQueue(done('c1', 4, 5));
+    await sendOrQueue({ ...done('c1', 4, 6), what: 'Status: Checked off' });
+    online();
+    answer = async () => {
+      if (calls.length === 1) return { version: 5 };
+      throw new TypeError('Failed to fetch');
+    };
+    expect(await replay()).toBe(1);
+    const [left] = await store.all();
+    expect(left!.body).toEqual({ version: 5, status: 6, pin: [1, 2] });
+  });
+
   it('a save someone else got to first is kept as failed, not forced; a dismissed one is gone', async () => {
     offline();
     await sendOrQueue(done('c1', 1));
