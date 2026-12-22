@@ -227,7 +227,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   const wallById = new Map(gymWalls.map((w) => [w.id, w]));
   if (plan.walls.some((w) => !wallById.has(w.wallId))) return fail(c, 404, 'wall_not_found');
   // A plan made from an older read of the day would undo what happened since: refuse it whole.
-  if (plan.rev !== undefined && planRev(plan.rev) !== (await loadDay(db, gym, date, me.staffId)).rev) return fail(c, 409, 'stale');
+  if (planRev(plan.rev) !== (await loadDay(db, gym, date, me.staffId)).rev) return fail(c, 409, 'stale');
 
   const { results: pending } = await db
     .prepare("SELECT id, wall_id, set_date, name FROM setter_sets WHERE gym_id = ? AND status = 'pending'")

@@ -2,7 +2,7 @@
 // (the notice is in the event's batch, guarded by its effect).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 import { toB64url } from '../src/push/webpush';
 
 const DATE = '2026-11-18';
@@ -39,7 +39,7 @@ beforeEach(async () => {
   const list = await (await f.call('POST', `${API}/gyms/sst/colors`, { name: 'Green', hex: '#22aa44' }, o.cookie)).json();
   green = list.find((c: { name: string }) => c.name === 'Green').id;
   const d = await (
-    await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 2, '5': 3 } }] }] }, o.cookie)
+    await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: await dayRev(f, 'sst', DATE, o.cookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 2, '5': 3 } }] }] }, o.cookie)
   ).json();
   setId = d.walls[0].set.id;
   slots = d.walls[0].set.climbs.map((c: { id: string }) => c.id); // V3, V3, V5, V5, V5
@@ -177,13 +177,13 @@ describe('tasks, plans and publishing', () => {
 
   it('a changed plan and a dropped wall tell whoever holds a stretch there', async () => {
     await claim(0, ana);
-    const put = (counts: Record<string, number>) =>
-      f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts }] }] }, boss.cookie);
+    const put = async (counts: Record<string, number>) =>
+      f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: await dayRev(f, 'sst', DATE, boss.cookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts }] }] }, boss.cookie);
     expect((await put({ '3': 2, '5': 3 })).status).toBe(200); // same plan: nothing changed
     expect(notices(ana)).toEqual([]);
     expect((await put({ '3': 2, '5': 4 })).status).toBe(200);
     expect(notices(ana).map((n) => [n.kind, n.text])).toEqual([['plan', expect.stringMatching(/changed the plan for .+ \(Wed 18 Nov\)/)]]);
-    expect((await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [] }, boss.cookie)).status).toBe(200);
+    expect((await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: await dayRev(f, 'sst', DATE, boss.cookie), walls: [] }, boss.cookie)).status).toBe(200);
     expect(notices(ana).map((n) => n.text)[1]).toMatch(/dropped .+ from Wed 18 Nov/);
   });
 

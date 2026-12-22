@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 let f: SetterFixture;
 
@@ -78,6 +78,7 @@ describe('publishing the day', () => {
     green = list.find((c: { name: string }) => c.name === 'Green').id;
     const d = await (
       await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, {
+        rev: await dayRev(f, 'sst', DATE, o.cookie),
         walls: [
           { wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 1, '5': 1, none: 1 } }] },
           { wallId: 'w2', distribution: [{ colorId: green, counts: { '4': 2 } }] },

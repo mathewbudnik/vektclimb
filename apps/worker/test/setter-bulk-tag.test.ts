@@ -1,7 +1,7 @@
 // Stage 4, task 1: POST /climbs/tag adds or removes style tags on many climbs in one request and one D1 batch.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NOW, addMemorial } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 const DATE = '2026-11-18';
 const API = '/api/setter';
@@ -35,7 +35,7 @@ beforeEach(async () => {
   const list = await (await f.call('POST', `${API}/gyms/sst/colors`, { name: 'Green', hex: '#22aa44' }, ownerCookie)).json();
   const green = list.find((c: { name: string }) => c.name === 'Green').id as string;
   f.db.exec(`update setter_sets set set_date = ${NOW - 30 * 86_400_000}`);
-  const put = await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 3 } }] }] }, ownerCookie);
+  const put = await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: await dayRev(f, 'sst', DATE, ownerCookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 3 } }] }] }, ownerCookie);
   const d = await put.json();
   setId = d.walls[0].set.id;
   slots = d.walls[0].set.climbs.map((c: { id: string }) => c.id);

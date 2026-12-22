@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ClimbEdit, SetterClimb } from '@vekt/shared';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 const DATE = '2026-11-18';
 const API = '/api/setter';
@@ -52,7 +52,7 @@ beforeEach(async () => {
   const put = await f.call(
     'PUT',
     `${API}/gyms/sst/day/${DATE}`,
-    { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 3 } }, { colorId: red, counts: { '4': 2 } }] }] },
+    { rev: await dayRev(f, 'sst', DATE, ownerCookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 3 } }, { colorId: red, counts: { '4': 2 } }] }] },
     ownerCookie,
   );
   const d = await put.json();
