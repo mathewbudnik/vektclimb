@@ -92,7 +92,8 @@ export function afterFail(e: unknown, tries: number): { wait: number } | 'signin
   if (isNoConnection(e)) return { wait: RETRY_MS };
   if (!(e instanceof SetterError)) return 'drop';
   if (e.status === 401) return 'signin';
-  if (e.status === 429 || (e.status >= 500 && tries < 4)) return { wait: RETRY_MS };
+  // A busy or stumbling server: no limit, so a deploy or a database blip loses nothing; the wait doubles up to 30 s.
+  if (e.status === 429 || e.status >= 500) return { wait: Math.min(RETRY_MS * 2 ** Math.max(0, tries - 1), 30_000) };
   return 'drop';
 }
 /** What has not been sent yet, kept on the phone so a reload with no signal loses nothing. A day-old leftover is dropped. */
