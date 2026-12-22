@@ -376,6 +376,7 @@ const OTP_LIMITS = { 'send-email': 5, 'send-ip': 20, 'sign-in-email': 10 } as co
 const OTP_PATHS: Record<string, (keyof typeof OTP_LIMITS)[]> = {
   '/api/auth/email-otp/send-verification-otp': ['send-email', 'send-ip'],
   '/api/auth/sign-in/email-otp': ['sign-in-email'],
+  '/api/auth/sign-in/magic-link': ['send-email', 'send-ip'], // also sends mail, so the same send limits
 };
 
 /**
@@ -385,7 +386,8 @@ const OTP_PATHS: Record<string, (keyof typeof OTP_LIMITS)[]> = {
  */
 async function otpRateLimit(c: C): Promise<Response | null> {
   const kinds = c.req.method === 'POST' ? OTP_PATHS[c.req.path] : undefined;
-  if (!kinds || !enabled(c.env).emailOtp) return null;
+  const on = enabled(c.env);
+  if (!kinds || !(c.req.path === '/api/auth/sign-in/magic-link' ? on.magicLink : on.emailOtp)) return null;
   // A clone, so Better Auth can still read the body.
   const body = (await c.req.raw.clone().json().catch(() => null)) as { email?: unknown } | null;
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : null;

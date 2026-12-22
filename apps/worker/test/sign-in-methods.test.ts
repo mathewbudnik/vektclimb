@@ -215,6 +215,15 @@ describe('emailed code rate limits (D1, per 10 minutes)', () => {
     expect((await sendFrom('other@example.com', '10.20.0.98')).status).toBe(200);
   });
 
+  it('the magic-link route has the same send limits, so it cannot mail an address without end', async () => {
+    const link = (email: string, ip: string) => send('POST', '/api/auth/sign-in/magic-link', { 'cf-connecting-ip': ip }, { email });
+    for (let i = 0; i < 5; i++) expect((await link('victim@example.com', `10.23.0.${i}`)).status).toBe(200);
+    const res = await link('Victim@example.com', '10.23.0.99');
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect(mail).toHaveLength(5);
+  });
+
   it('at most 20 sends per IP, across emails', async () => {
     for (let i = 0; i < 20; i++) expect((await sendFrom(`c${i}@example.com`, '10.21.0.1')).status).toBe(200);
     const res = await sendFrom('c20@example.com', '10.21.0.1');
