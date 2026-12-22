@@ -198,7 +198,7 @@ describe('buttons', () => {
     expect(block('.vekt-cta')).toContain('--cta-bg-press: var(--select-press)');
   });
 
-  it('nothing in tokens.css overshoots: no bezier with a y outside 0 to 1', () => {
+  it('no cubic-bezier in tokens.css goes past its end (y between 0 and 1)', () => {
     for (const [, args] of css.matchAll(/cubic-bezier\(([^)]*)\)/g)) {
       const [, y1, , y2] = args!.split(',').map(Number);
       expect(y1! >= 0 && y1! <= 1 && y2! >= 0 && y2! <= 1, `cubic-bezier(${args})`).toBe(true);
