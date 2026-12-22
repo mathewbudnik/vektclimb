@@ -46,6 +46,7 @@ async function player(name: string) {
   const res = await call('POST', '/api/auth/preview', { key: 'a'.repeat(32), name });
   const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
   await call('POST', '/api/me/profile', { displayName: name, birthYear: 1990 }, cookie);
+  forgot = []; // the profile save tells the maps; the tests watch only what moderation tells them
   const { id } = f.db.prepare('select id from players where display_name = ?').get(name) as { id: string };
   const { email } = f.db.prepare('select email from user where id = ?').get(id) as { email: string };
   return { cookie, id, email };
