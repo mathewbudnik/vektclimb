@@ -471,7 +471,7 @@ function decodeCursor(text: string): { at: number; id: string } | null {
   }
 }
 
-type ActRow = { id: string; user_id: string; result: 'flash' | 'send'; tries: number | null; day: string; at: number; show_name: number };
+type ActRow = { id: string; user_id: string; result: 'flash' | 'send'; tries: number | null; day: string; at: number; show_name: number; closed: number };
 /** Rows read per round, and rounds: filtering happens before the page is cut, so a page of 20 can take up to 3 reads. */
 const ACTIVITY_READS = 3;
 
@@ -490,6 +490,7 @@ spraySocialRoutes.get('/problems/:id/activity', async (c) => {
     crewOf(db, player.id),
     db.prepare(`SELECT s.id FROM spray_logs s WHERE s.problem_id = ?1 AND ${SPRAY_SEND_LIVE} ORDER BY s.at ASC, s.id ASC LIMIT 1`).bind(row.id).first<{ id: string }>(),
   ]);
+  const now = Date.now();
   const held = new Set<string>();
   const privateDays = new Set<string>();
   const seenIds = new Set<string>();
@@ -499,12 +500,13 @@ spraySocialRoutes.get('/problems/:id/activity', async (c) => {
   for (let reads = 0; reads < ACTIVITY_READS && kept.length <= SPRAY_ACTIVITY_PAGE && !exhausted; reads++) {
     const { results } = await db
       .prepare(
-        `SELECT s.id, s.user_id, s.result, s.tries, s.day, s.at, p.show_name FROM spray_logs s JOIN players p ON p.id = s.user_id
+        `SELECT s.id, s.user_id, s.result, s.tries, s.day, s.at, p.show_name, (p.private_account = 1 OR coalesce(p.suspended_until, 0) > ?4) AS closed
+         FROM spray_logs s JOIN players p ON p.id = s.user_id
          WHERE s.problem_id = ?1 AND ${SPRAY_SEND_LIVE} AND p.deleted_at IS NULL AND p.is_character = 0
            ${after ? 'AND (s.at < ?2 OR (s.at = ?2 AND s.id < ?3))' : ''}
          ORDER BY s.at DESC, s.id DESC LIMIT ${SPRAY_ACTIVITY_PAGE + 1}`,
       )
-      .bind(row.id, ...(after ? [after.at, after.id] : []))
+      .bind(row.id, after?.at ?? null, after?.id ?? null, now)
       .all<ActRow>();
     exhausted = results.length <= SPRAY_ACTIVITY_PAGE;
     const fresh = [...new Set(results.map((r) => r.user_id))].filter((u) => !seenIds.has(u) && u !== player.id && !blocked.has(u));
@@ -525,6 +527,7 @@ spraySocialRoutes.get('/problems/:id/activity', async (c) => {
     }
     for (const r of results) {
       const self = r.user_id === player.id;
+      if (!self && r.closed === 1) continue;
       if (!self && (blocked.has(r.user_id) || privateDays.has(`${r.user_id}|${r.day}`))) continue;
       if (!self && (r.show_name === 0 || held.has(r.user_id)) && !crew.has(r.user_id)) continue;
       kept.push(r);
