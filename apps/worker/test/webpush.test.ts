@@ -60,6 +60,15 @@ describe('web push sender', () => {
     });
   });
 
+  it('reuses one VAPID header per push service for hours, then signs afresh', async () => {
+    const env = await vapidKeys();
+    const first = await vapidAuthHeader(sub.endpoint, env, NOW);
+    expect(await vapidAuthHeader('https://push.example.invalid/send/other-device', env, NOW + 60_000)).toBe(first);
+    expect(await vapidAuthHeader('https://other-push.example.invalid/send/abc', env, NOW)).not.toBe(first);
+    expect(await vapidAuthHeader(sub.endpoint, await vapidKeys(), NOW)).not.toBe(first); // a rotated key signs afresh
+    expect(await vapidAuthHeader(sub.endpoint, env, NOW + 7 * 3_600_000)).not.toBe(first);
+  });
+
   it('maps 410 to gone and 201 to ok', async () => {
     const env = (await vapidKeys()) as unknown as Env;
     const fetchStub = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 201 }));

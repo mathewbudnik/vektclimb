@@ -67,8 +67,23 @@ export const encryptPayload = async (
   return concat(header, asPublic, ciphertext);
 };
 
-/** `vapid t=<ES256 JWT>, k=<public key>` for the endpoint's push service. */
-export const vapidAuthHeader = async (endpoint: string, env: VapidEnv, now: number): Promise<string> => {
+// Per isolate, keyed by the push service and everything that goes into the token, so a rotated key signs afresh.
+// A header is reused for half the token's lifetime, so it always has hours left when sent.
+const HEADER_REUSE_MS = (JWT_LIFETIME_SECONDS * 1000) / 2;
+const headerCache = new Map<string, { header: Promise<string>; at: number }>();
+
+/** `vapid t=<ES256 JWT>, k=<public key>` for the endpoint's push service. Reused per push service for 6 hours. */
+export const vapidAuthHeader = (endpoint: string, env: VapidEnv, now: number): Promise<string> => {
+  const key = `${new URL(endpoint).origin}|${env.VAPID_PUBLIC_KEY}|${env.VAPID_PRIVATE_KEY}|${env.VAPID_SUBJECT}`;
+  const hit = headerCache.get(key);
+  if (hit && now - hit.at < HEADER_REUSE_MS && now >= hit.at) return hit.header;
+  const header = signVapidHeader(endpoint, env, now);
+  headerCache.set(key, { header, at: now });
+  header.catch(() => headerCache.get(key)?.header === header && headerCache.delete(key)); // a key that won't import is tried again next time
+  return header;
+};
+
+const signVapidHeader = async (endpoint: string, env: VapidEnv, now: number): Promise<string> => {
   const pub = fromB64url(env.VAPID_PUBLIC_KEY);
   const jwk = { kty: 'EC', crv: 'P-256', x: toB64url(pub.slice(1, 33)), y: toB64url(pub.slice(33, 65)), d: env.VAPID_PRIVATE_KEY };
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', ...P256 }, false, ['sign']);
