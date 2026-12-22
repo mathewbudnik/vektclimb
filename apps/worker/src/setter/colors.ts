@@ -37,13 +37,24 @@ colorRoutes.put('/gyms/:slug/colors/:id', async (c) => {
   const gym = await gymOf(c, c.req.param('slug'));
   await requireStaff(c, gym.id, 'admin');
   const b = await body(c, ColorBodySchema);
-  const res = await c.env.DB
+  const db = c.env.DB;
+  const id = c.req.param('id');
+  const [hex, hex2] = [b.hex.toLowerCase(), b.hex2?.toLowerCase() ?? null];
+  const [res] = await db.batch([
     // family left out keeps the stored one (a rename doesn't move a colour the head setter placed by hand)
-    .prepare('UPDATE setter_colors SET name = ?, hex = ?, hex2 = ?, grade_start = ?, grade_end = ?, sort = ?, family = coalesce(?, family) WHERE id = ? AND gym_id = ?')
-    .bind(b.name, b.hex.toLowerCase(), b.hex2?.toLowerCase() ?? null, b.gradeStart, b.gradeEnd, b.sort, b.family ?? null, c.req.param('id'), gym.id)
-    .run();
-  if (res.meta.changes === 0) return fail(c, 404, 'color_not_found');
-  return c.json(await listColors(c.env.DB, gym.id));
+    db
+      .prepare('UPDATE setter_colors SET name = ?, hex = ?, hex2 = ?, grade_start = ?, grade_end = ?, sort = ?, family = coalesce(?, family) WHERE id = ? AND gym_id = ?')
+      .bind(b.name, hex, hex2, b.gradeStart, b.gradeEnd, b.sort, b.family ?? null, id, gym.id),
+    // The climber map shows the new colour on the climbs already up, as a save of each would (mirrorStatement).
+    db
+      .prepare(
+        `UPDATE climbs SET hold_color = ?1, hold_color2 = ?2 WHERE removed_at IS NULL AND id IN (SELECT sc.live_climb_id FROM setter_climbs sc
+           JOIN setter_colors k ON k.id = sc.color_id AND k.gym_id = ?4 WHERE sc.color_id = ?3 AND sc.deleted_at IS NULL AND sc.stripped_at IS NULL)`,
+      )
+      .bind(hex, hex2 ?? hex, id, gym.id),
+  ]);
+  if (res!.meta.changes === 0) return fail(c, 404, 'color_not_found');
+  return c.json(await listColors(db, gym.id));
 });
 
 /** A climb of a pending or current set that is neither stripped nor deleted: the ones that keep a colour in use. */

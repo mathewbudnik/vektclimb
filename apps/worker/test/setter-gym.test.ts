@@ -59,4 +59,17 @@ describe('colours', () => {
     const edit = await (await f.call('PUT', `/api/setter/gyms/sst/colors/${add[0].id}`, { name: 'Dark blue', hex: '#1d3a8a', gradeStart: 3, gradeEnd: 5 }, cookie)).json();
     expect(edit).toEqual([expect.objectContaining({ name: 'Dark blue', hex: '#1d3a8a', gradeStart: 3, gradeEnd: 5 })]);
   });
+
+  it('a new hex reaches the climbs already on the map', async () => {
+    await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
+    const purple = (await gym()).colors[0].id;
+    f.db.exec("update climbs set removed_at = 1 where id = 'c2'");
+    expect((await f.call('PUT', `/api/setter/gyms/sst/colors/${purple}`, { name: 'Purple', hex: '#6a0dad', hex2: '#ffffff' }, cookie)).status).toBe(200);
+    expect(f.db.prepare('select id, hold_color, hold_color2 from climbs order by id').all()).toEqual([
+      { id: 'c1', hold_color: '#6a0dad', hold_color2: '#ffffff' },
+      { id: 'c2', hold_color: '#7f0f7e', hold_color2: '#7f0f7e' },
+    ]);
+    await f.call('PUT', `/api/setter/gyms/sst/colors/${purple}`, { name: 'Purple', hex: '#6a0dad' }, cookie);
+    expect(f.db.prepare("select hold_color, hold_color2 from climbs where id = 'c1'").get()).toEqual({ hold_color: '#6a0dad', hold_color2: '#6a0dad' });
+  });
 });
