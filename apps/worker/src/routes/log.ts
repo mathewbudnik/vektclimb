@@ -565,18 +565,16 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   }
 
   // 5b. Whoever just lost a wall to this player hears now, not at the next cron sweep. The push sweep claims
-  // each item, so the cron can't send it again. Never holds up or fails the log.
-  try {
-    const { results: losers } = await db
-      .prepare(`SELECT DISTINCT user_id FROM layer_events WHERE gym_id = ? AND type = 'lost' AND prev_user_id = ? AND at >= ?`)
-      .bind(gym.id, userId, now - MINUTE_MS)
-      .all<{ user_id: string }>();
-    if (losers.length > 0) {
-      x.waitUntil(pushSweepFor(x.env, losers.map((r) => r.user_id), Date.now()).catch((e) => console.error('take nudge failed', e)));
-    }
-  } catch (e) {
-    console.error('take nudge failed', e);
-  }
+  // each item, so the cron can't send it again. Runs after the answer, so it never holds up or fails the log.
+  x.waitUntil(
+    (async () => {
+      const { results: losers } = await db
+        .prepare(`SELECT DISTINCT user_id FROM layer_events WHERE gym_id = ? AND type = 'lost' AND prev_user_id = ? AND at >= ?`)
+        .bind(gym.id, userId, now - MINUTE_MS)
+        .all<{ user_id: string }>();
+      if (losers.length > 0) await pushSweepFor(x.env, losers.map((r) => r.user_id), Date.now());
+    })().catch((e) => console.error('take nudge failed', e)),
+  );
 
   // 6. Fresh-set bar (spec §5.5: every send on the wall from anyone fills it). New, non-repeat sends that
   // count for territory (verified, in hours; held ones count) advance it; replays never reach here.

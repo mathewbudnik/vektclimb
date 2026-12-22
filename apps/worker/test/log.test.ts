@@ -875,10 +875,10 @@ describe('a taken wall nudges the loser\'s push', () => {
     error.mockRestore();
   });
 
-  it('a log that takes nothing schedules no nudge', async () => {
+  it('a log that takes nothing nudges no one', async () => {
     const me = await player('Mat');
     const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
-    expect(waitUntil).not.toHaveBeenCalled();
+    await Promise.all(waitUntil.mock.calls.map(([p]) => p));
     expect(sendPush).not.toHaveBeenCalled();
   });
 });
@@ -1389,6 +1389,37 @@ describe('logging a send: the same answer from fewer reads (D37b)', () => {
     expect(r.body.bounties).toHaveLength(3);
     expect(r.pathSql.filter((q) => q.includes('FROM bounties') && q.includes('climb_id'))).toHaveLength(1);
     await r.settle();
+  });
+
+  /** Holds every statement whose SQL matches until the returned release is called. */
+  function hold(match: (sql: string) => boolean) {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const inner = env.DB;
+    const gated = (s: D1PreparedStatement, sql: string): D1PreparedStatement =>
+      new Proxy(s, {
+        get(t, k) {
+          const v = Reflect.get(t, k) as (...a: unknown[]) => unknown;
+          if (k === 'bind') return (...a: unknown[]) => gated(v.apply(t, a) as D1PreparedStatement, sql);
+          if (match(sql) && (k === 'all' || k === 'first' || k === 'run')) return (...a: unknown[]) => gate.then(() => v.apply(t, a));
+          return typeof v === 'function' ? v.bind(t) : v;
+        },
+      });
+    env.DB = { prepare: (sql: string) => gated(inner.prepare(sql), sql), batch: (b: D1PreparedStatement[]) => inner.batch(b) } as unknown as D1Database;
+    return release;
+  }
+
+  it('answers without waiting for the look-up of who lost a wall, which runs after', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    const lost = (q: string) => q.includes("type = 'lost'");
+    const release = hold(lost);
+    const r = await logAs({ cookie }, batch());
+    expect(withoutIds(r.body)).toEqual(golden);
+    release();
+    await r.settle();
+    expect(ran.filter(lost)).toHaveLength(1);
   });
 
   it('reads the database 47 times before answering (53 before D37b), counting each batched statement', async () => {
