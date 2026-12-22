@@ -19,6 +19,7 @@ import { sheetOf } from '../mapfirst/routes';
 import { useMe } from '../session';
 import { SetterSwitch } from '../setter/SideSwitch';
 import { DOCK_BOTTOM, DOCK_H, LAYERS_PILL, LayersFace, Swatch, YOU_PILL, YouFace, type LayerRow } from './dockFaces';
+import { useWide } from './WallSheet';
 import type { MapLayer } from './mapLayers';
 
 /**
@@ -79,6 +80,11 @@ export function MapFirstHud({
   // A sheet is open over the map (mapfirst/routes.ts): the gym pill rises out and the dock drops out of its way (R7Hud).
   const sheetUp = useRouterState({ select: (s) => sheetOf(s.location.pathname) !== null });
   const show = calm && !sheetUp;
+  // A wide screen's sheet is a panel on the left (design/sheetKit.tsx), so the map's top right stays in view: the turn
+  // buttons and Whole gym stay with it.
+  const wide = useWide();
+  const sideUp = sheetUp && !wide;
+  const showSide = calm && !sideUp;
   // Under a sheet the hidden controls are inert too, so Tab and VoiceOver skip them. Not while the camera moves: a turn
   // button pressed from the keyboard must keep its focus.
   // Fast out (the map is moving), a touch slower back in; none at all with reduced motion.
@@ -116,7 +122,7 @@ export function MapFirstHud({
         {me.data && <SetterSwitch />}
       </motion.div>
       <AnimatePresence>
-        {show && away && onHome && (
+        {showSide && away && onHome && (
           <motion.div
             key="home"
             className="absolute top-[max(14px,env(safe-area-inset-top))] right-[max(16px,env(safe-area-inset-right))]"
@@ -135,10 +141,10 @@ export function MapFirstHud({
         <motion.div
           data-turn-buttons
           className="absolute top-[calc(max(14px,env(safe-area-inset-top))+56px)] right-[max(16px,env(safe-area-inset-right))] hidden flex-col gap-2 pointer-fine:flex"
-          animate={{ opacity: show ? 1 : 0 }}
+          animate={{ opacity: showSide ? 1 : 0 }}
           transition={fade}
-          inert={sheetUp}
-          style={{ pointerEvents: show ? 'auto' : 'none' }}
+          inert={sideUp}
+          style={{ pointerEvents: showSide ? 'auto' : 'none' }}
         >
           <GlassButton data-control="turn-left" aria-label="Turn the map left" onClick={() => onTurn(-1)} className="size-11 text-fg">
             <RemixIcon name="turnLeft" className="size-[22px]" />
