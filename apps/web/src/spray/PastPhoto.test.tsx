@@ -63,6 +63,12 @@ describe('PastPhotoView', () => {
     expect(h).toContain('data-remember="false"');
     expect(t).not.toContain('Set a problem');
   });
+  it('still lists the old problems when the wall read fails or is loading', () => {
+    wallQ = { isPending: false, isError: true, data: undefined, error: new TypeError('offline'), refetch: noop };
+    expect(html()).toContain('data-problem-browser="p1"');
+    wallQ = { isPending: true, isError: false, data: undefined, error: null, refetch: noop };
+    expect(html()).toContain('data-problem-browser="p1"');
+  });
   it('shows no heatmap toggle to climbers and the same toggle to staff', () => {
     expect(text(html())).not.toContain('Show hold use');
     wallQ = ready(wallPage(true));
