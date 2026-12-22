@@ -105,8 +105,10 @@ export function useBackLayers(level: number, onPop: (n: number) => void, pages?:
 
   // Back (or anything else that went below a layer's entry) closes that layer.
   useEffect(() => {
-    // The history's own pathname, as `path` is: the router's may be decoded differently.
-    const n = layersMoved(stack.current!, at, path, h.location.pathname);
+    // The history's own pathname, as `path` is: the router's may be decoded differently. And its own index, not the
+    // one this draw read: an effect run again on mount (StrictMode) comes after the sheet has pushed its pages' entries,
+    // and the index from before them would read as a Back over each.
+    const n = layersMoved(stack.current!, indexOf(h.location.state), path, h.location.pathname);
     if (n > 0) pop.current(n);
   }, [at, pathname, path, h]);
 
