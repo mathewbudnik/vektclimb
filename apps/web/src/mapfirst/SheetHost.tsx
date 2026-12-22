@@ -12,7 +12,7 @@ import { GlassSheet, SheetRow, SheetRows, type Detent } from '../design/sheetKit
 import { useGym } from '../gym/GymContext';
 import { useBackLayers } from '../map/backLayers';
 import { StackHeader } from '../settings/sheetStack';
-import { ClimbSheet, FeedSheet, GymSheet, InboxSheet, ProfileSheet, ProjectsSheet, SessionSheet, SettingsSheet, ZoneCard } from './registry';
+import { ClimbSheet, FeedSheet, GymSheet, InboxSheet, ProfileSheet, ProjectsSheet, SessionSheet, SettingsSheet, ZoneCard, retryFailedSheets } from './registry';
 import { historyIndex, sheetKey, sheetOf, stepsToMap, type SheetRoute } from './routes';
 import { useZoneHold } from './useZoneHold';
 import { YouSheet } from './YouSheet';
@@ -62,6 +62,10 @@ class SheetError extends Component<{ onClose: () => void; children: ReactNode },
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  // A chunk that would not load has now shown its error, so Try again or the next open loads it afresh.
+  componentDidCatch() {
+    retryFailedSheets();
   }
   render() {
     if (!this.state.failed) return this.props.children;

@@ -15,6 +15,14 @@ const load = {
   gym: () => import('./sheets/GymSheet'),
 };
 
+const failed = new Set<() => void>();
+
+/** Gives each sheet whose chunk failed to load a new load for its next open or Try again; the sheet's error page calls it. */
+export function retryFailedSheets(): void {
+  for (const renew of failed) renew();
+  failed.clear();
+}
+
 /**
  * A sheet that loads on first use. Once its chunk is in, it renders straight away: React's lazy() waits a turn even for
  * a loaded module, and React then holds what comes after that wait back for 300 ms, so every sheet's first open sat
@@ -23,13 +31,14 @@ const load = {
 export function sheet<P extends object>(get: () => Promise<ComponentType<P>>): { Sheet: ComponentType<P>; warm: () => Promise<unknown> } {
   let ready: ComponentType<P> | null = null;
   const warm = () => get().then((C) => (ready = C));
-  // React keeps a lazy's failed load for good, so a load that fails (signal gone) swaps in a new lazy for the next open.
+  // React keeps a lazy's failed load for good. The failed lazy stays until its error has reached the sheet's error page
+  // (swapping it at once sent React's retry to a new load, offline, over and over); retryFailedSheets then swaps it.
   const fresh = (): ComponentType<P> =>
     lazy(() =>
       warm().then(
         (C) => ({ default: C }),
         (err: unknown) => {
-          Lazy = fresh();
+          failed.add(() => (Lazy = fresh()));
           throw err;
         },
       ),

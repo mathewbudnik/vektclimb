@@ -21,19 +21,27 @@ it('a sheet whose chunk is in renders in the same turn it is opened', async () =
 });
 
 // A sheet's chunk that failed to load (signal gone) must not stay failed: React.lazy keeps a rejected load for good.
-it('a sheet whose chunk failed to load loads again on the next open', async () => {
-  const { sheet } = await import('./registry');
+// The failed load must still reach the error page first: React's retry after the failure mounts the sheet afresh, and a
+// new load there kept it on the blank fallback, loading again and again, with no error shown.
+it('a sheet whose chunk failed to load shows the error, then loads again on Try again or the next open', async () => {
+  const { sheet, retryFailedSheets } = await import('./registry');
   let calls = 0;
   const { Sheet } = sheet(() => (++calls === 1 ? Promise.reject(new Error('offline')) : Promise.resolve(() => <p>sheet</p>)));
   const draw = () => {
     try {
-      return renderToStaticMarkup(<Suspense fallback="waiting"><Sheet /></Suspense>);
-    } catch {
-      return 'failed';
+      return renderToStaticMarkup(<Sheet />);
+    } catch (e) {
+      return e instanceof Error && e.message === 'offline' ? 'failed' : 'waiting';
     }
   };
   draw();
+  await vi.waitFor(() => expect(draw()).toBe('failed'));
+  expect(draw()).toBe('failed');
+  expect(calls).toBe(1);
+  retryFailedSheets();
+  draw();
   await vi.waitFor(() => expect(draw()).toBe('<p>sheet</p>'));
+  expect(calls).toBe(2);
 });
 
 // A first visit on mobile data warms only what that visitor can open: not the parked feed, and the signed-in sheets
