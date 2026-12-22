@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type KeyboardEvent } from 'react';
 import { REPORT_NOTE_MAX, type ClimbReportReason, type ReportReason, type ReportTarget } from '@vekt/shared';
 import { CREW_KEY } from '../crew/useCrew';
+import { fieldInput } from '../design/field';
 import { haptic } from '../design/haptics';
 import { GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
 import { INBOX_KEY } from '../inbox/useInbox';
@@ -20,8 +21,6 @@ import { LEAGUE_KEY } from '../stack/useLeague';
 export const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
 /** Block and Delete. Inline: the kit's glass sets its own text colour over utility classes (glass.css is unlayered). */
 export const RED = { color: 'var(--ink-vermilion-text)' };
-/** A text field on a glass sheet, as the comment box. */
-export const FIELD = 'w-full rounded-[14px] bg-white/[0.06] px-4 text-[16px] text-fg placeholder:text-[#8E8D95] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30';
 
 /** The arrow keys move the pick through a radio group and the focus with it, as the old report sheet's did. */
 function onArrow(e: KeyboardEvent<HTMLElement>, pick: (i: number) => void) {
@@ -113,7 +112,7 @@ export function ReportForm({ target, onDone, onSent, onBlock }: { target: { type
       </div>
       {noted && (
         <div className="mx-4 mt-3">
-          <textarea aria-label="Note" value={note} maxLength={REPORT_NOTE_MAX} rows={3} onChange={(e) => setNote(e.target.value)} placeholder={isClimb ? 'Which hold? (optional)' : 'What happened? (optional)'} className={`${FIELD} resize-none py-3 leading-[1.4]`} />
+          <textarea aria-label="Note" value={note} maxLength={REPORT_NOTE_MAX} rows={3} onChange={(e) => setNote(e.target.value)} placeholder={isClimb ? 'Which hold? (optional)' : 'What happened? (optional)'} className={`${fieldInput} h-auto resize-none py-3 leading-[1.4]`} />
           <p className="type-caption pr-1 text-right text-fg-muted tabular-nums">
             {note.length}/{REPORT_NOTE_MAX}
           </p>

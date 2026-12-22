@@ -44,7 +44,7 @@ function BodyFields({ body, label, onChange, kinds }: { body: GymMenuItem['body'
         </>
       )}
       {body.type === 'text' && (
-        <textarea className={`${input} py-2`} rows={4} maxLength={2000} aria-label={`${label} text`} value={body.text} onChange={(e) => onChange({ type: 'text', text: e.target.value })} />
+        <textarea className={`${input} h-auto py-2`} rows={4} maxLength={2000} aria-label={`${label} text`} value={body.text} onChange={(e) => onChange({ type: 'text', text: e.target.value })} />
       )}
     </>
   );

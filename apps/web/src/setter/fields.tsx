@@ -2,7 +2,7 @@
 // throughout of the app"). Copied from the halftone-map mock-up (lab/halftone-map/R7.tsx, R3.tsx's grade vote) and the
 // sheet kit (design/sheetKit.tsx): dark only, Bricolage, Remix icons, the kit's press on every button.
 //
-//   input, select        class strings: a dark inset well with a teal focus ring
+//   input, select        class strings: the app's one text field (design/field.ts)
 //   chip, chipTall       class strings: a small glass capsule; aria-pressed turns it pink (--select), the setter side's picked look
 //   caption              class string: a field's caption above its control
 //   switchInput          class string for <input type="checkbox" role="switch">: Apple's switch in the kit's teal
@@ -12,6 +12,7 @@
 // Rows and CheckRow draw the kit's own pieces (design/sheetKit.tsx SheetRows, SheetRow); rowLight is the kit's.
 import { motion, useReducedMotion } from 'motion/react';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { fieldInput } from '../design/field';
 import { GlassButton } from '../design/GlassButton';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
@@ -25,10 +26,9 @@ import './setter.css';
 export const caption = 'text-[13px] font-semibold text-fg-muted';
 /** A section's title inside a screen: 20 px at the type scale's 800 (sheet titles use .type-title). */
 export const sectionTitle = 'text-[20px] leading-[1.2] font-[800] tracking-[-0.01em]';
-const well =
-  'min-h-11 w-full rounded-[12px] bg-white/[0.06] text-[16px] font-normal text-fg ring-1 ring-white/[0.1] ring-inset outline-none placeholder:text-fg-muted focus:ring-2 focus:ring-[color:var(--setter-accent)]/70 disabled:opacity-50';
-export const select = `${well} px-3`;
-export const input = `${well} px-3.5`;
+/** The app's one text field (design/field.ts), for selects, inputs and note boxes (a note box adds h-auto). */
+export const select = fieldInput;
+export const input = fieldInput;
 /** A small glass capsule. `.vekt-glass` is unlayered, so the picked and pressed fills need the important form. */
 export const chip =
   'vekt-glass setter-flat inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full px-3.5 text-[14px] font-semibold active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-[var(--select)] aria-pressed:!text-[var(--on-select)]';

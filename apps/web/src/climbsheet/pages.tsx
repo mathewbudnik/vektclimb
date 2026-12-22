@@ -21,7 +21,7 @@ import { useTry } from '../projects/useClimbState';
 import { onboardingHref } from '../screens/Onboarding';
 import { FillButton, fieldInput, fieldLabel } from '../settings/rows';
 import { colourName, gradeText } from './climbFacts';
-import { BlockForm, FIELD, PAIR, RED, ReportForm } from './forms';
+import { BlockForm, PAIR, RED, ReportForm } from './forms';
 
 export type CommentStep = 'delete' | 'reportComment' | 'reportClimber' | 'block';
 
@@ -108,7 +108,7 @@ function Composer({ thread }: { thread: Thread }) {
         maxLength={COMMENT_MAX}
         placeholder="Add a comment"
         onChange={(e) => setComposer((c) => editedComposer(c, e.target.value))}
-        className={`${FIELD} resize-none py-3 leading-[1.4]`}
+        className={`${fieldInput} h-auto resize-none py-3 leading-[1.4]`}
       />
       {error && (
         <p role="alert" className="text-[13px]">

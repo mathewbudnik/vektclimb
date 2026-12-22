@@ -165,10 +165,8 @@ export function FillButton({
   );
 }
 
-/** A text field in the sheet's look: label over a rounded, lightly lit well. */
-export const fieldInput =
-  'h-12 w-full rounded-[14px] border-0 bg-white/[0.07] px-4 text-[17px] text-fg outline-none placeholder:text-fg-muted focus-visible:ring-2 focus-visible:ring-white/40 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-[#FF6961]/70';
-export const fieldLabel = 'type-label text-fg-muted';
+/** The text field and its label: the app's one (design/field.ts). */
+export { fieldInput, fieldLabel } from '../design/field';
 
 /** Plain text on a page (a page's opening line, a list's empty state). */
 export function PageText({ children, muted = false }: { children: ReactNode; muted?: boolean }) {

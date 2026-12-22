@@ -790,7 +790,7 @@ function SetEditSheet({ set, onSaved, onClose }: { set: SetterSet; onSaved: () =
         <input className={input} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field label="Notes">
-        <textarea className={`${input} min-h-24 py-2`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea className={`${input} h-auto min-h-24 py-2`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
       {set.status === 'pending' && (
         <Field label="Date">

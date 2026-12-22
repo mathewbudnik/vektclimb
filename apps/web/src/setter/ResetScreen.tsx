@@ -138,7 +138,7 @@ export function ResetScreen() {
             </Field>
             <div className="sm:col-span-2">
               <Field label="Notes">
-                <textarea className={`${input} min-h-20 py-2`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                <textarea className={`${input} h-auto min-h-20 py-2`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
               </Field>
             </div>
           </div>
