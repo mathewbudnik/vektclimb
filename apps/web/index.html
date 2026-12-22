@@ -27,7 +27,10 @@
           var g = new URLSearchParams(location.search).get('gym');
           if (!g || !ok.test(g)) g = localStorage.getItem('vekt.gym');
           if (g && ok.test(g)) {
-            ['/api/me?gym=' + g, '/api/gyms/' + g, '/api/gyms/' + g + '/state'].forEach(function (href) {
+            var hrefs = ['/api/me?gym=' + g, '/api/gyms/' + g];
+            // The map reads /state only where the game is on. Same list as GAME_OFF_GYMS in apps/worker/wrangler.jsonc.
+            if (['memorial', 'katy'].indexOf(g) < 0) hrefs.push('/api/gyms/' + g + '/state');
+            hrefs.forEach(function (href) {
               var l = document.createElement('link');
               l.rel = 'preload';
               l.as = 'fetch';
