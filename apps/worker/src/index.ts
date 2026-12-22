@@ -127,6 +127,22 @@ app.use('/api/spray/photos/:id/hold-check', async (c, next) => {
   c.header('Vary', 'Cookie');
   await next();
 });
+const SECURITY_HEADERS: Array<[string, string]> = [
+  ['X-Content-Type-Options', 'nosniff'],
+  ['X-Frame-Options', 'DENY'],
+  ['Content-Security-Policy', "frame-ancestors 'none'"],
+  ['Strict-Transport-Security', 'max-age=31536000'],
+  ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+];
+// Every /api answer: no sniffing, no framing, HTTPS only, and no full URL leaked as a referrer.
+// Outermost, so its headers land after nativeCors has made the response's headers writable.
+app.use('/api/*', async (c, next) => {
+  await next();
+  // The WebSocket handshake's 101 (and a Durable Object's refusal of one) has immutable headers.
+  if (c.req.header('upgrade')?.toLowerCase() === 'websocket' || c.res.status === 101) return;
+  // A route's own policy (the media routes' sandbox CSP) is kept.
+  for (const [k, v] of SECURITY_HEADERS) if (!c.res.headers.has(k)) c.res.headers.set(k, v);
+});
 app.use('/api/*', nativeCors, originCheck);
 
 // A deploy check: D1 must answer, and the live commit and newest applied migration are named.
