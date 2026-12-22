@@ -94,6 +94,19 @@ describe('climb edits', () => {
     expect(await stripped.json()).toEqual({ error: 'not_editable' });
   });
 
+  it('credits only the gym’s own setters, keeping any already on the climb', async () => {
+    const climb = (await wall()).current.climbs[0] as SetterClimb;
+    f.db.exec(`update setter_climbs set setter_ids_json = '["old"]' where id = '${climb.id}'`);
+    const me = (f.db.prepare("select id from setter_staff where gym_id = 'sst' and removed_at is null").get() as { id: string }).id;
+    const ghost = await f.call('PUT', `/api/setter/climbs/${climb.id}`, edit(climb, { setterIds: ['old', 'ghost'] }), cookie);
+    expect(ghost.status).toBe(400);
+    expect(await ghost.json()).toEqual({ error: 'setter_not_found' });
+    const many = await f.call('POST', '/api/setter/climbs/edit-many', { climbs: [{ id: climb.id, version: climb.version }], set: { setterIds: ['ghost'] } }, cookie);
+    expect(await many.json()).toEqual({ error: 'setter_not_found' });
+    const ok = await f.call('PUT', `/api/setter/climbs/${climb.id}`, edit(climb, { setterIds: ['old', me] }), cookie);
+    expect((await ok.json()).setterIds).toEqual(['old', me]);
+  });
+
   it('refuses staff of another gym', async () => {
     f.db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values ('m', 'memorial', 'Memorial', 'America/Chicago', 0, 0, '{}', '{}')`);
     const s = await f.signIn('other');
