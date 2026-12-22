@@ -80,7 +80,7 @@ export function PastPhotoView({ wallId, photoId, go, back }: { wallId: string; p
     body = (
       <PastQuiet>
         <p className="text-[17px] leading-[1.4]">Sign in to see this spray wall.</p>
-        <PastLink href="/onboarding" go={go} className="vekt-cta text-[15px]">{user ? 'Finish profile' : 'Sign in'}</PastLink>
+        <PastLink href="/onboarding" go={go} className={sprayTextButton('vekt-cta text-[15px]')}>{user ? 'Finish profile' : 'Sign in'}</PastLink>
       </PastQuiet>
     );
   else if (state?.kind === 'photo') body = <Loaded wallId={wallId} photo={state.photo} go={go} />;

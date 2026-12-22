@@ -326,7 +326,7 @@ function ListScreen({ q, go, back, name, missing }: { q: ListQuery; go: Go; back
     body = (
       <Quiet>
         <p className="text-[17px] leading-[1.4]">{copy.signInList}</p>
-        <ListLink href="/onboarding" go={go} className="vekt-cta text-[15px]">{user ? 'Finish profile' : 'Sign in'}</ListLink>
+        <ListLink href="/onboarding" go={go} className={sprayTextButton('vekt-cta text-[15px]')}>{user ? 'Finish profile' : 'Sign in'}</ListLink>
       </Quiet>
     );
   else if (q.data) body = <SprayListPageView page={q.data} offline={offline} go={go} />;

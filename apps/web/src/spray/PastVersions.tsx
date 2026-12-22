@@ -49,7 +49,7 @@ export function PastVersionsView({ wallId, go, back }: { wallId: string; go: (hr
     body = (
       <PastQuiet>
         <p className="text-[17px] leading-[1.4]">Sign in to see this spray wall.</p>
-        <PastLink href="/onboarding" go={go} className="vekt-cta text-[15px]">{user ? 'Finish profile' : 'Sign in'}</PastLink>
+        <PastLink href="/onboarding" go={go} className={sprayTextButton('vekt-cta text-[15px]')}>{user ? 'Finish profile' : 'Sign in'}</PastLink>
       </PastQuiet>
     );
   else if (q.data) {
