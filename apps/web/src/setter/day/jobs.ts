@@ -87,13 +87,20 @@ async function readJobs(qc: QueryClient, slug: string): Promise<JobsRead> {
 }
 
 const RETRY_MS = 2500;
-/** A change that didn't go: send it again after `wait` ms, stop until the setter signs in again, or drop it. `tries`: the server's answers to it so far. */
-export function afterFail(e: unknown, tries: number): { wait: number } | 'signin' | 'drop' {
+const GIVE_UP_MS = 5 * 60_000;
+/** A change that didn't go: send it again after `wait` ms, stop until the setter signs in again, or drop it. `tries`: the server's answers to it so far;
+ *  `failingMs`: how long the server has been failing it. `stuck`: it has failed a few times, so the board says it is waiting. */
+export function afterFail(e: unknown, tries: number, failingMs = 0): { wait: number; stuck?: true } | 'signin' | 'drop' {
   if (isNoConnection(e)) return { wait: RETRY_MS };
   if (!(e instanceof SetterError)) return 'drop';
   if (e.status === 401) return 'signin';
-  // A busy or stumbling server: no limit, so a deploy or a database blip loses nothing; the wait doubles up to 30 s.
-  if (e.status === 429 || e.status >= 500) return { wait: Math.min(RETRY_MS * 2 ** Math.max(0, tries - 1), 30_000) };
+  // A busy or stumbling server: a deploy or a database blip loses nothing; the wait doubles up to 30 s. A change it has failed for 5 minutes is
+  // dropped (and said so), so one the server can't take doesn't hold up every change behind it.
+  if (e.status === 429 || e.status >= 500) {
+    if (failingMs >= GIVE_UP_MS) return 'drop';
+    const wait = Math.min(RETRY_MS * 2 ** Math.max(0, tries - 1), 30_000);
+    return tries >= 3 ? { wait, stuck: true } : { wait };
+  }
   return 'drop';
 }
 /** What has not been sent yet, kept on the phone so a reload with no signal loses nothing. A day-old leftover is dropped. */
@@ -121,6 +128,7 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
   const key = KEYS.jobs(slug);
   const [waiting, setWaiting] = useState<Change[]>([]);
   const [offline, setOffline] = useState(false);
+  const [stuck, setStuck] = useState(false);
   const queue = useRef<Change[]>([]);
   const running = useRef(false);
   const me = useRef<string | undefined>(undefined);
@@ -141,6 +149,7 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
     if (running.current) return;
     running.current = true;
     let tries = 0;
+    let failingSince = 0;
     while (queue.current.length) {
       const c = queue.current[0]!;
       try {
@@ -154,6 +163,7 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
           await qc.refetchQueries({ queryKey: key }).catch(() => {});
           if (c.do === 'climb' || c.do === 'swap') readGym();
           setOffline(false);
+          setStuck(false);
           tries = 0;
           continue;
         }
@@ -169,10 +179,14 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
         drop((x) => x === c);
         if (onMap) readGym();
         setOffline(false);
+        setStuck(false);
         tries = 0;
       } catch (e) {
-        if (e instanceof SetterError) tries += 1;
-        const next = afterFail(e, tries);
+        if (e instanceof SetterError) {
+          if (tries === 0) failingSince = Date.now();
+          tries += 1;
+        }
+        const next = afterFail(e, tries, tries ? Date.now() - failingSince : 0);
         // The sign-in ran out: the changes stay on the phone (sent again once signed back in), and reading who is signed in sends the shell to sign-in.
         if (next === 'signin') {
           void qc.invalidateQueries({ queryKey: KEYS.me });
@@ -181,10 +195,12 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
         // No signal, or the server stumbled or asked to slow down: the change stays first in line and goes again.
         if (next !== 'drop') {
           if (isNoConnection(e)) setOffline(true);
+          if (next.stuck) setStuck(true);
           await new Promise((r) => setTimeout(r, next.wait));
           continue;
         }
         tries = 0;
+        setStuck(false);
         if (!(e instanceof SetterError)) console.error(e);
         // What was built on a refused start goes with it.
         drop((x) => x === c || (c.do === 'new' && (x.do === 'swap' ? x.swap.a.job === c.job || x.swap.b.job === c.job : x.do !== 'climb' && x.job === c.job)));
@@ -217,5 +233,5 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
     if (was.current !== undefined && was.current !== moved) readGym();
     was.current = moved;
   }, [moved, qc, slug]); // eslint-disable-line react-hooks/exhaustive-deps -- readGym is made of these
-  return { data, waiting, failed: query.isError && !query.data, change, saving: waiting.length > 0, offline };
+  return { data, waiting, failed: query.isError && !query.data, change, saving: waiting.length > 0, offline, stuck };
 }

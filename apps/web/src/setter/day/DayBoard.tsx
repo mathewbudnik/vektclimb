@@ -158,7 +158,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     setNote(code === 'taken' ? 'Someone else has that section now.' : (REFUSED[code] ?? 'That didn’t go through. Try again.'));
   };
   // Plastic runs the gym: any job left open is only in the way, as every change to it is refused. None is shown or polled.
-  const { data, waiting, failed, change, offline } = useJobs(slug, refused, !viewOnly);
+  const { data, waiting, failed, change, offline, stuck } = useJobs(slug, refused, !viewOnly);
   const gym = useMemo(() => waiting.reduce(applyToGym, gymRead), [waiting, gymRead]);
   const me = data?.me ?? '';
   const jobs = useMemo(() => (viewOnly ? [] : (data?.jobs ?? [])), [data, viewOnly]);
@@ -954,7 +954,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     } else hint = 'Or bare wall, to add a boulder';
   }
   const lateHere = whole ? late.jobs.length > 0 : !!job && !sel && late.jobs.some((j) => j.id === job.id);
-  const said = offline ? 'No connection. It’s saved here and sends when you’re back.' : (note ?? (lateHere ? late.text : hint));
+  const said = offline ? 'No connection. It’s saved here and sends when you’re back.' : stuck ? 'Not sent yet. It’s saved here and keeps trying.' : (note ?? (lateHere ? late.text : hint));
 
   // ----- the bar at the foot -----
   const main = (text: string, on: () => void, pink = true) => (
@@ -1166,7 +1166,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       )}
       <motion.div initial={false} animate={{ y: top - 14 }} transition={{ duration: reduced ? 0 : 0.25 }} className="pointer-events-none absolute left-4 z-20 mt-[env(safe-area-inset-top)] flex flex-col items-start" style={{ top: 14, textShadow: HALO, maxWidth: `calc(100% - ${acts.length || desktop ? 140 : 86}px)` }}>
         <div data-day-line className="text-[17px] leading-tight font-semibold tabular-nums">{status}</div>
-        {said && <div data-note role="status" className="mt-1 text-[14px]" style={{ color: note || offline || lateHere || cutOff ? INK : '#A9A8B0' }}>{said}</div>}
+        {said && <div data-note role="status" className="mt-1 text-[14px]" style={{ color: note || offline || stuck || lateHere || cutOff ? INK : '#A9A8B0' }}>{said}</div>}
         {link && (
           <button type="button" data-back onClick={link.on} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{link.text}</span>
