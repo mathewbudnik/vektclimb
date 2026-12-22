@@ -512,7 +512,7 @@ svg[data-crest],
       background-color var(--press-ms) linear;
   }
   .vekt-cta:focus-visible {
-    outline: 2px solid var(--accent-mark);
+    outline: 2px solid var(--fg);
     outline-offset: 3px;
   }
   .vekt-cta:disabled {
