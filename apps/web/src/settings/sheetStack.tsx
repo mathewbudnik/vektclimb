@@ -5,6 +5,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { SHEET_PAGE_SPRING, SheetHeadButton } from '../design/sheetKit';
+import { fieldKeepsEscape } from '../design/escape';
 
 /** The pages open in a sheet, root first. Pure, so the push and pop rules can be tested. */
 export const pushPage = <P,>(stack: readonly P[], page: P): P[] => [...stack, page];
@@ -37,7 +38,7 @@ export function useSheetEscape(depth: number, pop: () => void) {
   useEffect(() => {
     if (depth === 0) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim], [data-zone-card]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim], [data-zone-card]') || fieldKeepsEscape(e)) return;
       e.preventDefault();
       pop();
     };

@@ -7,6 +7,7 @@
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { fieldKeepsEscape } from '../design/escape';
 import { GlassSheet, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { useGym } from '../gym/GymContext';
 import { useBackLayers } from '../map/backLayers';
@@ -143,7 +144,7 @@ export function SheetHost({ onWall, ask = null, sentHere }: { onWall?: (wallId: 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]') || fieldKeepsEscape(e)) return;
       if (zone) setZone(null);
       else close();
     };

@@ -10,6 +10,7 @@ import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import { GlassTile, GradeChip, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow } from '../../design/sheetKit';
 import { holdLook, type Family } from '../../map/holdLook';
 import { holdHex } from './feedItems';
+import { fieldKeepsEscape } from '../../design/escape';
 
 /** The map's own accent (the mock-up's turquoise): a sheet that is not about one wall uses it. */
 export const ACCENT = accentFor('turquoise', 'medium');
@@ -291,7 +292,7 @@ export function useEscape(onEscape: () => void) {
   fn.current = onEscape;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]') || fieldKeepsEscape(e)) return;
       e.preventDefault();
       fn.current();
     };

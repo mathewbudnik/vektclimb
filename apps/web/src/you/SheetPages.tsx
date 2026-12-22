@@ -19,6 +19,7 @@ import { SafetyBody, safetyHead, type Safety } from '../feed/glass/SafetyPage';
 import { SessionBody, SessionHead, type SessionLeave } from '../feed/glass/SessionView';
 import { useMe } from '../session';
 import { ProfileBody, ProfileHeader, SessionsBody, SessionsHeader } from './ProfilePage';
+import { fieldKeepsEscape } from '../design/escape';
 
 /** A page in the stack. A profile page remembers whether its session list was opened in full. */
 export type SheetPage =
@@ -113,7 +114,7 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
   // the host's and the DNA's on the window. An open glass menu keeps Escape for itself.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]') || fieldKeepsEscape(e)) return;
       if (pages.current?.querySelector(':scope > [data-sheet-page]:not([data-page-under]) [data-dna-wind]')) e.preventDefault();
       else if (depth > 1) {
         e.preventDefault();

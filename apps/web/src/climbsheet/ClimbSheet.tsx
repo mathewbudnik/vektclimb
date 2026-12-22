@@ -42,6 +42,7 @@ import { SafetyBody, safetyHead, type Safety } from '../feed/glass/SafetyPage';
 import { SessionBody, SessionHead } from '../feed/glass/SessionView';
 import { ProfileBody, ProfileHeader } from '../you/ProfilePage';
 import { fillFor, KIT_ACCENT, onFill } from './zoneTint';
+import { fieldKeepsEscape } from '../design/escape';
 
 /** A page pushed inside the sheet. */
 export type Sub =
@@ -355,7 +356,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   // marked handled, so the host neither closes the whole sheet from a page nor closes it a second time.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || menu || document.querySelector('[data-menu-scrim]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || menu || document.querySelector('[data-menu-scrim]') || fieldKeepsEscape(e)) return;
       e.preventDefault();
       if (top) pop();
       else onClose();
