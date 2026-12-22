@@ -176,20 +176,6 @@ describe('league route', () => {
     expect(MeSchema.parse(await res.json()).grade).toEqual({ consistent: 4, hardest: 7 });
   });
 
-  it('gradeSeen is null until seen, then holds the values from when it was seen', async () => {
-    const me = await player('Mat');
-    for (const g of [2, 4, 5, 6]) sendGrade(me.id, g);
-    const get = async () => MeSchema.parse(await (await call('GET', '/api/me', me.cookie)).json());
-    expect((await get()).gradeSeen).toBeNull();
-    expect((await call('POST', '/api/me/grade/seen', me.cookie)).status).toBe(200);
-    expect((await get()).gradeSeen).toEqual({ consistent: 2, hardest: 6 });
-    sendGrade(me.id, 7); // a new hardest: grade moves, the seen value waits for the moment
-    const after = await get();
-    expect(after.grade).toEqual({ consistent: 4, hardest: 7 });
-    expect(after.gradeSeen).toEqual({ consistent: 2, hardest: 6 });
-    expect((await call('POST', '/api/me/grade/seen')).status).toBe(401);
-  });
-
   it("the cron rolls every gym's week", async () => {
     addPlayer(f.db, 'p1');
     xp('p1', 10);

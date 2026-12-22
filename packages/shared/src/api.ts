@@ -285,8 +285,6 @@ export const MeSchema = z.object({
   /** The gym the player told the first-run question (POST /api/me/home-gym); null until then. Older servers send none. */
   homeGym: GymSlugSchema.nullable().default(null),
   grade: GradeBadgeSchema,
-  /** The badge as last seen (POST /api/me/grade/seen); null before the first time. Moments compare it with `grade`. */
-  gradeSeen: GradeBadgeSchema.nullable().default(null),
   /** Push switches and how many browsers have push on. Older servers send none: the defaults, no devices. */
   push: PushPrefsSchema.extend({ devices: z.number().int() }).default({ ...PUSH_DEFAULTS, devices: 0 }),
   /** The player agreed to the current TERMS_VERSION. False until then; the app asks before anything else. */
