@@ -748,6 +748,21 @@ describe('climb bounties pay at the send', () => {
     expect(bountyRows()).toHaveLength(1);
   });
 
+  it('a replay that lands after the league week closed pays the missed bounty at the replay time', async () => {
+    addBounty('v1');
+    const { cookie } = await player();
+    const s = send('v1');
+    db.exec('alter table bounties rename to bounties_away');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await log(cookie, [s]);
+    err.mockRestore();
+    db.exec('alter table bounties_away rename to bounties');
+    const later = NOW + 6 * 24 * HOUR; // the next Tuesday: a new league week
+    vi.setSystemTime(later);
+    expect((await log(cookie, [s])).bounties).toHaveLength(1);
+    expect(bountyRows()).toEqual([expect.objectContaining({ created_at: later })]);
+  });
+
   it('a replay of a deleted send pays no bounty', async () => {
     addBounty('v1');
     const { cookie } = await player();

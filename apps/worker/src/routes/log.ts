@@ -8,6 +8,7 @@ import {
   standInTier,
   tierForGrade,
   tierIndex,
+  weekOf,
   type Ascent,
   type GymConfig,
   type Tier,
@@ -236,14 +237,16 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   }
 
   // A replay can't redo what ran after its first commit, but a climb bounty can be claimed again safely (once per ledger
-  // id): one missed when the first request was cut off after the save is paid now, stamped as it would have been then.
+  // id): one missed when the first request was cut off after the save is paid now, stamped as it would have been then,
+  // unless that league week has already ended: then at now, as a released hold is (claimReleasedBounties).
   const repaired: NonNullable<LogResponse['bounties']> = [];
   if (game) {
     for (const r of stored) {
       if (r.user_id !== userId || r.gym_id !== gym.id || r.live !== 1 || r.counts_for_territory !== 1 || r.is_repeat !== 0 || r.hold_until !== null) continue;
       try {
         const send = { ascentId: r.id, clientId: r.client_id, userId, climbId: r.climb_id, tierAtSend: r.tier_at_send, effectiveAt: r.effective_at };
-        repaired.push(...(await claimClimbBounties(db, gym.id, [send], r.logged_at, cfg)));
+        const at = weekOf(r.logged_at, gym.timezone).start === weekOf(now, gym.timezone).start ? r.logged_at : now;
+        repaired.push(...(await claimClimbBounties(db, gym.id, [send], at, cfg)));
       } catch (e) {
         console.error('claimClimbBounties on replay failed', e);
       }
