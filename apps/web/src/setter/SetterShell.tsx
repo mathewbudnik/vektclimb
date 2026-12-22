@@ -118,7 +118,7 @@ function TabBar({ sections, unread }: { sections: Section[]; unread: number }) {
                   <RemixIcon name={s.icon} filled={s.active} className="size-6" />
                   {s.id === 'gym' && unread > 0 && <UnreadDot />}
                 </span>
-                <span className="relative text-[11px] leading-none">{s.label}</span>
+                <span className="relative text-[12px] leading-none">{s.label}</span>
               </Link>
             </li>
           ))}
