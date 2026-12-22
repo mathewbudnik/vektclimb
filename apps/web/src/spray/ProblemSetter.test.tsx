@@ -20,7 +20,7 @@ vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: noop, history: { back: noop } }), useParams: () => ({}), useBlocker: () => {} }));
 
-const { ProblemSetterView, DetailsStep, CheckStep, ProblemSaveError } = await import('./ProblemSetter');
+const { ProblemSetterView, DetailsStep, CheckStep, ProblemSaveError, stepBefore } = await import('./ProblemSetter');
 const { initForm } = await import('./problemForm');
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -411,5 +411,13 @@ describe('an old draft (S6)', () => {
   });
   it('shows Publish when it can', () => {
     expect(text(view(true))).toMatch(/\bPublish\b/);
+  });
+});
+
+describe('the header Back', () => {
+  it('steps back one step, and leaves only from the first', () => {
+    expect(stepBefore('check')).toBe('details');
+    expect(stepBefore('details')).toBe('holds');
+    expect(stepBefore('holds')).toBeNull();
   });
 });
