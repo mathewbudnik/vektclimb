@@ -1215,3 +1215,180 @@ describe('POST /api/log: game off', () => {
     expect(applied).toHaveLength(1);
   });
 });
+
+describe('logging a send: the same answer from fewer reads (D37b)', () => {
+  const WEEK = Date.UTC(2026, 10, 16, 6); // Mon 16 Nov 00:00 CST
+  const NATIVE = 'capacitor://localhost';
+  let reads = 0;
+  let ran: string[] = [];
+  const sqlOf = new WeakMap<object, string>();
+  /** env.DB, counting every statement run (a batch counts each of its statements) and keeping its SQL. */
+  function counted(inner: D1Database): D1Database {
+    const wrap = (s: D1PreparedStatement, sql: string): D1PreparedStatement =>
+      new Proxy(s, {
+        get(t, k) {
+          const v = Reflect.get(t, k) as unknown;
+          if (k === 'bind')
+            return (...a: unknown[]) => {
+              const b = wrap((v as (...a: unknown[]) => D1PreparedStatement)(...a), sql);
+              sqlOf.set(b, sql);
+              return b;
+            };
+          if (k === 'all' || k === 'first' || k === 'run' || k === 'raw')
+            return (...a: unknown[]) => {
+              reads++;
+              ran.push(sql);
+              return (v as (...a: unknown[]) => unknown)(...a);
+            };
+          return v;
+        },
+      });
+    return {
+      prepare: (sql: string) => {
+        const s = wrap(inner.prepare(sql), sql);
+        sqlOf.set(s, sql);
+        return s;
+      },
+      batch: (stmts: D1PreparedStatement[]) => {
+        reads += stmts.length;
+        for (const s of stmts) ran.push(sqlOf.get(s) ?? '');
+        return inner.batch(stmts);
+      },
+    } as unknown as D1Database;
+  }
+
+  /** POST /api/log with an execution context; the reads before the answer, and a settle that awaits the work after it. */
+  async function logAs(auth: Record<string, string>, sends: LogSend[], origin = ORIGIN) {
+    const later: Promise<unknown>[] = [];
+    const req = new Request(`${ORIGIN}/api/log`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin, 'cf-connecting-ip': `10.0.0.${++ipSeq}`, ...auth },
+      body: JSON.stringify({ gym: 'sst', sends }),
+    });
+    const before = reads;
+    ran = [];
+    const res = await app.fetch(req, env, { waitUntil: (p: Promise<unknown>) => later.push(p), passThroughOnException: () => {} } as unknown as ExecutionContext);
+    const pathReads = reads - before;
+    const pathSql = ran;
+    ran = [];
+    const body = (await res.json()) as LogResponse;
+    return { status: res.status, body, pathReads, pathSql, settle: () => Promise.all(later) };
+  }
+
+  /** A signed-in player by bearer token, as the phone app signs in. */
+  async function bearerPlayer(name: string) {
+    const login = await app.request(
+      `${ORIGIN}/api/auth/preview`,
+      { method: 'POST', headers: { 'content-type': 'application/json', origin: NATIVE, 'cf-connecting-ip': `10.0.0.${++ipSeq}` }, body: JSON.stringify({ key: KEY, name }) },
+      env,
+    );
+    const token = login.headers.get('set-auth-token')!;
+    const auth = { authorization: `Bearer ${token}` };
+    const profile = await app.request(
+      `${ORIGIN}/api/me/profile`,
+      { method: 'POST', headers: { 'content-type': 'application/json', origin: NATIVE, 'cf-connecting-ip': `10.0.0.${++ipSeq}`, ...auth }, body: JSON.stringify({ displayName: name, birthYear: 1990 }) },
+      env,
+    );
+    expect(profile.status).toBe(200);
+    const { id } = db.prepare('select id from players where display_name = ?').get(name) as { id: string };
+    return { auth, id };
+  }
+
+  beforeEach(() => {
+    reads = 0;
+    env.DB = counted(d1(db));
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values ('f0', 's3', 0, 0, 0, 'V1', 1, '#000')`);
+    db.exec("update sets set fresh_target = 4 where id = 's3'");
+    for (const c of ['v1', 'v3a', 'f0'])
+      db.prepare(
+        `insert into bounties (id, gym_id, week_start, tier, kind, slot, wall_id, climb_id, sealed, reward_xp, share_xp, created_at)
+         values (?, 'sst', ?, 'BASE', 'climb', ?, 'w1', ?, ?, 50, 10, 1)`,
+      ).run(`b-${c}`, WEEK, `c-${c}`, c, c === 'v3a' ? 1 : 0);
+  });
+
+  const cid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const addTries = (userId: string, climbId: string, n: number) =>
+    db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${userId}', '${climbId}', 'sst', '2026-11-18', ${n}, ${NOW})`);
+  // Server tries on two climbs, two bounties (one sealed) and a fresh-set climb, a repeat in the same batch,
+  // a held outlier, an ungraded climb and an unknown one.
+  const batch = (): LogSend[] => [
+    send('v1', { clientId: cid(1), tries: 1 }),
+    send('v1', { clientId: cid(2) }),
+    send('v3a', { clientId: cid(3) }),
+    send('f0', { clientId: cid(4), isFlash: true }),
+    send('v5', { clientId: cid(5) }),
+    send('ung', { clientId: cid(6) }),
+    send('nope', { clientId: cid(7) }),
+  ];
+  const golden = {
+    accepted: [
+      { clientId: cid(1), points: 100, kind: 'at', countsForTerritory: true, xp: 10, sentOnTry: 4 },
+      { clientId: cid(2), points: 0, kind: 'repeat', countsForTerritory: true, xp: 0, sentOnTry: null },
+      { clientId: cid(3), points: 130, kind: 'stretch', countsForTerritory: true, xp: 10, sentOnTry: 3 },
+      { clientId: cid(4), points: 120, kind: 'flash', countsForTerritory: true, xp: 10, sentOnTry: 1 },
+      { clientId: cid(5), points: 130, kind: 'stretch', countsForTerritory: true, xp: 10, sentOnTry: null, reason: 'held' },
+      { clientId: cid(6), points: 0, kind: 'ungraded', countsForTerritory: false, xp: 10, sentOnTry: null, reason: 'ungraded' },
+    ],
+    rejected: [{ clientId: cid(7), reason: 'unknown_climb' }],
+    tier: { tier: 'BASE', provisional: true },
+    // The weekly cap is two fulls: the third bounty pays the share.
+    bounties: [
+      { bountyId: 'b-v1', clientId: cid(1), kind: 'full', xp: 50, sealed: false },
+      { bountyId: 'b-v3a', clientId: cid(3), kind: 'full', xp: 50, sealed: true },
+      { bountyId: 'b-f0', clientId: cid(4), kind: 'share', xp: 10, sealed: false },
+    ],
+  };
+  const withoutIds = (b: LogResponse) => ({ ...b, accepted: b.accepted.map(({ ascentId: _, ...a }) => a) });
+
+  it('a mixed batch answers the same, signed in by cookie', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    const r = await logAs({ cookie }, batch());
+    expect(r.status).toBe(200);
+    expect(withoutIds(r.body)).toEqual(golden);
+    await r.settle();
+    expect(db.prepare("select status, fresh_progress from sets where id = 's3'").get()).toEqual({ status: 'fresh', fresh_progress: 1 });
+  });
+
+  it('a mixed batch answers the same, signed in by bearer token', async () => {
+    const { auth, id } = await bearerPlayer('Phone Climber');
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    const r = await logAs(auth, batch(), NATIVE);
+    expect(r.status).toBe(200);
+    expect(withoutIds(r.body)).toEqual(golden);
+  });
+
+  it('signed out is still 401', async () => {
+    const r = await logAs({}, batch());
+    expect(r.status).toBe(401);
+  });
+
+  it('reads the tries of every first send in one query', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    const r = await logAs({ cookie }, batch());
+    expect(r.pathSql.filter((q) => q.includes('FROM climb_tries'))).toHaveLength(1);
+    await r.settle();
+  });
+
+  it('a batch of repeats reads no tries', async () => {
+    const { cookie } = await player();
+    await (await logAs({ cookie }, [send('v1')])).settle();
+    const r = await logAs({ cookie }, [send('v1')]);
+    expect(r.body.accepted[0]).toMatchObject({ kind: 'repeat' });
+    expect(r.pathSql.filter((q) => q.includes('FROM climb_tries'))).toHaveLength(0);
+    await r.settle();
+  });
+
+  it('reads the database 49 times before answering (53 before D37b), counting each batched statement', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    const r = await logAs({ cookie }, batch());
+    expect(r.pathReads).toBe(49);
+    await r.settle();
+  });
+});

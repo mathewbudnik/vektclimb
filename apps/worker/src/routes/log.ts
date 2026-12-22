@@ -29,7 +29,7 @@ import { requirePlayer } from '../auth';
 import { claimClimbBounties } from '../bounties';
 import { takesFrom } from '../takes';
 import type { Env } from '../index';
-import { sentOnTry, triesBefore } from '../projects';
+import { sentOnTry } from '../projects';
 import { pushSweepFor } from '../push/sweep';
 import { applyFreshProgress } from '../sets/fresh';
 import { gameOn } from '../game';
@@ -287,6 +287,19 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const scored = new Set(priorRows.filter((r) => r.counted === 1).map((r) => r.climb_id));
   const sentBefore = new Set(priorRows.map((r) => r.climb_id));
   const xpGiven = new Set(priorRows.filter((r) => r.payable === 1).map((r) => r.climb_id));
+  // Tries counted on the climbs not sent before, read once for the whole batch (the climb's first send freezes them).
+  const unsent = climbRows.map((c) => c.id).filter((id) => !sentBefore.has(id));
+  const triesOn = new Map<string, number>();
+  if (unsent.length > 0) {
+    const { results: triedRows } = await db
+      .prepare(
+        `SELECT climb_id, COALESCE(SUM(tries), 0) AS n FROM climb_tries WHERE user_id = ? AND climb_id IN (${placeholders(unsent.length)})
+         GROUP BY climb_id`,
+      )
+      .bind(userId, ...unsent)
+      .all<{ climb_id: string; n: number }>();
+    for (const r of triedRows) triesOn.set(r.climb_id, r.n);
+  }
   const window = await placementSends(db, userId, gym.id, now, cfg);
 
   // 3. Hourly cap on new sends (replays above don't count against it).
@@ -395,7 +408,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     // Tries are frozen on the climb's first send (counting or not, the same "sent" the tries routes use): the larger
     // of what the client counted and the server's sum. Any try makes it no flash. Later sends carry no count.
     const firstSend = !isRepeat && !sentBefore.has(climb.id);
-    const tries = firstSend ? Math.max(s.tries ?? 0, await triesBefore(db, userId, climb.id)) : null;
+    const tries = firstSend ? Math.max(s.tries ?? 0, triesOn.get(climb.id) ?? 0) : null;
     // A repeat is never a flash, so a deleted unique send can't leave a live "flash" behind it.
     const isFlash = s.isFlash && !tries && !isRepeat;
 
