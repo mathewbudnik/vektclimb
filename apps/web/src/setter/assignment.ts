@@ -1,6 +1,6 @@
 // Pure helpers for the Assignment page: which days the date list holds, how a day reads, and which zone tabs a day has.
 // Days are YYYY-MM-DD in the gym's zone.
-import type { Assignment } from '@vekt/shared';
+import { gymInfo, isGymSlug, type Assignment } from '@vekt/shared';
 import { dayLabel } from './calendar';
 
 /** Plastic's date list shows five days, and five more for each "Load more". */
@@ -46,6 +46,15 @@ export const boardDay = (date: string, today: string): string => (date > today ?
  * board reads only planned and live sets.
  */
 export const opensBoard = (date: string, today: string, runByVekt: boolean): boolean => runByVekt && date >= today;
+
+/**
+ * Whether Plan a day is offered for the day shown (2026-12-22). A boulder-only gym (gyms.ts disciplines: Silver Street,
+ * Memorial) sets by strip-first jobs on the setting day's map, so there it is offered only for a day that already has a
+ * plan (today or later: an earlier day's row would open today's planner), which keeps that plan reachable. A gym with
+ * ropes keeps it. The /setter/$gym/plan page itself stays.
+ */
+export const offersPlanDay = (slug: string, runByVekt: boolean, date: string, today: string, sets: Assignment['sets'] | undefined): boolean =>
+  runByVekt && (!isGymSlug(slug) || gymInfo(slug).disciplines.includes('rope') || (date >= today && (sets ?? []).some((s) => s.set.status === 'pending')));
 
 /** The date list's days to come that have a plan, soonest first. */
 export const upcomingSetDays = (dates: string[], today: string): string[] => [...new Set(dates)].filter((d) => d > today).sort();

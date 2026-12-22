@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DateSheet, ZoneTabs } from './AssignmentScreen';
-import { boardDay, dayTitle, emptyLine, opensBoard, pastSetDays, setParam, shownSetName, shownTab, upcomingSetDays, zoneTabs, type ZoneTab } from './assignment';
+import { boardDay, dayTitle, emptyLine, offersPlanDay, opensBoard, pastSetDays, setParam, shownSetName, shownTab, upcomingSetDays, zoneTabs, type ZoneTab } from './assignment';
 
 const TODAY = '2026-12-08';
 const row = (wall: string, status: ZoneTab['set']['status'], id = `${wall}-${status}`) => ({ wall: { id: wall, name: `Hummingbird ${wall}` }, set: { id, status } }) as ZoneTab;
@@ -46,6 +46,18 @@ describe('which page a day opens on', () => {
 
   it('a gym whose climbs still come from Plastic keeps the zone page (it has no board)', () => {
     expect(opensBoard(TODAY, TODAY, false)).toBe(false);
+  });
+
+  it('offers Plan a day at a boulder gym only for a day that already has a plan, and always at a gym with ropes', () => {
+    const planned = [{ wall: { id: 'w1', name: 'Zone 13' }, set: { status: 'pending' } }] as unknown as ZoneTab[];
+    const live = [{ wall: { id: 'w1', name: 'Zone 13' }, set: { status: 'current' } }] as unknown as ZoneTab[];
+    expect(offersPlanDay('sst', true, TODAY, TODAY, undefined)).toBe(false);
+    expect(offersPlanDay('sst', true, TODAY, TODAY, live)).toBe(false);
+    expect(offersPlanDay('sst', true, TODAY, TODAY, planned)).toBe(true);
+    expect(offersPlanDay('sst', true, '2026-12-12', TODAY, planned)).toBe(true);
+    expect(offersPlanDay('sst', true, '2026-12-03', TODAY, planned)).toBe(false); // it would open today's planner
+    expect(offersPlanDay('katy', true, '2026-12-03', TODAY, undefined)).toBe(true);
+    expect(offersPlanDay('katy', false, TODAY, TODAY, planned)).toBe(false);
   });
 
   it('lists the planned days to come, soonest first, once each', () => {
