@@ -127,13 +127,14 @@ describe('publishing the day', () => {
 
   it('a wall that fails to go up does not stop the others, and the answer names it', async () => {
     finish(w1.v3, ana);
-    for (const id of w2.ids) finish(id, ben);
+    for (const id of w2.ids) finish(id, ana);
     f.db.exec("create trigger cut before insert on sets when new.wall_id = 'w1' begin select raise(abort, 'cut off'); end");
     const res = await publishDay();
     f.db.exec('drop trigger cut');
     expect(res.status).toBe(500);
     expect(await res.json()).toMatchObject({ error: 'publish_failed', failed: ['w1'], published: [{ wallId: 'w2', climbs: 2 }] });
     expect([setStatus(w1.set), setStatus(w2.set)]).toEqual(['pending', 'current']);
+    expect(notices(ana).filter((n) => n.kind === 'live')).toHaveLength(1); // told by the wall that went up
     expect((await publishDay()).status).toBe(200);
     expect([setStatus(w1.set), setStatus(w2.set)]).toEqual(['current', 'current']);
   });

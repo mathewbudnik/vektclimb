@@ -126,7 +126,6 @@ publishDayRoutes.post('/gyms/:slug/day/:date/publish', async (c) => {
   for (const w of going) {
     const setUp: { sql: string; args: (string | number | null)[] } = { sql: "EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'current')", args: [w.set.id] };
     const live: NoticeDraft[] = (await holdersOf(db, w.set.id)).filter((id) => !toldLive.has(id)).map((staffId) => ({ staffId, kind: 'live', text: liveText, link: `/setter/${gym.slug}/day/${date}` }));
-    for (const d of live) toldLive.add(d.staffId);
     const notices = noticeInserts(db, gym.id, me.staffId, live, setUp, at);
     // each forgotten climb: its holder, and every head setter; written only if the wall went up and the climb is still off the map
     for (const k of w.climbs.filter((x) => x.problems.length > 0)) {
@@ -150,6 +149,7 @@ publishDayRoutes.post('/gyms/:slug/day/:date/publish', async (c) => {
       failed.push(w.set.wall_id);
       continue;
     }
+    if (out.published > 0) for (const d of live) toldLive.add(d.staffId); // told only once a wall of theirs went up
     pushed.push(...notices.ids);
     if (out.published > 0) result.published.push({ wallId: w.set.wall_id, climbs: out.published });
     result.heldBack.push(...out.heldBack.map((h) => ({ climbId: h.climbId, wallId: w.set.wall_id, problems: h.problems })));
