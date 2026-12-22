@@ -1,5 +1,5 @@
 // The setter app's routes, under /setter. The router adds them beside the climber screens; each screen is its own chunk.
-import { createRoute, lazyRouteComponent, type AnyRoute } from '@tanstack/react-router';
+import { createRoute, lazyRouteComponent, redirect, type AnyRoute } from '@tanstack/react-router';
 import { safeNext } from './next';
 
 const SetterHome = lazyRouteComponent(() => import('./SignIn'), 'SetterHome');
@@ -147,5 +147,13 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     validateSearch: (search: Record<string, unknown>): { wall?: string } => (typeof search.wall === 'string' && search.wall ? { wall: search.wall } : {}),
   }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/plastic/$date', component: PlasticSendScreen }),
+  // The fix list is gone; stored notices and old app builds still link here, so they land on that day's board.
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/fix/$date',
+    beforeLoad: ({ params }) => {
+      throw redirect({ to: '/setter/$gym/day/$date', params: { gym: params.gym, date: params.date }, replace: true });
+    },
+  }),
   settingsRoutes(root),
 ];
