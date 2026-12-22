@@ -203,9 +203,10 @@ export function MapScreen() {
   }, [router]);
   // The tab bar's Log button (`?log=true`): the Log screen, a list of zones and walls (owner 2026-12-11: Log is its own
   // fast screen, not a second map). A wall opens the same sheet the map does; closing it comes back to the list.
-  const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
+  // Map-first has no Log list: an old `?log=true` on any path (/you?log=true) is the bare map, as router.tsx makes it on '/'.
+  const logging = useRouterState({ select: (s) => !mapFirst && logFromSearch(s.location.search) });
   // The Log list's zone lives in the URL: a climb page opened from the list comes Back to the same list.
-  const logZone = useRouterState({ select: (s) => (logFromSearch(s.location.search) ? zoneFromSearch(s.location.search) : null) });
+  const logZone = useRouterState({ select: (s) => (!mapFirst && logFromSearch(s.location.search) ? zoneFromSearch(s.location.search) : null) });
   const setLogZone = useCallback(
     (zone: string | null) => {
       const { pathname, search } = router.state.location;
