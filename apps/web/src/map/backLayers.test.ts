@@ -108,4 +108,23 @@ describe('back layers', () => {
     h.back();
     expect(layersMoved(stack, idx(h), null, '/elsewhere')).toBe(1);
   });
+
+  it('a climb reached through a person page goes back to it with Back, so no entry is left that Back cannot close', () => {
+    const h = createMemoryHistory({ initialEntries: ['/'] });
+    h.push('/climb/a');
+    syncLayers(h, startLayers(h, '/climb/a'), 2, '/climb/a', ['senders', 'person']);
+    h.replace('/climb/b'); // the climb tapped on the person page takes that page's entry
+    h.back(); // its Back
+    const a = startLayers(h, '/climb/a');
+    expect(a).toEqual([2]);
+    syncLayers(h, a, 2, '/climb/a', ['senders', 'person']); // the sheet opens on both pages again
+    expect(idx(h)).toBe(3);
+    for (const left of [1, 0]) {
+      h.back();
+      expect(layersMoved(a, idx(h), '/climb/a', h.location.pathname)).toBe(1);
+      expect(a.length).toBe(left);
+    }
+    h.back();
+    expect(h.location.pathname).toBe('/');
+  });
 });

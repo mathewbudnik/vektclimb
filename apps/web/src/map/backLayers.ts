@@ -94,9 +94,10 @@ export function useBackLayers(level: number, onPop: (n: number) => void, pages?:
 
   // Back (or anything else that went below a layer's entry) closes that layer.
   useEffect(() => {
-    const n = layersMoved(stack.current!, at, path, pathname);
+    // The history's own pathname, as `path` is: the router's may be decoded differently.
+    const n = layersMoved(stack.current!, at, path, h.location.pathname);
     if (n > 0) pop.current(n);
-  }, [at, pathname, path]);
+  }, [at, pathname, path, h]);
 
   useEffect(() => {
     syncLayers(h, stack.current!, level, path, kept.current);

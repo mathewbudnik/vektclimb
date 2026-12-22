@@ -150,9 +150,9 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   // Opened again on one of its page entries (browser or phone Back onto it): the pages it had.
   const router = useRouter();
   const [kept] = useState(() => keptPages<Sub>(router.history.location.state, router.history.location.pathname));
-  const tall = opening || ((kept ?? back?.stack)?.some((s) => RAISES.has(s.kind)) ?? false);
+  const tall = opening || ((back?.stack ?? kept)?.some((s) => RAISES.has(s.kind)) ?? false);
   // The climb shown and the pages pushed over it. Another climb from the host starts again from the top.
-  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1; rate: string }>(() => ({ from: climbId, id: climbId, stack: kept ?? back?.stack ?? (opening ? [TAKE] : []), dir: 1, rate }));
+  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1; rate: string }>(() => ({ from: climbId, id: climbId, stack: back?.stack ?? kept ?? (opening ? [TAKE] : []), dir: 1, rate }));
   if (nav.from !== climbId) setNav({ from: climbId, id: climbId, stack: opening ? [TAKE] : [], dir: 1, rate });
   const [came] = useState(() => cameFrom(climbId));
   // A sheet opened any other way (the map, a link) starts a new walk.
@@ -241,7 +241,9 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
     if (!came || !onOpenClimb) return;
     walk.resume = came;
     walk.trail = walk.trail.slice(0, -1);
-    onOpenClimb(came.id);
+    // This climb took the place of the person page's history entry (the host opens a climb over a sheet in place):
+    // Back lands on that climb's entry under it, and its sheet opens on the pages it had (D21).
+    router.history.back();
   };
 
   // ----- data -----
