@@ -4,6 +4,9 @@
 // The player table is `players`, keyed by the Better Auth user id. Better Auth
 // owns its own `user`/`session`/`account`/`verification` tables (added later),
 // so VEKT never collides with them.
+//
+// Migrations in ../../migrations are hand-written and are the truth; this file is not kept in step with them
+// (some tables are missing here). Do not run drizzle-kit generate (`npm run db:generate`) against it.
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
@@ -307,7 +310,6 @@ export const ascents = sqliteTable(
     index('ascents_gym_set_idx').on(t.gymId, t.setId),
     index('ascents_user_idx').on(t.userId, t.effectiveAt),
     index('ascents_climb_idx').on(t.climbId),
-    index('ascents_user_climb_idx').on(t.userId, t.climbId), // Classics and REPEAT_LIVE read a player's sends of one climb
     index('ascents_user_climb_idx').on(t.userId, t.climbId), // Classics and REPEAT_LIVE read a player's sends of one climb
     index('ascents_set_user_idx').on(t.setId, t.userId),
     index('ascents_user_logged_idx').on(t.userId, t.loggedAt), // hourly send cap
