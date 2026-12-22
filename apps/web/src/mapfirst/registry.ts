@@ -19,10 +19,21 @@ const load = {
  * a loaded module, and React then holds what comes after that wait back for 300 ms, so every sheet's first open sat
  * still for a third of a second (2026-12-19). The choice is made once per mount, so an open sheet never swaps.
  */
-function sheet<P extends object>(get: () => Promise<ComponentType<P>>): { Sheet: ComponentType<P>; warm: () => Promise<unknown> } {
+export function sheet<P extends object>(get: () => Promise<ComponentType<P>>): { Sheet: ComponentType<P>; warm: () => Promise<unknown> } {
   let ready: ComponentType<P> | null = null;
   const warm = () => get().then((C) => (ready = C));
-  const Lazy = lazy(() => warm().then((C) => ({ default: C }))) as unknown as ComponentType<P>;
+  // React keeps a lazy's failed load for good, so a load that fails (signal gone) swaps in a new lazy for the next open.
+  const fresh = (): ComponentType<P> =>
+    lazy(() =>
+      warm().then(
+        (C) => ({ default: C }),
+        (err: unknown) => {
+          Lazy = fresh();
+          throw err;
+        },
+      ),
+    ) as unknown as ComponentType<P>;
+  let Lazy = fresh();
   const Sheet = (props: P) => {
     const [C] = useState<ComponentType<P>>(() => ready ?? Lazy);
     return createElement(C, props);

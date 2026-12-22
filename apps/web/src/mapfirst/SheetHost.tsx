@@ -6,9 +6,11 @@
 // `onWall` is the map's glide to a wall: the zone card's "Show its climbs" and the gym sheet's wall rows use it.
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { GlassSheet, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { useGym } from '../gym/GymContext';
 import { useBackLayers } from '../map/backLayers';
+import { StackHeader } from '../settings/sheetStack';
 import { ClimbSheet, FeedSheet, GymSheet, InboxSheet, ProfileSheet, ProjectsSheet, SessionSheet, SettingsSheet, ZoneCard } from './registry';
 import { historyIndex, sheetKey, sheetOf, stepsToMap, type SheetRoute } from './routes';
 import { useZoneHold } from './useZoneHold';
@@ -52,6 +54,29 @@ function RouteSheet({ route, sentHere, onClose, onOpenClimb, onWall }: { route: 
     case 'gym':
       return <GymSheet slug={route.slug} onClose={onClose} onWall={onWall} />;
   }
+}
+
+/** A sheet that throws while drawing (or whose chunk would not load) shows this in its place; the map stays. */
+class SheetError extends Component<{ onClose: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <SheetFailed onClose={this.props.onClose} onRetry={() => this.setState({ failed: false })} />;
+  }
+}
+
+function SheetFailed({ onClose, onRetry }: { onClose: () => void; onRetry: () => void }) {
+  const [detent, setDetent] = useState<Detent>('half');
+  return (
+    <GlassSheet name="error" detent={detent} setDetent={setDetent} onClose={onClose} header={<StackHeader title="Couldn’t open this" onClose={onClose} />}>
+      <SheetRows>
+        <SheetRow title="Try again" chevron={false} onTap={onRetry} data="sheet-retry" />
+      </SheetRows>
+    </GlassSheet>
+  );
 }
 
 export type ZoneAsk = { wallId: string; anchor: DOMRect };
@@ -133,7 +158,9 @@ export function SheetHost({ onWall, ask = null, sentHere }: { onWall?: (wallId: 
           <Suspense key={sheetKey(route)} fallback={null}>
             {/* No box of its own (the sheet is fixed to the screen): it marks the sheets the host may close on a drag. */}
             <div data-sheet-host={route.kind} className="contents">
-              <RouteSheet route={route} sentHere={sentHere} onClose={close} onOpenClimb={toClimb} onWall={onWall && route.kind === 'gym' && route.slug === slug ? toWall : undefined} />
+              <SheetError onClose={close}>
+                <RouteSheet route={route} sentHere={sentHere} onClose={close} onOpenClimb={toClimb} onWall={onWall && route.kind === 'gym' && route.slug === slug ? toWall : undefined} />
+              </SheetError>
             </div>
           </Suspense>
         )}

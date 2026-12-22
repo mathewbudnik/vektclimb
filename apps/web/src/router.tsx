@@ -8,6 +8,7 @@ import { whenIdle } from './design/idle';
 import { GymFirstRun } from './gym/GymFirstRun';
 import { readGym, readWelcomed } from './gym/storage';
 import { GymProvider } from './gym/GymContext';
+import { ErrorPage } from './missing/ErrorPage';
 import { NotFoundPage } from './missing/NotFoundPage';
 import { prefetchProfileIfSignedIn } from './profile/useProfile';
 import { TabBar } from './design/TabBar';
@@ -362,7 +363,7 @@ const routeTree = rootRoute.addChildren([
   ...setterRoutes(rootRoute),
 ]);
 
-export const router = createRouter({ routeTree, defaultPreload: 'intent' });
+export const router = createRouter({ routeTree, defaultPreload: 'intent', defaultErrorComponent: ErrorPage });
 
 declare module '@tanstack/react-router' {
   interface Register {
