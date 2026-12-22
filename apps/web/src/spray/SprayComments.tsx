@@ -31,7 +31,7 @@ type Actions = ReturnType<typeof useCommentActions>;
 
 /** The id a new comment goes with: the same as the last failed try when the words are the same (a post whose answer was lost isn't stored
  *  twice), a new one when they changed (the server refuses one id with two bodies). */
-export function sendAs(tried: { id: string; body: string } | null, body: string, mint = () => crypto.randomUUID()) {
+export function sendAs(tried: { id: string; body: string } | null, body: string, mint: () => string = () => crypto.randomUUID()) {
   return tried?.body === body ? tried : { id: mint(), body };
 }
 
