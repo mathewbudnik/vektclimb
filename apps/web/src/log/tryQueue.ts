@@ -64,6 +64,7 @@ export function createTryQueue(name = 'vekt-tries'): TryQueue {
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ delta: row.delta, at: row.at }),
+          signal: AbortSignal.timeout(15_000), // a stalled connection counts as offline, not a hang
         });
       } catch {
         return { answered, left: mine.length - i, blocked: false, sent };

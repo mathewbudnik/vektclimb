@@ -25,13 +25,17 @@ import { tryQueue, type TryFlush } from './tryQueue';
 
 const schemas = () => import('@vekt/shared');
 
-/** POST /api/log. Throws on network errors and non-2xx answers (LogPostError), so the sends stay queued. */
+/**
+ * POST /api/log. Throws on network errors, a connection that stalls past 15 s, and non-2xx answers (LogPostError),
+ * so the sends stay queued and a stalled POST doesn't hold every later LOG behind it.
+ */
 export async function postLog(req: LogRequest): Promise<LogResponse> {
   const res = await fetch('/api/log', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(req),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new LogPostError(res.status);
   const [body, api] = await Promise.all([res.json(), schemas()]);

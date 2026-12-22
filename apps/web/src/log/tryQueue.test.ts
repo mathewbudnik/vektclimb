@@ -177,3 +177,18 @@ describe('withPending', () => {
     expect(withPending(server, {})).toBe(server);
   });
 });
+
+describe('try queue on a stalled connection', () => {
+  it('gives up on a POST that never answers and keeps the try', async () => {
+    const stall = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(stall.signal);
+    stub((_u, init) => new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal!.reason))));
+    const q = fresh();
+    await q.add(row());
+    const flushed = q.flush(A);
+    await vi.waitFor(() => expect(timeout).toHaveBeenCalledWith(15_000));
+    stall.abort(new DOMException('timed out', 'TimeoutError'));
+    expect(await flushed).toEqual({ answered: 0, left: 1, blocked: false, sent: [] });
+    timeout.mockRestore();
+  });
+});
