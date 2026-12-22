@@ -151,7 +151,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const [tapper] = useState(() => createTapper((body) => sendTap(body, aboutTap.current(body)), { onSaved: (res) => writeSavedTags(qc, res.saved) }));
   // The wall is re-read every 10 seconds, except while something is open or being picked: the list mustn't move under a tap.
   const wallKind = useWallKind(slug, wallId);
-  const still = entry === null && !tagging && !selecting && !editingSet && statusFor === null && !menuAt !== null && !filtering && stripBy === null && cardMenu === null && !deleting;
+  const still = entry === null && !tagging && !selecting && !editingSet && statusFor === null && menuAt === null && !filtering && stripBy === null && cardMenu === null && !deleting;
   const wall = useSetterWall(wallId, set, { poll: still });
   const { kind, shown } = shownOf(wall.data, set);
   const shownClimbs = useWithWaiting(shown?.climbs ?? []);
