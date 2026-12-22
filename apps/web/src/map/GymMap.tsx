@@ -747,8 +747,9 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (stageA.current) stageA.current.style.transform = committed && baseView ? stageTransform(committed, baseView) : STAGE_REST;
     if (stageB.current) stageB.current.style.transform = STAGE_REST;
     unscaleLift(1);
+    // Opacity alone: shown by `visibility`, every copied node was restyled inside this commit (a 66-73 ms task on a phone at 4x; 52-59 this way).
     for (const g of [ghostA.current, ghostB.current]) {
-      if (g?.firstChild) g.animate([{ visibility: 'visible', opacity: 1 }, { visibility: 'visible', opacity: 0 }], { duration: GLIDE_MS, easing: 'ease-out' }).onfinish = () => g.replaceChildren();
+      if (g?.firstChild) g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: GLIDE_MS, easing: 'ease-out' }).onfinish = () => g.replaceChildren();
     }
   }, [committed, baseView]);
   // After every render: the overlay's anchors are read afresh, and a settle glides it from where it was to its new layout.
@@ -1482,7 +1483,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
               </g>
             </svg>
           </div>
-          <div ref={ghostA} aria-hidden="true" className="pointer-events-none invisible absolute inset-0 overflow-hidden bg-bg" />
+          <div ref={ghostA} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-bg opacity-0" />
           <div ref={stageB} data-stage className="pointer-events-none absolute inset-0 origin-top-left will-change-transform">
             {/* Focus: everything but the lifted wall and the climb's chip falls back under a scrim. */}
             <div data-focus-scrim aria-hidden="true" className="absolute inset-0 bg-bg transition-opacity duration-200" style={{ opacity: focusIndex >= 0 ? 0.72 : 0 }} />
@@ -1530,7 +1531,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
               </g>
             </svg>
             </div>
-            <div ref={ghostB} aria-hidden="true" className="invisible absolute inset-0" />
+            <div ref={ghostB} aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-0" />
             <Callouts labels={climbTile ? labels.filter((l) => l.id !== selectedWallId) : labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
