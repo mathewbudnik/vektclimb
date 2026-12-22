@@ -98,7 +98,7 @@ Answer yes or no for each screen, at 390 px wide. Any "no" is a bug to fix or a 
 5. Does wall colour appear only on ticks, stars, checks, the grabber and icons?
 6. Is every button, chip, tab and icon button from the kit (`GlassButton`, `GlassTile`, `.vekt-cta`, `SheetHeadButton`), not drawn on the screen?
 7. Are button heights 48 (main), 44 (ordinary) or 40 (chip), and shapes round or pill only?
-8. Does glass sit on controls only, flat (0.07, no lift) inside sheets and menus?
+8. Does glass sit on controls only, and is it a plain fill (white 0.1, no blur, no rim, no lift) inside sheets, menus and setter pages?
 9. Does each control tip toward the finger on press and spring back, and does reduced motion drop the lean?
 10. Are lists `SheetRows`, with no wall of pills and no card inside a card?
 11. Are all icons Remix Line, with Fill only on the active tab, and no emoji?
