@@ -44,9 +44,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>VEKT opens the camera when you add a photo or video of a climb or a wall.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>VEKT checks you're at the gym when you check in, so your sends count for territory.</string>
+	<string>VEKT checks you're at the gym when you check in or log a send, so your sends count for territory. The position is saved with the send.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>VEKT checks you're at the gym when you check in, so your sends count for territory.</string>
+	<string>VEKT checks you're at the gym when you check in or log a send, so your sends count for territory. The position is saved with the send.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>VEKT records sound when you film a video of a climb.</string>
 	<key>UIApplicationSceneManifest</key>
