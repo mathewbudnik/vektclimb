@@ -66,11 +66,8 @@ const PrivacyScreen = lazyRouteComponent(() => import('./legal/Legal'), 'Privacy
 const TermsScreen = lazyRouteComponent(() => import('./legal/Legal'), 'TermsScreen');
 const AgreeScreen = lazyRouteComponent(() => import('./legal/Legal'), 'AgreeScreen');
 
-const LazyMasteryProtoScreen = lazy(() => import('./screens/MasteryProto').then((m) => ({ default: m.MasteryProtoScreen })));
-
-// Lab prototypes: throwaway full-screen experiments, outside the app's shell.
-const WorldLabScreen = lazyRouteComponent(() => import('./lab/world/World'), 'WorldScreen');
-const HalftoneMapLabScreen = lazyRouteComponent(() => import('./lab/halftone-map/HalftoneMap'), 'HalftoneMapScreen');
+// Dev only, like their routes: the import sits behind the same check, so a live build drops the prototype's chunk.
+const LazyMasteryProtoScreen = import.meta.env.DEV ? lazy(() => import('./screens/MasteryProto').then((m) => ({ default: m.MasteryProtoScreen }))) : () => null;
 
 // Dev-only previews: /lab/preview/<name> renders the default export of lab/preview/<name>.tsx (stills for screenshots).
 const PREVIEWS: Record<string, () => Promise<{ default: ComponentType }>> = import.meta.env.DEV ? import.meta.glob<{ default: ComponentType }>('./lab/preview/*.tsx') : {};
@@ -92,7 +89,7 @@ function LabPreviewRoute() {
   );
 }
 
-const LazyDnaSpikeScreen = lazy(() => import('./screens/DnaSpike').then((m) => ({ default: m.DnaSpikeScreen })));
+const LazyDnaSpikeScreen = import.meta.env.DEV ? lazy(() => import('./screens/DnaSpike').then((m) => ({ default: m.DnaSpikeScreen }))) : () => null;
 
 function DnaSpikeRoute() {
   return (
@@ -350,8 +347,13 @@ const routeTree = rootRoute.addChildren([
   // Dev-only prototype gate; not shipped in production builds.
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/mastery-proto', component: MasteryProtoRoute })] : []),
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/dna-spike', component: DnaSpikeRoute })] : []),
-  createRoute({ getParentRoute: () => rootRoute, path: '/lab/world', component: WorldLabScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/lab/halftone-map', component: HalftoneMapLabScreen }),
+  // Lab prototypes: throwaway full-screen experiments, outside the app's shell. Dev only, imports included.
+  ...(import.meta.env.DEV
+    ? [
+        createRoute({ getParentRoute: () => rootRoute, path: '/lab/world', component: lazyRouteComponent(() => import('./lab/world/World'), 'WorldScreen') }),
+        createRoute({ getParentRoute: () => rootRoute, path: '/lab/halftone-map', component: lazyRouteComponent(() => import('./lab/halftone-map/HalftoneMap'), 'HalftoneMapScreen') }),
+      ]
+    : []),
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/lab/preview/$name', component: LabPreviewRoute })] : []),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/welcome', component: WelcomeScreen }),
