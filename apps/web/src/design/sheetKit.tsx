@@ -72,7 +72,7 @@
 //   .type-label    13/1.25, 600             tile and button labels
 //   .type-caption  12/1.3, 400              stat keys, small notes
 import { useMotionValue, usePresence, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { FootContext } from './foot';
 import { haptics } from './haptics';
 import { pressedAttr, usePress } from './press';
@@ -136,6 +136,13 @@ export function GlassTile({ name, onTap, onHold, fill, label, forced, className,
 
 const slide = (y: number) => ({ transform: `translateY(${y}px)` });
 
+/** The window's height, kept up to date as the window is resized or the phone turned (844 in a static render). */
+const onResize = (then: () => void) => {
+  window.addEventListener('resize', then);
+  return () => window.removeEventListener('resize', then);
+};
+const windowHeight = () => window.innerHeight;
+
 /** The sheet's title: its header's data-sheet-title, else the header's h2. */
 const sheetTitle = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-sheet-handle] [data-sheet-title], [data-sheet-handle] h2');
 
@@ -150,7 +157,7 @@ export type GlassSheetProps = {
 };
 
 export function GlassSheet({ name, detent, setDetent, onClose, header, accent, children }: GlassSheetProps) {
-  const vh = typeof window === 'undefined' ? 844 : window.innerHeight;
+  const vh = useSyncExternalStore(onResize, windowHeight, () => 844);
   const full = vh * DETENT_FRACTION.full;
   const y = useMotionValue(full);
   const root = useRef<HTMLElement>(null);
