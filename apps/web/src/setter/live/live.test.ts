@@ -9,11 +9,24 @@ vi.mock('../api', async (orig) => {
   return { ...real, call: vi.fn(async (method: string, path: string, body?: unknown) => (calls.push({ method, path, body }), answer(method, path, body))) };
 });
 
+// The iOS push plugin: registering answers with a token, and the test sees which listeners are still on.
+const listening = new Set<string>();
+vi.mock('@capacitor/push-notifications', () => {
+  const handlers = new Map<string, (x: unknown) => void>();
+  return {
+    PushNotifications: {
+      requestPermissions: async () => ({ receive: 'granted' }),
+      addListener: async (name: string, fn: (x: unknown) => void) => (handlers.set(name, fn), listening.add(name), { remove: async () => void listening.delete(name) }),
+      register: async () => handlers.get('registration')?.({ value: 'abc123' }),
+    },
+  };
+});
+
 const { SetterError } = await import('../api');
 const { dismiss, isNoConnection, memoryStore, replay, sendOrQueue, setStore, withWaiting } = await import('./offlineQueue');
 const { badgeText } = await import('./Bell');
 const { ago } = await import('./NoticesSheet');
-const { deviceLine } = await import('./PushSettings');
+const { deviceLine, turnOffNative, turnOnNative } = await import('./PushSettings');
 const { failedLine, waitingLine } = await import('./OfflineBar');
 const { keeps, NO_FILTER } = await import('../board/filter');
 const { latestUnread, LIVE_KEYS } = await import('../apiLive');
@@ -243,5 +256,22 @@ describe('small helpers', () => {
     expect(keeps(f({ unfinished: true }), c('a', 'red', 4))).toBe(true);
     expect(keeps(f({ unfinished: true }), c('a', 'red', 5))).toBe(false);
     expect(keeps(f({ unfinished: true, setter: 'a' }), c('b', 'red', 1))).toBe(false);
+  });
+});
+
+describe('setter push in the iOS app', () => {
+  it('turning off sends the token it was turned on with, and no listener is left behind', async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    answer = async () => ({ off: [], devices: 1, webKey: null });
+    await turnOnNative();
+    expect(calls.at(-1)).toEqual({ method: 'POST', path: '/push/native', body: { token: 'abc123' } });
+    await Promise.resolve();
+    expect(listening.size).toBe(0);
+    answer = async () => ({ off: [], devices: 0, webKey: null });
+    await turnOffNative();
+    expect(calls.at(-1)).toEqual({ method: 'POST', path: '/push/unsubscribe', body: { token: 'abc123' } });
+    vi.unstubAllGlobals();
+    answer = async () => ({});
   });
 });
