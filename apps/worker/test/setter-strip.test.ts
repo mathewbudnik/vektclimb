@@ -70,6 +70,22 @@ describe('delete', () => {
   });
 });
 
+describe('a past set', () => {
+  it('refuses to strip or delete its climbs', async () => {
+    const w = await wall();
+    f.db.exec(`update setter_sets set status = 'past', ended_at = ${NOW} where id = '${w.current.id}'`);
+    const [a, b] = w.current.climbs.map((c: { id: string }) => c.id);
+    const strip = await f.call('POST', '/api/setter/climbs/strip', { ids: [a] }, cookie);
+    expect(strip.status).toBe(409);
+    expect(await strip.json()).toEqual({ error: 'not_editable' });
+    expect((await f.call('POST', '/api/setter/climbs/strip', { setId: w.current.id, tags: ['holds-crimp'] }, cookie)).status).toBe(409);
+    const del = await f.call('DELETE', `/api/setter/climbs/${b}`, undefined, cookie);
+    expect(del.status).toBe(409);
+    expect(f.db.prepare('select count(*) as n from setter_climbs where stripped_at is not null or deleted_at is not null').get()).toEqual({ n: 0 });
+    expect(f.db.prepare('select count(*) as n from climbs where removed_at is not null').get()).toEqual({ n: 0 });
+  });
+});
+
 describe('assignment', () => {
   it('lists the sets on a day with their climbs', async () => {
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(NOW));
