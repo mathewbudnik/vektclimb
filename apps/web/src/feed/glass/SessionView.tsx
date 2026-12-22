@@ -20,7 +20,7 @@ import { whenLabel } from '../../log/LogWhenPicker';
 import { HIDDEN_NAME } from '../../safety/useNameFor';
 import { ApiError, useMe } from '../../session';
 import { deleteAscent, editAscent, editBody, failureLine, refreshAfterAscentChange, whenOf, whereToAfter, type AscentChange } from '../../sessions/ascentApi';
-import { addComment, commentActions, commentError, removeComment, type CommentAction } from '../../sessions/Comments';
+import { addComment, commentActions, commentError, type CommentAction } from '../../sessions/Comments';
 import { duration } from '../../sessions/SessionPage';
 import { climbTryNote, deleteNote } from '../../sessions/sessionCopy';
 import { NOT_SCORED } from '../../sessions/SessionsSection';
@@ -456,26 +456,17 @@ function Composer({ sessionId }: { sessionId: string }) {
 }
 
 function SessionComments({ detail, now, onSafety }: { detail: SessionDetail; now: number; onSafety: (s: Safety) => void }) {
-  const qc = useQueryClient();
   const [menu, setMenu] = useState<{ comment: SessionComment; from: Box; el: HTMLElement } | null>(null);
-  const [error, setError] = useState('');
   const n = detail.comments.length;
   const closeMenu = () => {
     menu?.el.focus({ preventScroll: true });
     setMenu(null);
   };
 
-  async function pick(comment: SessionComment, what: CommentAction) {
+  function pick(comment: SessionComment, what: CommentAction) {
     closeMenu();
-    if (what === 'Delete') {
-      setError('');
-      try {
-        await removeComment(qc, detail.id, comment.id);
-      } catch {
-        setError('Not deleted. Try again.');
-      }
-      return;
-    }
+    // Your comment goes only after a page that asks, as on a climb (climbsheet/pages.tsx CommentDelete).
+    if (what === 'Delete') return onSafety({ kind: 'comment', id: comment.id, name: comment.author.name, step: 'delete', body: comment.body, sessionId: detail.id });
     if (what === 'Report comment') onSafety({ kind: 'comment', id: comment.id, name: comment.author.name, step: 'report' });
     else onSafety({ kind: 'player', id: comment.author.userId, name: comment.author.name, step: what === 'Block' ? 'block' : 'report' });
   }
@@ -490,11 +481,6 @@ function SessionComments({ detail, now, onSafety }: { detail: SessionDetail; now
           ))}
         </SheetRows>
       )}
-      {error && (
-        <p role="alert" className="px-5 pt-2 text-[13px]">
-          {error}
-        </p>
-      )}
       {detail.private ? <Quiet>Private sessions take no comments.</Quiet> : <Composer sessionId={detail.id} />}
       <AnimatePresence>
         {menu && (
@@ -505,7 +491,7 @@ function SessionComments({ detail, now, onSafety }: { detail: SessionDetail; now
               groups={[commentActions(menu.comment, detail.own).map((a) => ({ id: a, label: a }))]}
               kind="menu"
               align="right"
-              onPick={(a) => void pick(menu.comment, a as CommentAction)}
+              onPick={(a) => pick(menu.comment, a as CommentAction)}
               onClose={closeMenu}
             />
           </span>

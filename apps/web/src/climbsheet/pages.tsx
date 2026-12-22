@@ -240,6 +240,11 @@ export function CommentStepPage({ climbId, comment, step, onDone, onStep }: { cl
 // ----- delete your comment -----
 
 function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread: Thread; onDone: () => void }) {
+  return <CommentDelete body={comment.body} remove={() => thread.remove(comment.id)} onDone={onDone} />;
+}
+
+/** Deleting your comment, asked first: the comment quoted, a red Delete and Keep. The climb sheet's and the session's. */
+export function CommentDelete({ body, remove: removeIt, onDone }: { body: string; remove: () => Promise<unknown>; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function remove() {
@@ -247,7 +252,7 @@ function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread
     setBusy(true);
     setError('');
     try {
-      await thread.remove(comment.id);
+      await removeIt();
       haptic('commit');
       onDone();
     } catch {
@@ -258,7 +263,7 @@ function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread
   return (
     <div data-comment-confirm className="px-5 pt-1">
       <p className={QUIET}>This can’t be undone.</p>
-      <p className="mt-3 rounded-[14px] bg-white/[0.06] px-4 py-3 text-[15px] leading-[1.4] break-words whitespace-pre-line">{comment.body}</p>
+      <p className="mt-3 rounded-[14px] bg-white/[0.06] px-4 py-3 text-[15px] leading-[1.4] break-words whitespace-pre-line">{body}</p>
       {error && (
         <p role="alert" className="mt-2 text-[15px]">
           {error}
