@@ -34,7 +34,7 @@ jobs:
     outputs:
       web: ${{ steps.m.outputs.web }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - name: Check setup and target
         env: { U: "${{ inputs.web_url }}" }
@@ -60,13 +60,13 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.web) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }   # no token in .git/config: the agent reads text the site wrote
       - name: Tools (Playwright with WebKit and Chromium, Claude Code)
         run: |
           python3 -m pip install -q playwright==1.58.0 pillow
           python3 -m playwright install --with-deps webkit chromium > /dev/null
-          npm install -g --silent @anthropic-ai/claude-code
+          npm install -g --silent @anthropic-ai/claude-code@2.1.354   # pinned: this job holds the Claude token and the staging passcode
       - name: Sign-in note for the agent
         env: { PASSCODE: "${{ secrets.STAGING_PASSCODE }}" }
         run: |
@@ -98,7 +98,8 @@ jobs:
           git checkout -- scripts results_public.pem
       - name: Encrypt results
         if: always()
-        run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"
-      - uses: actions/upload-artifact@v4
+        env: { PERSONA: "${{ matrix.persona }}" }
+        run: bash scripts/encrypt_results.sh "$PERSONA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: "results-${{ matrix.persona }}", path: tools/agent-testers/results.enc/, retention-days: 14 }
