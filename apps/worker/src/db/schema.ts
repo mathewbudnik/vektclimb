@@ -383,7 +383,7 @@ export const xpLedger = sqliteTable(
     refId: text('ref_id').notNull(), // ascent id, bank_event id or podium key
     createdAt: integer('created_at').notNull(),
   },
-  (t) => [index('xp_ledger_user_idx').on(t.userId), index('xp_ledger_gym_time_idx').on(t.gymId, t.createdAt)],
+  (t) => [index('xp_ledger_user_idx').on(t.userId), index('xp_ledger_gym_time_idx').on(t.gymId, t.createdAt), index('xp_ledger_ref_idx').on(t.refId, t.kind)],
 );
 
 /** A gym's weekly bounties (territory bounties spec). `rewardXp` of a sealed climb bounty is drawn at week open. */
