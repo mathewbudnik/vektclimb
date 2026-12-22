@@ -1094,4 +1094,36 @@ describe('GymRoom live sockets: per-address cap (sec-routes-5)', () => {
     const res = await r.fetch(upgrade('203.0.113.9'));
     expect(res.status).toBe(503);
   });
+
+  it('upgrades that arrive together while the room loads cannot pass the cap together', async () => {
+    const mine = Array.from({ length: 99 }, () => new FakeSocket());
+    const acceptWebSocket = vi.fn((ws: unknown, tags: string[]) => {
+      sockets.push(ws as FakeSocket);
+      if (tags[0] === 'ip:203.0.113.9') mine.push(ws as FakeSocket);
+    });
+    const r = new GymRoom(
+      {
+        id: { name: 'sst' }, storage, acceptWebSocket, setWebSocketAutoResponse: () => {},
+        getWebSockets: (tag?: string) => (tag === 'ip:203.0.113.9' ? mine : sockets),
+      } as unknown as DurableObjectState,
+      { DB: d1(db) } as Env,
+    );
+    const slow = r as unknown as { loadContext: () => Promise<unknown> };
+    const loadContext = slow.loadContext.bind(r);
+    vi.spyOn(slow, 'loadContext').mockImplementation(async () => {
+      await new Promise((ok) => setTimeout(ok, 5));
+      return loadContext();
+    });
+    vi.stubGlobal('WebSocketPair', class { 0 = new FakeSocket(); 1 = new FakeSocket(); });
+    vi.stubGlobal('WebSocketRequestResponsePair', class {});
+    try {
+      // Node's Response refuses status 101, so an accepted upgrade rejects here; the accept count is what matters.
+      const results = await Promise.allSettled([r.fetch(upgrade('203.0.113.9')), r.fetch(upgrade('203.0.113.9'))]);
+      expect(acceptWebSocket).toHaveBeenCalledTimes(1);
+      expect(results.filter((x) => x.status === 'fulfilled' && x.value.status === 503)).toHaveLength(1);
+      expect(mine).toHaveLength(100);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -886,15 +886,18 @@ export class GymRoom extends DurableObject<Env> {
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
     const state = this.ctx as DurableObjectState;
-    if (state.getWebSockets().length >= MAX_SOCKETS) return new Response('too many connections', { status: 503 });
     const ip = req.headers.get('x-client-ip');
     const tags = ip ? [`ip:${ip}`] : [];
-    if (ip && state.getWebSockets(tags[0]).length >= MAX_SOCKETS_PER_IP) return new Response('too many connections', { status: 503 });
+    const full = () =>
+      state.getWebSockets().length >= MAX_SOCKETS || (!!ip && state.getWebSockets(tags[0]).length >= MAX_SOCKETS_PER_IP);
+    if (full()) return new Response('too many connections', { status: 503 });
     const snapshot = await this.serial(async () => {
       await this.bind(req.headers.get('x-gym-slug') ?? undefined);
       await this.load();
       return JSON.stringify(this.snapshot());
     });
+    // Again with no await before the accept: upgrades that arrive while a cold room loads all passed the check above.
+    if (full()) return new Response('too many connections', { status: 503 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     state.acceptWebSocket(server, tags);
