@@ -24,6 +24,28 @@ export function commentErrorFor(e: unknown): string {
 export const sessionCommentError = (e: unknown): string =>
   e instanceof ApiError && e.status >= 400 && e.status < 500 ? commentErrorFor(e) : 'Couldn’t post. Try again.';
 
+/** Ids of comments not yet known to have posted, by place and text. */
+const unposted = new Map<string, string>();
+
+/**
+ * Posts with the client's own id for the comment (CommentBodySchema.id): the same text to the same place (`target`)
+ * keeps its id until it posts, so a retry whose answer was lost posts once (the server answers 200 with the stored
+ * comment). A 409 duplicate_id means the id is spent (that comment is gone): it is dropped, so the next try posts afresh.
+ */
+export async function withCommentId<T>(target: string, body: string, post: (id: string) => Promise<T>): Promise<T> {
+  const key = `${target}\n${body.trim()}`;
+  let id = unposted.get(key);
+  if (!id) unposted.set(key, (id = crypto.randomUUID()));
+  try {
+    const posted = await post(id);
+    unposted.delete(key);
+    return posted;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 409 && e.code === 'duplicate_id') unposted.delete(key);
+    throw e;
+  }
+}
+
 /** What the list shows when it can't load: no retry for an unfinished profile (retrying changes nothing). */
 export function loadErrorLine(e: unknown): { text: string; retry: boolean } {
   if (e instanceof ApiError && e.status === 403 && e.code === 'profile_incomplete') return { text: 'Finish your profile to see comments.', retry: false };

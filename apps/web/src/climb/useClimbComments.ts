@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ClimbCommentSchema, ClimbCommentsPageSchema, type ClimbComment, type ClimbCommentsPage } from '@vekt/shared';
 import { useRef } from 'react';
 import { ApiError } from '../session';
-import { nextCursorOf, postedInto, removedFrom, rowsOf, singleFlight, type CommentPages } from './comments';
+import { nextCursorOf, postedInto, removedFrom, rowsOf, singleFlight, withCommentId, type CommentPages } from './comments';
 
 export const climbCommentsKey = (climbId: string) => ['climb-comments', climbId] as const;
 const base = (climbId: string) => `/api/climbs/${encodeURIComponent(climbId)}/comments`;
@@ -16,16 +16,18 @@ export async function fetchCommentsPage(climbId: string, cursor: string): Promis
   return ClimbCommentsPageSchema.parse(json);
 }
 
-export async function postClimbComment(climbId: string, body: string): Promise<ClimbComment> {
-  const res = await fetch(base(climbId), {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ body }),
+export function postClimbComment(climbId: string, body: string): Promise<ClimbComment> {
+  return withCommentId(`climb:${climbId}`, body, async (id) => {
+    const res = await fetch(base(climbId), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id, body }),
+    });
+    const json: unknown = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, (json as { error?: string }).error ?? 'failed');
+    return ClimbCommentSchema.parse(json);
   });
-  const json: unknown = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, (json as { error?: string }).error ?? 'failed');
-  return ClimbCommentSchema.parse(json);
 }
 
 export async function deleteClimbComment(id: string): Promise<void> {

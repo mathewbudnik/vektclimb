@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ClimbComment, ClimbCommentsPage } from '@vekt/shared';
 import { ApiError } from '../session';
 import {
@@ -17,6 +17,7 @@ import {
   removedFrom,
   rowsOf,
   singleFlight,
+  withCommentId,
   type CommentPages,
 } from './comments';
 
@@ -141,5 +142,35 @@ describe('singleFlight', () => {
     expect(f.start()).toBe(false);
     f.end();
     expect(f.start()).toBe(true);
+  });
+});
+
+describe('withCommentId: the client id a comment post carries (CommentBodySchema.id)', () => {
+  const fail = (e: unknown) => async () => {
+    throw e;
+  };
+  it('keeps the id across retries of the same text to the same place, and mints a new one once it posted', async () => {
+    const seen: string[] = [];
+    const take = (id: string) => (seen.push(id), Promise.resolve(id));
+    await withCommentId('climb:a', 'hi', (id) => (seen.push(id), fail(new TypeError('offline'))())).catch(() => {});
+    await withCommentId('climb:a', ' hi ', take);
+    await withCommentId('climb:a', 'hi', take);
+    expect(seen[1]).toBe(seen[0]);
+    expect(seen[2]).not.toBe(seen[1]);
+  });
+  it('another text or another place gets its own id', async () => {
+    const seen: string[] = [];
+    const lost = (id: string) => (seen.push(id), fail(new TypeError('offline'))());
+    await withCommentId('climb:b', 'one', lost).catch(() => {});
+    await withCommentId('climb:b', 'two', lost).catch(() => {});
+    await withCommentId('session:b', 'one', lost).catch(() => {});
+    expect(new Set(seen).size).toBe(3);
+  });
+  it('a 409 duplicate_id drops the id (it is spent) and says so, so the next try posts afresh', async () => {
+    const post = vi.fn((_id: string): Promise<never> => Promise.reject(new ApiError(409, 'duplicate_id')));
+    await expect(withCommentId('climb:c', 'x', post)).rejects.toBeInstanceOf(ApiError);
+    await withCommentId('climb:c', 'x', post).catch(() => {});
+    expect(post.mock.calls[1]![0]).not.toBe(post.mock.calls[0]![0]);
+    expect(commentErrorFor(new ApiError(409, 'duplicate_id'))).toBe(CONNECTION_LINE);
   });
 });
