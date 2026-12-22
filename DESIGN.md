@@ -45,7 +45,7 @@ The one look every screen is built to, climber and setter, signed in and signed 
 - Red `--red` is for rivals and errors.
 
 **Type**
-- Family: Bricolage Grotesque, normal width, everywhere (`--font-sans`). Numbers are tabular.
+- Family: Bricolage Grotesque, normal width, everywhere (`--font-sans`). Numbers are tabular. The website and the apps bundle the font (`@fontsource-variable/bricolage-grotesque`, imported in `native/fonts.ts`); nothing loads it from Google Fonts, so first paint never waits on another site.
 - Scale: `.type-title` 22 / 800 (28 until 2026-12-20, so a title fits beside its buttons), `.type-number` 44 / 800 (big numbers on You), `.type-body` 16 / 400, `.type-label` 13 / 600, `.type-caption` 12 / 400. Row text is 15 and 17 for stat values.
 - Titles and big numbers are 800. Everything else is 400 to 600.
 - Words on buttons, tabs and selects are 500, set once in `glass.css`. A button that is a heading (`font-[800]`) keeps its weight.
