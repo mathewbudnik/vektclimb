@@ -41,7 +41,7 @@ import { PushedHead } from '../feed/glass/parts';
 import { SafetyBody, safetyHead, type Safety } from '../feed/glass/SafetyPage';
 import { SessionBody, SessionHead } from '../feed/glass/SessionView';
 import { ProfileBody, ProfileHeader } from '../you/ProfilePage';
-import { fillFor, KIT_ACCENT, ON_ACCENT } from './zoneTint';
+import { fillFor, KIT_ACCENT, onFill } from './zoneTint';
 
 /** A page pushed inside the sheet. */
 export type Sub =
@@ -461,7 +461,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
               onHold={onLogHold}
               forced={menu?.kind === 'log' ? 'down' : undefined}
               className="type-label flex h-[60px] flex-col items-center justify-center gap-1 rounded-[16px]"
-              style={{ background: accent, color: ON_ACCENT }}
+              style={{ background: accent, color: onFill(accent) }}
             >
               <motion.span key={logLabel} className="grid place-items-center" initial={still ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={POP_CURVE}>
                 <RemixIcon name={flashed ? 'flashlight' : 'check'} className="size-[22px]" />

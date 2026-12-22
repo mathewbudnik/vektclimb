@@ -3,7 +3,7 @@ import type { GymPayload } from '@vekt/shared';
 import { shownGym } from '../map/model';
 import { wallTops } from '../map/wallTops';
 import fixture from '../../e2e/fixtures/sst-gym.json';
-import { fillFor, KIT_ACCENT, zoneAccent } from './zoneTint';
+import { fillFor, KIT_ACCENT, ON_ACCENT, onFill, zoneAccent } from './zoneTint';
 
 const TURQUOISE = '#79C1B4';
 const SKY = '#7FBAD9';
@@ -45,5 +45,12 @@ describe('fillFor', () => {
   it("is the zone's accent, else the kit's own fill", () => {
     expect(fillFor('sst', 'Pearl Starboard')).toBe(PEARL);
     expect(fillFor('memorial', 'Zone 3')).toBe(KIT_ACCENT);
+  });
+});
+
+describe('onFill', () => {
+  it("is the kit's own ink on the kit's pink, and the near-black on a wall's colour", () => {
+    expect(onFill(KIT_ACCENT)).toBe('var(--on-select)');
+    expect(onFill(PEARL)).toBe(ON_ACCENT);
   });
 });
