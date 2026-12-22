@@ -989,7 +989,8 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       <div aria-hidden className="w-2 shrink-0" />
     </div>
   );
-  const colorW = desktop ? 52 : Math.min(44, Math.floor(352 / Math.max(1, colors.length)));
+  // On a phone the row fits the screen less 8 px a side and the bar's 22 px of ends; a screen wider than 390 px sizes as 390 does.
+  const colorW = desktop ? 52 : Math.min(44, Math.floor((Math.min(innerWidth, 390) - 38) / Math.max(1, colors.length)));
   const dotW = Math.min(33, colorW - 10);
   const dot = (hex: string) => <span data-keep className="block rounded-full" style={{ width: dotW, height: dotW, background: holdLook(hex).background, boxShadow: `inset 0 0 0 1px ${holdLook(hex).edge}` }} />;
   const colorRow = <LensRow kind="colors" barClass="vekt-glass g6-nav" height={ROW_H} pad={11} itemW={colorW} selected={lit?.colorId ?? null} items={colors.map((c) => ({ key: c.id, label: c.name, face: dot(c.hex) }))} onPick={(id) => put({ colorId: id })} />;
