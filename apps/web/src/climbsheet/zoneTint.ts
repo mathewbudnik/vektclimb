@@ -1,6 +1,8 @@
 // A zone's colour on the glass screens (owner 2026-12-14): the wall's colour family at the dark map's medium accent, the
 // same lookup map/wallTops.ts colours the wall tops with. Silver Street: Comp Wall, Geo and Arch turquoise, Hummingbird
 // and Wave Wall sky, Pearl pearl. The climb sheet's filled tile, the zone card's dot and the radial flick read it.
+// The climb sheet's 60 px Log a send tile in its wall colour is the one written exception to the pink main action (D29,
+// owner 2026-12-14); the tile row is its own pattern, not the 48 px button.
 import { accentFor, familyOfZone, isGymSlug, plasticName } from '@vekt/shared';
 
 /** The glass kit's own fill (design/sheet.css .vekt-glass-fill), for a wall whose colours have not been given (Memorial). */
