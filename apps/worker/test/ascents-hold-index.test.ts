@@ -16,3 +16,15 @@ describe("the gym room's 15-minute hold reads (be-data-5)", () => {
     }
   });
 });
+
+describe("the gym room's live-set ascent read (be-perf-7)", () => {
+  it("starts from the gym's live sets, not from every ascent the gym has had", () => {
+    const db = migratedDb();
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/gym-room.ts'), 'utf8');
+    const sql = /`(SELECT a\.id, a\.user_id[^`]*FROM walls w CROSS JOIN sets s[^`]*)`/.exec(src)?.[1];
+    expect(sql).toBeDefined();
+    const plan = (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all('sst', 1) as { detail: string }[]).map((p) => p.detail).join('\n');
+    expect(plan).toMatch(/SEARCH s USING INDEX sets_wall_idx/);
+    expect(plan).toMatch(/SEARCH a USING INDEX ascents_gym_set_idx \(gym_id=\? AND set_id=\?\)/);
+  });
+});

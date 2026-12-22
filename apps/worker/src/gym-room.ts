@@ -199,10 +199,11 @@ export class GymRoom extends DurableObject<Env> {
         .all<{ id: string; wall_id: string; set_id: string; grade_numeric: number; spatial_index: number; hold_color: string; style_tags_json: string; removed_at: number | null }>(),
       db
         .prepare(
+          // CROSS JOIN keeps this order: the gym's live sets first, then their ascents, never every ascent the gym has had.
           `SELECT a.id, a.user_id, a.climb_id, a.wall_id, a.set_id, a.tier_at_send, a.is_flash, a.is_repeat, a.effective_at
-           FROM ascents a JOIN sets s ON s.id = a.set_id
-           WHERE a.gym_id = ? AND s.status IN ('turf', 'fresh') AND s.ended_at IS NULL
-             AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)`,
+           FROM walls w CROSS JOIN sets s ON s.wall_id = w.id CROSS JOIN ascents a ON a.set_id = s.id
+           WHERE w.gym_id = ?1 AND a.gym_id = ?1 AND s.status IN ('turf', 'fresh') AND s.ended_at IS NULL
+             AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?2)`,
         )
         .bind(gym.id, now)
         .all<{ id: string; user_id: string; climb_id: string; wall_id: string; set_id: string; tier_at_send: Tier; is_flash: number; is_repeat: number; effective_at: number }>(),
