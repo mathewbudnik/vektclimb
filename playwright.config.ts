@@ -3,6 +3,8 @@ import { defineConfig } from '@playwright/test';
 // e2e specs live next to the web app and run against a production build (`vite preview`).
 // Other worktrees run e2e too, so a server already on the port is another session's build: the run refuses to start
 // rather than test it. Pick a free port with E2E_PORT (and E2E_DEV_PORT, E2E_OLD_PORT); E2E_REUSE=1 reuses a server you started yourself.
+// Running one spec? Pass --project=mobile (or --project=old-mobile for a spec in OLD below): a bare run starts both
+// production builds, live and old.
 const port = Number(process.env.E2E_PORT ?? 4173);
 const devPort = Number(process.env.E2E_DEV_PORT ?? 5173);
 const oldPort = Number(process.env.E2E_OLD_PORT ?? port + 1);
@@ -37,7 +39,14 @@ const wide = { width: 1920, height: 1080 };
 const old = { testMatch: oldMatch, use: { baseURL: oldOrigin, storageState: start(oldOrigin) } };
 
 // A run that names only live projects (`npm run check`, the CI smoke) skips the old build.
-const named = process.argv.flatMap((a, i, all) => (a.startsWith('--project=') ? [a.slice(10)] : a === '--project' ? [all[i + 1] ?? ''] : []));
+// `--project=a`, and `--project a b` (every argument up to the next flag) both count.
+const named = process.argv.flatMap((a, i, all) => {
+  if (a.startsWith('--project=')) return [a.slice(10)];
+  if (a !== '--project') return [];
+  const rest = all.slice(i + 1);
+  const end = rest.findIndex((x) => x.startsWith('-'));
+  return rest.slice(0, end < 0 ? rest.length : end);
+});
 const wantOld = named.length === 0 || named.some((n) => n.startsWith('old') || n.startsWith('perf'));
 
 export default defineConfig({
