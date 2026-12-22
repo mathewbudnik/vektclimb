@@ -125,15 +125,11 @@ export function GlassMenu({
       const list = [...(root.current?.querySelectorAll<HTMLElement>('[data-menu-row]') ?? [])];
       if (!list.length) return;
       const at = list.indexOf(document.activeElement as HTMLElement);
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      // Tab steps as the arrows do: a radio menu's unpicked rows are out of the tab order, so the browser's Tab would leave it.
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab') {
         e.preventDefault();
-        list[(at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus();
-      }
-      if (e.key === 'Tab') {
-        const first = list[0]!;
-        const last = list[list.length - 1]!;
-        if (e.shiftKey && document.activeElement === first) (e.preventDefault(), last.focus());
-        else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first.focus());
+        const down = e.key === 'Tab' ? !e.shiftKey : e.key === 'ArrowDown';
+        list[(at + (down ? 1 : -1) + list.length) % list.length]?.focus();
       }
     };
     window.addEventListener('keydown', onKey);
