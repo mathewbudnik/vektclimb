@@ -274,7 +274,6 @@ test('the Climber DNA keeps its state across a pushed session and Back', async (
 });
 
 test('Escape steps back a page, leaves the DNA as it was, then winds the DNA up, then closes the sheet', async ({ page }) => {
-  await extrasOn(page);
   await setup(page);
   await page.goto('/you');
   await page.locator('[data-dna-helix]').click();
