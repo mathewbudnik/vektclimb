@@ -394,13 +394,19 @@ export function MapScreen() {
   const [mapCapture, setMapCapture] = useState<CaptureRun | null>(null);
   const perSend = payload?.gym.config.atTierPoints ?? 100;
   const userId = me.data?.profileComplete ? me.data.id : null;
+  // Sends queued on this phone (no signal) count as sent: the mark stays ticked once the climb sheet that logged one
+  // closes, and a hold-menu Flash on that climb is not filed as a flash.
+  const sentOrQueued = useMemo(() => {
+    const queued = [...queuedSent].filter(([, g]) => g === slug).map(([id]) => id);
+    return queued.length === 0 ? sent.data : new Set([...(sent.data ?? []), ...queued]);
+  }, [sent.data, queuedSent, slug]);
   const mapLog = useMapLog({
     gym: slug,
     userId,
     signedIn,
     gameOn,
     perSend,
-    sentIds: sent.data,
+    sentIds: sentOrQueued,
     onSettled,
     onOutcome: (climb, outcome) => {
       const run = captureRun(climb, outcome, { gameOn, me: userId, perSend });
@@ -490,11 +496,9 @@ export function MapScreen() {
   }, []);
   const lastOverlay = useRef<MapOverlay | null>(null);
   const sentOnMap = useMemo(() => {
-    // Sends queued on this phone (no signal) count too, so the mark stays ticked once the climb sheet that logged one closes.
-    const queued = [...queuedSent].filter(([, g]) => g === slug).map(([id]) => id);
-    if (mapLog.localSent.size === 0 && queued.length === 0) return sent.data;
-    return new Set([...(sent.data ?? []), ...mapLog.localSent, ...queued]);
-  }, [sent.data, mapLog.localSent, queuedSent, slug]);
+    if (mapLog.localSent.size === 0) return sentOrQueued;
+    return sentOrQueued ? new Set([...sentOrQueued, ...mapLog.localSent]) : mapLog.localSent;
+  }, [sentOrQueued, mapLog.localSent]);
   const dockRows = layerRows(Boolean(me.data), gameOn, mapLayers, sentOnMap?.size ?? 0);
   // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
   const [storedFilter, setFilter] = useClimbFilter(slug);
