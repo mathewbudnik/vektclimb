@@ -128,6 +128,8 @@
   --screen: rgb(234 165 64 / 0.2);
   --indigo: #EAA540;
   --on-accent: #1A1A1A;
+  --select: #EAA540;
+  --on-select: #1A1A1A;
   --accent-mark: #B87514;
   --bar: #EAA540;
   --ink-yours-text: #F0B45C;
@@ -138,6 +140,8 @@
   --screen: rgb(255 184 140 / 0.2);
   --indigo: #FFB88C;
   --on-accent: #1A1A1A;
+  --select: #FFB88C;
+  --on-select: #1A1A1A;
   --accent-mark: #DC7238; /* deeper than the fill: a toggle's white knob needs 3:1 on it */
   --bar: #FFB88C;
   --ink-yours-text: #FFC29B;
