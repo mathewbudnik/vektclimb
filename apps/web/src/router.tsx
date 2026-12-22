@@ -53,6 +53,10 @@ const SprayWallSavedScreen = lazyRouteComponent(() => import('./spray/SprayListP
 const SprayGymClimbsScreen = lazyRouteComponent(() => import('./spray/SprayGymPages'), 'GymClimbsScreen');
 const SprayGymListsScreen = lazyRouteComponent(() => import('./spray/SprayGymPages'), 'GymListsScreen');
 const SprayLeaderboardScreen = lazyRouteComponent(() => import('./spray/SprayGymPages'), 'GymLeaderboardScreen');
+// Map-first opens these paths as sheets over the map (mapfirst/routes.ts) and never draws their old page, so the route
+// holds none: a lazy page there is still fetched on each visit and intent preload. Read once at load; off, as before.
+const NoPage = () => null;
+const sheetPage = <C,>(page: C) => (mapFirstOn() ? NoPage : page);
 const ListsLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading your lists</p>;
 const ListLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading the list</p>;
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
@@ -298,19 +302,19 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/session/$id',
-    component: SessionScreen,
+    component: sheetPage(SessionScreen),
     validateSearch: (search: Record<string, unknown>): { comment?: true } =>
       search.comment === true || search.comment === 1 || search.comment === '1' || search.comment === 'true' ? { comment: true } : {},
   }),
   // One climber's page, opened from a name in the feed.
-  createRoute({ getParentRoute: () => rootRoute, path: '/climber/$id', component: ClimberScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/climber/$id', component: sheetPage(ClimberScreen) }),
   // One climb's page, opened from the wall sheet's rows.
-  createRoute({ getParentRoute: () => rootRoute, path: '/climb/$id', component: ClimbScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/inbox', component: InboxScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: ProjectsScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/lists', component: ListsScreen, pendingComponent: ListsLoading, pendingMs: 0 }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/lists/$id', component: ListPage, pendingComponent: ListLoading, pendingMs: 0 }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/gym/$slug', component: GymPageScreen, pendingComponent: GymPageLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/climb/$id', component: sheetPage(ClimbScreen) }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/inbox', component: sheetPage(InboxScreen) }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: sheetPage(ProjectsScreen) }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lists', component: sheetPage(ListsScreen), pendingComponent: ListsLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lists/$id', component: sheetPage(ListPage), pendingComponent: ListLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/gym/$slug', component: sheetPage(GymPageScreen), pendingComponent: GymPageLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId', component: SprayWallScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/holds', component: HoldEditorScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/new', component: ProblemNewScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
@@ -341,8 +345,8 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/gym/$slug/lists', component: SprayGymListsScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/gym/$slug/leaderboard', component: SprayLeaderboardScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: DeleteAccountScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: sheetPage(SettingsScreen) }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: sheetPage(DeleteAccountScreen) }),
   createRoute({ getParentRoute: () => rootRoute, path: '/restore', component: RestoreScreen }),
   // Dev-only prototype gate; not shipped in production builds.
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/mastery-proto', component: MasteryProtoRoute })] : []),
