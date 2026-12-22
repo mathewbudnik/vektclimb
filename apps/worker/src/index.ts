@@ -113,6 +113,8 @@ export type Env = {
   APNS_ENV?: string;
   /** The Plastic login the set sync reads with. A server secret, never in the repo. Unset turns the sync off. */
   PLASTIC_REFRESH_TOKEN?: string;
+  /** The commit this deploy was built from (`--var GIT_SHA:<sha>` at deploy), shown by /api/health. Unset: null. */
+  GIT_SHA?: string;
 };
 
 export { GymRoom };
@@ -127,7 +129,20 @@ app.use('/api/spray/photos/:id/hold-check', async (c, next) => {
 });
 app.use('/api/*', nativeCors, originCheck);
 
-app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
+// A deploy check: D1 must answer, and the live commit and newest applied migration are named.
+app.get('/api/health', async (c) => {
+  try {
+    await c.env.DB.prepare('SELECT 1').first();
+  } catch (e) {
+    console.error('health: D1 unreachable', e);
+    return c.json({ ok: false }, 503);
+  }
+  // wrangler's own migrations table; absent where migrations were applied another way (tests).
+  const migration = await c.env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1')
+    .first<string>('name')
+    .catch(() => null);
+  return c.json({ ok: true, version: pkg.version, commit: c.env.GIT_SHA ?? null, migration });
+});
 app.route('/api/gyms', gymRoutes);
 app.route('/api/gyms', leagueRoutes);
 app.route('/api/gyms', gymPageRoutes);
