@@ -216,6 +216,8 @@ export function GymSheetBody({ slug, go, onWall }: { slug: string; go: (href: st
       : null;
   const numbers: [string, string][] = gym.data ? [[String(gym.data.climbs.length), 'Climbs'], [String(walls.length), 'Walls'], ...(third ? [third] : [])] : [];
 
+  // Who is signed in could not be read (API down): the page query never runs, so it would load for good.
+  const meFailed = me.isError && !me.data;
   let pageBody: ReactNode;
   if (!known || page.data === null) pageBody = <Quiet>This gym isn't available.</Quiet>;
   else if ((!me.isPending && !me.isError && !ok) || signedOut(page.error))
@@ -227,13 +229,13 @@ export function GymSheetBody({ slug, go, onWall }: { slug: string; go: (href: st
         </SheetRows>
       </>
     );
-  else if (me.isPending || page.isPending) pageBody = <Quiet>Loading the gym page</Quiet>;
+  else if (me.isPending || (page.isPending && !meFailed)) pageBody = <Quiet>Loading the gym page</Quiet>;
   else if (page.isError || !page.data)
     pageBody = (
       <>
         <Quiet alert>Couldn't load the gym page.</Quiet>
         <SheetRows>
-          <SheetRow title="Try again" onTap={() => void page.refetch()} data="retry" />
+          <SheetRow title="Try again" onTap={() => void (meFailed ? me.refetch() : page.refetch())} data="retry" />
         </SheetRows>
       </>
     );

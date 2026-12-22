@@ -70,6 +70,15 @@ describe('GymPageView states', () => {
     expect(text(h)).toContain("Couldn't load the gym page.");
     expect(h).toContain('Try again');
   });
+  // API down: /api/me fails, so the page query never runs and the page sat on its loading line for good (vis-2).
+  it('error when who is signed in could not be read', () => {
+    me = { isPending: false, isError: true, data: undefined };
+    q = { ...ready(undefined), isPending: true };
+    const h = html();
+    expect(h).not.toContain('Loading the gym page');
+    expect(text(h)).toContain("Couldn't load the gym page.");
+    expect(h).toContain('Try again');
+  });
   it('missing (fetched null)', () => {
     q = ready(null);
     const h = html();
