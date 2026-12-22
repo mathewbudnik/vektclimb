@@ -5,8 +5,8 @@ tested against a fake Plastic only. `createWallSet` (the new-set path) has never
 real press should be one small wall with the owner watching. Needs migration 0080 on the remote D1 and a deploy, both
 with the owner's yes. The command-line sender is gone (one write path); the dry run stays.
 
-**The page** (`/setter/<gym>/plastic/<date>`, a "Send to Plastic" link under Publish day on the board, shown to owners
-only; the server answers 404 to anyone else). Per planned wall: the climbs that would go (colour, grade, with its dot
+**The page** (`/setter/<gym>/plastic/<date>`, a "Send to Plastic" row in the map board's ⋮ menu, shown to the owner
+only and only once the gym is run by VEKT; the server answers 404 to anyone else; see `docs/plan/setting-day.md`). Per planned wall: the climbs that would go (colour, grade, with its dot
 or not), what won't go and why, then how to send: **New set, after a full strip** (default; a pending set the owner
 publishes in Plastic, which replaces everything on that wall) or **Add to what's up now** (Plastic's +, up to 10, Not
 set beside what's there, with the before/after check). A confirm step, then "In Plastic, open Zone N and press
@@ -47,8 +47,9 @@ What the dot test taught:
   full strip that is what a reset does. For a fill-in or a half-set zone it would wipe the climbs still up. The owner
   decides between this and adding climbs into the live set (below).
 - **Pending only.** The dry run reads sets VEKT still has as pending. Row 1.31 says the send happens when the senior
-  setter publishes the day, and VEKT's publish turns the set current. Before or after VEKT's Publish day is the
-  owner's call; the filter changes only once that is answered.
+  setter publishes, and VEKT's publish turns the set current. VEKT's Publish day is gone (D10): sets now go up whole,
+  wall by wall, from the setting day. Before or after that publish is the owner's call; the filter changes only once
+  that is answered.
 - **"Taken", not "set".** The 4 Hummingbird 8 climbs have a spot and a setter but are VEKT status 1: taken, none
   ticked off yet.
 
@@ -115,7 +116,7 @@ left to right. 5 calls. Planned grades no one has taken are not sent (`--include
   `createClimb`, `updateClimb`); any other name is refused. Never `updateWall`, strip, delete or `updateMultipleClimbs`.
 - Owner only (OWNER_EMAILS; 404 for anyone else, head setters included), only while VEKT runs the gym, only with the
   Plastic secret set. One wall per press, so a press stays inside a Worker's 50 outside calls (new set capped at 36,
-  44 calls; a test counts them). Works before or after Publish day in VEKT (the day's set on each wall either way).
+  44 calls; a test counts them). Works before or after VEKT publishes the wall's set (the day's set on each wall either way).
 - Before writing: refuses if that wall's list changed since the page loaded (a key over its climbs, dots and live
   Plastic set; taps on other walls don't count), if that VEKT set was sent already, or if the wall already has a set
   noted exactly "Added by VEKT from the <date> setting day" with no record of it here.
@@ -165,7 +166,7 @@ These are worker changes with a local migration only; none is needed for the one
 
 - New pending set per zone (Full Reset, Set Immediately off, then Publish Set by hand), or `createClimb` into the live
   set (no Publish Set step, climbs show at once, nothing replaced)?
-- Send before or after VEKT's Publish day?
+- Send before or after VEKT publishes the set? (Publish day itself is gone, D10.)
 - The climbs arrive in Plastic as Not set. Kaya's "Published to KAYA" needs status 5+, so they still need checking
   off in Plastic after Publish Set, as today. Sending status is a later yes.
 - Silver Street being run by VEKT on live: intended for now?

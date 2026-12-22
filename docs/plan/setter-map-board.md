@@ -39,8 +39,9 @@ next to each other, including a neighbour from another setter, get a small amber
   so the two never look alike.
 - Yours: a ring in your setter colour. Selected: a white ring and a slight grow.
 - Hold colours with clearly separated yellow (lemon) and orange (deep orange).
-- No grade graph, Filter, Pool or Hands on this screen. The curve lives on its own page; Publish day belongs to whoever
-  does the end-of-day pass.
+- No grade graph, Filter, Pool or Hands on this screen. The curve lives on its own page. Publish day is gone (D10): each set
+  goes up whole from the setting day (`docs/plan/setting-day.md`). Send to Plastic is the one owner-only row in this
+  board's ⋮ menu, shown only when the gym is run by VEKT.
 
 ## Still to settle while building
 
