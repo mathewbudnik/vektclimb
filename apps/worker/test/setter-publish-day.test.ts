@@ -125,6 +125,19 @@ describe('publishing the day', () => {
     expect(notices(boss)).toEqual([]);
   });
 
+  it('a wall that fails to go up does not stop the others, and the answer names it', async () => {
+    finish(w1.v3, ana);
+    for (const id of w2.ids) finish(id, ben);
+    f.db.exec("create trigger cut before insert on sets when new.wall_id = 'w1' begin select raise(abort, 'cut off'); end");
+    const res = await publishDay();
+    f.db.exec('drop trigger cut');
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ error: 'publish_failed', failed: ['w1'], published: [{ wallId: 'w2', climbs: 2 }] });
+    expect([setStatus(w1.set), setStatus(w2.set)]).toEqual(['pending', 'current']);
+    expect((await publishDay()).status).toBe(200);
+    expect([setStatus(w1.set), setStatus(w2.set)]).toEqual(['current', 'current']);
+  });
+
   it('publish day ignores climbs that are not Complete and bumps the versions it publishes', async () => {
     finish(w1.v3, ana);
     hold(w1.v5, ben);

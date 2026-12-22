@@ -4,7 +4,7 @@ import { anchorFraction, gradeLabelOf, isBuiltinKey, pointAlong, publishCheck, t
 import type { Env } from '../index';
 import { endSetAndBank, startNewSet, type NewClimb } from '../sets/lifecycle';
 import { CLIMB_COLS, type ClimbRow } from './dto';
-import { colorHex } from './mirror';
+import { colorHex, HOUSE } from './mirror';
 import { labelPoint, wallOf } from './wall';
 import { anchorOf, wallRope, type WallRope } from './ropes';
 
@@ -121,9 +121,15 @@ export async function publishSet(
   let next = 0;
   const placed = withAnchor.map((c) => ({ ...c, pin: spotOf(c, rope, line) ?? fill[next++]! }));
 
+  // One read for every colour of the set, not one per climb.
+  const { results: colorRows } = await db
+    .prepare('SELECT id, hex, hex2 FROM setter_colors WHERE id IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify([...new Set(placed.flatMap((c) => (c.color_id ? [c.color_id] : [])))]))
+    .all<{ id: string; hex: string; hex2: string | null }>();
+  const colorOf = new Map(colorRows.map((r) => [r.id, r]));
   const news: NewClimb[] = [];
   for (const [i, c] of placed.entries()) {
-    const { hex, hex2 } = await colorHex(db, c.color_id);
+    const { hex, hex2 } = (c.color_id ? colorOf.get(c.color_id) : undefined) ?? { hex: HOUSE, hex2: null };
     news.push({
       sourceId: c.id,
       spatialIndex: i,
