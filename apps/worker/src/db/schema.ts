@@ -312,6 +312,7 @@ export const ascents = sqliteTable(
     index('ascents_set_user_idx').on(t.setId, t.userId),
     index('ascents_user_logged_idx').on(t.userId, t.loggedAt), // hourly send cap
     index('ascents_gym_logged_idx').on(t.gymId, t.loggedAt), // the feed's window at one gym
+    index('ascents_hold_idx').on(t.gymId, t.holdUntil).where(sql`${t.holdUntil} IS NOT NULL`), // 0085: the gym room's alarm finds holds coming due
   ],
 );
 

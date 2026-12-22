@@ -837,7 +837,9 @@ export class GymRoom extends DurableObject<Env> {
       const db = this.env.DB;
       const now = Date.now();
       const since = this.meta?.lastTick ?? now - ALARM_MS;
-      const ctx = this.context ?? (await this.loadContext());
+      // A room woken from storage has no context yet: load it once here and score from it below, not again.
+      const fresh = !this.context;
+      const ctx = (this.context ??= await this.loadContext());
       const { results: due } = await db
         .prepare(
           `SELECT DISTINCT user_id FROM ascents
@@ -858,7 +860,7 @@ export class GymRoom extends DurableObject<Env> {
           .run();
       }
       await this.claimReleasedBounties(ctx.gymId, ctx.cfg, since, now);
-      const diffs = await this.recompute(true);
+      const diffs = await this.recompute(!fresh);
       if (this.meta) {
         this.meta = { ...this.meta, lastTick: now };
         await this.storage.put('meta', this.meta);

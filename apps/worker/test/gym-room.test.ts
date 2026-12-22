@@ -399,6 +399,17 @@ describe('GymRoom alarm', () => {
     expect(ws.sent[0]).toMatchObject({ type: 'diff' });
     expect(storage.alarm).toBe(T0 + 2 * HOUR + 15 * 60_000);
   });
+
+  it('a room woken from storage by the alarm reads the gym from D1 once, not twice (be-data-5)', async () => {
+    insertAscent(asc('1', 'ua', 'a'));
+    await room().getState(); // saves the room
+    const cold = room();
+    const loads = vi.spyOn(cold as unknown as { loadContext: () => Promise<unknown> }, 'loadContext');
+    vi.setSystemTime(T0 + HOUR);
+    await cold.alarm();
+    expect(loads).toHaveBeenCalledTimes(1);
+    expect((await cold.getState()).layers[0]!.standings.map((s) => s.userId)).toEqual(['ua']);
+  });
 });
 
 describe('GymRoom alarm: climb bounties for released holds', () => {
