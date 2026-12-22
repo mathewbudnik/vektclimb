@@ -248,7 +248,8 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
 
   return (
     <article data-spray-list={id ?? 'saved'} className="flex flex-col pb-6">
-      <h2 ref={heading} tabIndex={-1} className={`px-4 pt-3 text-[22px] leading-tight ${sprayTitleWeight()} outline-hidden`}>{saved ? copy.savedTitle : page.name}</h2>
+      {/* Map-first, Saved is already the frame's title. */}
+      {!(glass && saved) && <h2 ref={heading} tabIndex={-1} className={`px-4 pt-3 text-[22px] leading-tight ${sprayTitleWeight()} outline-hidden`}>{saved ? copy.savedTitle : page.name}</h2>}
       <p className="px-4 pb-1 text-[15px] text-fg-muted">
         {page.wall.name} · {page.wall.angleDeg}°
       </p>

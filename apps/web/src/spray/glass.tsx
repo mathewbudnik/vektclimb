@@ -154,8 +154,8 @@ export function GlassLayer({ children, name }: { children: ReactNode; name: stri
 type FrameProps = { title: ReactNode; back?: ReactNode; action?: ReactNode; children?: ReactNode };
 
 /**
- * `Frame` for the spray screens. Map-first: the glass layer with back on the left, the title in the middle and the
- * screen's actions on the right, no hairline and no tab bar. Off: Frame, unchanged.
+ * `Frame` for the spray screens. Map-first: the glass layer with back on the left, the title beside it (.type-title, as
+ * the climber sheets) and the screen's actions on the right, no hairline and no tab bar. Off: Frame, unchanged.
  */
 export function SprayFrame({ title, back, action, children, name = 'page' }: FrameProps & { name?: string }) {
   const glass = useSprayGlass();
@@ -163,10 +163,10 @@ export function SprayFrame({ title, back, action, children, name = 'page' }: Fra
   if (!glass || !back) return <Frame title={title} back={back} action={action}>{children}</Frame>;
   return (
     <GlassLayer name={name}>
-      <header className="grid shrink-0 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-2">
-        <div className="flex items-center">{back}</div>
-        <h1 className="min-w-0 truncate text-center text-[17px] font-semibold">{title}</h1>
-        <div className="flex items-center justify-end gap-2">{action}</div>
+      <header className="flex shrink-0 items-center gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-2">
+        <div className="flex shrink-0 items-center">{back}</div>
+        <h1 className="type-title min-w-0 flex-1 truncate">{title}</h1>
+        <div className="flex shrink-0 items-center justify-end gap-2">{action}</div>
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto">{children}</div>
     </GlassLayer>
