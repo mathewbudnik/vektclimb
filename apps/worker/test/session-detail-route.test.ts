@@ -307,6 +307,19 @@ describe('session comments', () => {
     expect((await comment(b, a)).status).toBe(201);
   });
 
+  it('deleting comments does not give back the hour: post and delete 30 times, the 31st post is 429', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    for (let i = 0; i < 30; i++) {
+      const res = await comment(b, a, { body: `c${i}` });
+      expect(res.status).toBe(201);
+      const { id } = (await res.json()) as { id: string };
+      expect((await call('DELETE', `/api/comments/${id}`, undefined, b.cookie)).status).toBe(204);
+    }
+    expect((await comment(b, a)).status).toBe(429);
+  });
+
   it('a comment on a private, missing or blocked session is 404 and stores nothing', async () => {
     const a = await player('Ada');
     const b = await player('Bo');

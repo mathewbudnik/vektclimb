@@ -1,10 +1,11 @@
 // Hourly limits on writes whose routes keep no ledger of their own: one act_requests row per accepted write.
 const HOUR_MS = 3_600_000;
 
-export type ActKind = 'beta_upload' | 'beta_poster' | 'follow' | 'block' | 'reaction' | 'feed_reaction';
+export type ActKind = 'beta_upload' | 'beta_poster' | 'follow' | 'block' | 'reaction' | 'feed_reaction' | 'session_comment';
 
 /** Writes per player per hour. Follows, blocks and reactions are set well above any real use: they only stop scripts. */
-export const ACT_LIMITS: Record<ActKind, number> = { beta_upload: 10, beta_poster: 10, follow: 60, block: 60, reaction: 300, feed_reaction: 300 };
+/** Session comments are counted here too, as the comment row itself is deleted with the comment. */
+export const ACT_LIMITS: Record<ActKind, number> = { beta_upload: 10, beta_poster: 10, follow: 60, block: 60, reaction: 300, feed_reaction: 300, session_comment: 30 };
 
 /** One write, counted and recorded in one statement (same shape as takeExport). False when the hour's quota is used. */
 export async function takeAct(db: D1Database, userId: string, kind: ActKind, now: number): Promise<boolean> {
