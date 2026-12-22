@@ -17,3 +17,6 @@ export function zoneAccent(slug: string, wallName: string): string | null {
 
 /** The colour a filled control takes: the zone's accent, else the kit's own fill. */
 export const fillFor = (slug: string, wallName: string): string => zoneAccent(slug, wallName) ?? KIT_ACCENT;
+
+/** Text and icons on `fill`: the kit's own ink (design/sheet.css --on-select) on the kit's pink, else ON_ACCENT. */
+export const onFill = (fill: string | undefined): string => (fill === KIT_ACCENT ? 'var(--on-select)' : ON_ACCENT);

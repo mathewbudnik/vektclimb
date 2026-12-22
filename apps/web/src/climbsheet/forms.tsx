@@ -19,7 +19,7 @@ import { LEAGUE_KEY } from '../stack/useLeague';
 /** A 50 px glass button in a pair (Send, Done, Block, Cancel, Delete, Keep). */
 export const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
 /** Block and Delete. Inline: the kit's glass sets its own text colour over utility classes (glass.css is unlayered). */
-export const RED = { color: 'var(--red)' };
+export const RED = { color: 'var(--ink-vermilion-text)' };
 /** A text field on a glass sheet, as the comment box. */
 export const FIELD = 'w-full rounded-[14px] bg-white/[0.06] px-4 text-[16px] text-fg placeholder:text-[#8E8D95] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30';
 

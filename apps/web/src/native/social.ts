@@ -57,8 +57,12 @@ export async function nativeSocialSignIn(provider: 'apple' | 'google'): Promise<
       const { result } = await SocialLogin.login({ provider: 'apple', options: { scopes: ['email', 'name'], nonce } });
       if (!result.idToken) throw new Error('apple: no id token');
       await post('/api/auth/sign-in/social', { provider: 'apple', idToken: { token: result.idToken, nonce } });
-      // For revoking Apple's tokens when the account is deleted. Best effort.
-      if (result.authorizationCode) await post('/api/auth/apple/code', { code: result.authorizationCode }).catch(() => {});
+      // For revoking Apple's tokens when the account is deleted. Best effort, sent again once while the code is still
+      // good: a blip here leaves deletion nothing to revoke. A second exchange of a used code is a no-op on the server.
+      if (result.authorizationCode) {
+        const sendCode = () => post('/api/auth/apple/code', { code: result.authorizationCode });
+        await sendCode().catch(sendCode).catch(() => {});
+      }
     } else {
       const { result } = await SocialLogin.login({ provider: 'google', options: { nonce } });
       if (result.responseType !== 'online' || !result.idToken) throw new Error('google: no id token');

@@ -126,7 +126,7 @@ function GlassListRows({ climbId }: { climbId: string }) {
         </label>
         <input id={nameId} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Name it" className={`${GLASS_FIELD} h-[50px]`} />
         <div className="flex justify-end">
-          <GlassTile name="list-create" label="Create and add" onTap={() => void create()} className={`type-label h-9 rounded-full px-4 ${!name.trim() || creating ? 'opacity-40' : ''}`}>
+          <GlassTile name="list-create" label="Create and add" onTap={() => void create()} className={`type-label h-10 rounded-full px-4 ${!name.trim() || creating ? 'opacity-40' : ''}`}>
             Create and add
           </GlassTile>
         </div>

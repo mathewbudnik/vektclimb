@@ -72,7 +72,7 @@
 //   .type-label    13/1.25, 600             tile and button labels
 //   .type-caption  12/1.3, 400              stat keys, small notes
 import { useMotionValue, usePresence, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { FootContext } from './foot';
 import { haptics } from './haptics';
 import { pressedAttr, usePress } from './press';
@@ -136,6 +136,13 @@ export function GlassTile({ name, onTap, onHold, fill, label, forced, className,
 
 const slide = (y: number) => ({ transform: `translateY(${y}px)` });
 
+/** The window's height, kept up to date as the window is resized or the phone turned (844 in a static render). */
+const onResize = (then: () => void) => {
+  window.addEventListener('resize', then);
+  return () => window.removeEventListener('resize', then);
+};
+const windowHeight = () => window.innerHeight;
+
 export type GlassSheetProps = {
   name: string;
   detent: Detent;
@@ -147,7 +154,7 @@ export type GlassSheetProps = {
 };
 
 export function GlassSheet({ name, detent, setDetent, onClose, header, accent, children }: GlassSheetProps) {
-  const vh = typeof window === 'undefined' ? 844 : window.innerHeight;
+  const vh = useSyncExternalStore(onResize, windowHeight, () => 844);
   const full = vh * DETENT_FRACTION.full;
   const y = useMotionValue(full);
   const root = useRef<HTMLElement>(null);
@@ -178,8 +185,14 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   /** Let go after a drag (the grabber's or the content's): spring to `to` at the finger's speed (px per ms), and close
    * too when `close`. Rule 2: the speed carries into the spring, so a flick keeps moving as the finger left it. */
   const settle = useRef((to: Detent, close: boolean, v: number) => {
-    if (to !== live.current.detent) haptics.selectionChanged();
     const h = window.innerHeight;
+    // Closed from elsewhere while the finger held it: the release finishes the exit (this spring replaces the exit's
+    // onDone), so the sheet is still removed.
+    if (!live.current.present) {
+      springTo(y, h * DETENT_FRACTION.full, { spring: SHEET, reduced: live.current.reduced, velocity: v * 1000, onDone: () => removed.current?.() });
+      return;
+    }
+    if (to !== live.current.detent) haptics.selectionChanged();
     // After a pull that closes: if the owner keeps the sheet (a question first), it springs back to the height it had
     // once this settle has ended. A closing sheet's exit retargets the spring, which drops this onDone; so does any
     // other move of the sheet.
@@ -206,6 +219,7 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   // The grabber and header: the sheet follows the finger; the release speed (its last 100 ms, not the drag's average)
   // picks the height and closes the sheet on a fling down past the smallest one (design/release.ts).
   const start = useRef<{ y0: number; p0: number; id: number; samples: { t: number; y: number }[] } | null>(null);
+  if (!present) start.current = null; // closing: a finger still on the grabber no longer moves it
   const drag = {
     onPointerDown: (e: React.PointerEvent) => {
       e.stopPropagation();
@@ -318,7 +332,7 @@ export function SheetRow({ title, value, sub, checked, onTap, chevron = true, da
           <span className="block text-[13px] text-fg-muted">{sub}</span>
         </span>
       ) : (
-        <span className="flex-1 text-[16px]">{title}</span>
+        <span className="min-w-0 flex-1 truncate text-[16px]">{title}</span>
       )}
       {value !== undefined && <span className="text-[15px] text-fg-muted tabular-nums">{value}</span>}
       {pick ? (

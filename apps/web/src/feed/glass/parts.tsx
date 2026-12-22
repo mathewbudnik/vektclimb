@@ -3,13 +3,14 @@
 // hold colour from map/holdLook, the marks' palette), its three-column stat strip, and climb rows on the kit's SheetRow
 // in its SheetRows. Controls, rows and surfaces are the kit's (design/sheetKit.tsx); nothing here draws its own glass.
 import { accentFor } from '@vekt/shared';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import { GlassTile, GradeChip, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow } from '../../design/sheetKit';
 import { holdLook, type Family } from '../../map/holdLook';
 import { holdHex } from './feedItems';
+import { fieldKeepsEscape } from '../../design/escape';
 
 /** The map's own accent (the mock-up's turquoise): a sheet that is not about one wall uses it. */
 export const ACCENT = accentFor('turquoise', 'medium');
@@ -27,7 +28,7 @@ const FAMILY_NAME: Record<Family, string> = {
   purple: 'Purple',
   pink: 'Pink',
   black: 'Black',
-  grey: 'Grey',
+  grey: 'Gray',
   white: 'White',
 };
 
@@ -129,7 +130,7 @@ export function SmallTile({
 }) {
   return (
     <span className="contents" {...dataAttr}>
-      <GlassTile name={name} label={label} onTap={() => onTap()} className="type-label flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 tabular-nums">
+      <GlassTile name={name} label={label} onTap={() => onTap()} className="type-label flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 tabular-nums">
         <span className="flex items-center gap-1.5" style={colour ? { color: colour } : undefined}>
           <RemixIcon name={icon} filled={filled} className="size-[17px]" />
           {children}
@@ -247,23 +248,25 @@ export function HeadMore({ label, items, onPick, dataAttr }: { label: string; it
   return (
     <>
       <SheetHeadButton name="more" icon="dotsThree" label={label} onTap={open} onHold={open} forced={menu ? 'down' : undefined} />
-      {menu && (
-        <span className="contents" onPointerDown={(e) => e.stopPropagation()}>
-          <GlassMenu
-            from={menu.from}
-            label={label}
-            groups={[items]}
-            kind="menu"
-            align="right"
-            onPick={(id) => {
-              close();
-              onPick(id);
-            }}
-            onClose={close}
-            dataAttr={dataAttr}
-          />
-        </span>
-      )}
+      <AnimatePresence>
+        {menu && (
+          <span key="more" className="contents" onPointerDown={(e) => e.stopPropagation()}>
+            <GlassMenu
+              from={menu.from}
+              label={label}
+              groups={[items]}
+              kind="menu"
+              align="right"
+              onPick={(id) => {
+                close();
+                onPick(id);
+              }}
+              onClose={close}
+              dataAttr={dataAttr}
+            />
+          </span>
+        )}
+      </AnimatePresence>
     </>
   );
 }
@@ -289,7 +292,7 @@ export function useEscape(onEscape: () => void) {
   fn.current = onEscape;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]') || fieldKeepsEscape(e)) return;
       e.preventDefault();
       fn.current();
     };

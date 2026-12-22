@@ -46,12 +46,16 @@ export function useGrowFrom(el: React.RefObject<HTMLElement | null>, progress: P
   return { ...to, transformOrigin: `${from.left + from.width / 2 - to.left}px ${from.top + from.height / 2 - to.top}px` };
 }
 
+/** A menu's height with every row shown. */
+const menuHeight = (rows: number, groups: number) => rows * ROW + (groups - 1) * GROUP_GAP + PAD * 2;
+
 /**
  * Where the menu lands: under its control when the control is in the top half of the screen, over it otherwise;
- * lined up with the control's left edge, right edge or middle, and kept 10 px inside the screen.
+ * lined up with the control's left edge, right edge or middle, and kept 10 px inside the screen. One taller than the
+ * screen (a long menu on a phone in landscape) is cut to fit, and its list scrolls.
  */
 export function menuPlace(from: Box, rows: number, groups: number, align: 'left' | 'right' | 'centre', vw: number, vh: number, width = DEFAULT_WIDTH): Box {
-  const height = rows * ROW + (groups - 1) * GROUP_GAP + PAD * 2;
+  const height = Math.min(menuHeight(rows, groups), vh - EDGE * 2);
   const want = align === 'left' ? from.left : align === 'right' ? from.left + from.width - width : from.left + from.width / 2 - width / 2;
   const left = Math.max(EDGE, Math.min(vw - width - EDGE, want));
   const below = from.top + from.height / 2 < vh / 2;
@@ -125,15 +129,11 @@ export function GlassMenu({
       const list = [...(root.current?.querySelectorAll<HTMLElement>('[data-menu-row]') ?? [])];
       if (!list.length) return;
       const at = list.indexOf(document.activeElement as HTMLElement);
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      // Tab steps as the arrows do: a radio menu's unpicked rows are out of the tab order, so the browser's Tab would leave it.
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab') {
         e.preventDefault();
-        list[(at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus();
-      }
-      if (e.key === 'Tab') {
-        const first = list[0]!;
-        const last = list[list.length - 1]!;
-        if (e.shiftKey && document.activeElement === first) (e.preventDefault(), last.focus());
-        else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first.focus());
+        const down = e.key === 'Tab' ? !e.shiftKey : e.key === 'ArrowDown';
+        list[(at + (down ? 1 : -1) + list.length) % list.length]?.focus();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -164,7 +164,7 @@ export function GlassMenu({
         className="vekt-glass-menu fixed z-50 overflow-hidden rounded-[20px] font-normal will-change-transform"
         style={{ '--menu-accent': accent, ...place, pointerEvents: present ? 'auto' : 'none' } as CSSProperties}
       >
-        <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width, paddingBlock: PAD }}>
+        <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width, paddingBlock: PAD, ...(to.height < menuHeight(rows, groups.length) && { maxHeight: '100%', overflowY: 'auto' }) }}>
           {groups.map((g, gi) => {
             const gutter = g.some((it) => it.on);
             return (

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import type { LogRequest, LogResponse, LogSend } from '@vekt/shared';
 import { openDB } from 'idb';
 import { describe, expect, it, vi } from 'vitest';
-import { GEO_WAIT_MS, LogPostError, backoffMs, createQueue, submit, type LogQueue, type QueuedSend } from './queue';
+import { GEO_WAIT_MS, LogPostError, backoffMs, createQueue, queuedClimbIds, submit, type LogQueue, type QueuedSend } from './queue';
 
 let n = 0;
 const fresh = () => createQueue(`vekt-log-test-${++n}`);
@@ -295,5 +295,15 @@ describe('flush failure isolation', () => {
 describe('backoffMs', () => {
   it('doubles from 1 s and caps at 60 s', () => {
     expect([0, 1, 2, 5, 6, 7, 20].map(backoffMs)).toEqual([1000, 2000, 4000, 32_000, 60_000, 60_000, 60_000]);
+  });
+});
+
+describe('queuedClimbIds', () => {
+  it("is the climbs of this player's queued sends, at every gym, and none of another player's", () => {
+    const ids = queuedClimbIds([send({ climbId: 'a' }), send({ climbId: 'b', gym: 'memorial' }), send({ climbId: 'c', userId: 'u2' }), send({ climbId: 'a' })], ME);
+    expect([...ids].sort()).toEqual([
+      ['a', 'sst'],
+      ['b', 'memorial'],
+    ]);
   });
 });

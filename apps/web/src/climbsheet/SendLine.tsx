@@ -62,7 +62,7 @@ export function SendLine({ bar, note, climbId, onUndo, onDismiss }: { bar: Bar |
             {line.sub && <small className="block text-[13px] leading-snug text-fg-muted tabular-nums">{line.sub}</small>}
           </div>
           {line.undo && (
-            <GlassTile name="sheet-undo" label="Undo the send" onTap={onUndo} className="type-label h-9 shrink-0 rounded-full px-4">
+            <GlassTile name="sheet-undo" label="Undo the send" onTap={onUndo} className="type-label h-10 shrink-0 rounded-full px-4">
               Undo
             </GlassTile>
           )}

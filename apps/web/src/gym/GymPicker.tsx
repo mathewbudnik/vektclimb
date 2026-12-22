@@ -36,7 +36,8 @@ export function GymSwitchTitle({ slug }: { slug: GymSlug }) {
     setFrom(null);
     if (next === slug) return;
     setGym(next as GymSlug);
-    void navigate({ to: '/gym/$slug', params: { slug: next } });
+    // Replace: Back must not show the old gym's sheet over the new gym's map.
+    void navigate({ to: '/gym/$slug', params: { slug: next }, replace: true });
   };
   return (
     <>

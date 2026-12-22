@@ -45,6 +45,7 @@ describe('header words', () => {
     expect(colourName('#376bfb')).toBe('Blue');
     expect(colourName('#389867')).toBe('Green');
     expect(colourName('#000000')).toBe('Black');
+    expect(colourName('#808080')).toBe('Gray');
   });
 
   it('writes a hidden V grade with its number, as the marks do, and leaves ropes alone', () => {

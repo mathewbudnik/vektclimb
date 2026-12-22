@@ -235,27 +235,33 @@ function SignOutGroup({ onSignedOut }: { onSignedOut: () => void }) {
   );
 }
 
-/** Sign out: posts it, forgets the account's email, refreshes who is signed in, then `onSignedOut`. */
+/** Sign out: posts it, forgets the account's email, refreshes who is signed in, then `onSignedOut`. A failed post stays put and says so. */
 export function SignOutRow({ onSignedOut }: { onSignedOut: () => void }) {
   const qc = useQueryClient();
   const refresh = useRefreshMe();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
     <SheetRow
       title={busy ? 'Signing out' : 'Sign out'}
+      sub={failed ? 'Couldn’t sign out. Try again.' : undefined}
       chevron={false}
       data="sign-out"
       onTap={async () => {
         if (busy) return;
         setBusy(true);
+        setFailed(false);
         try {
           await signOut();
-        } finally {
-          qc.removeQueries({ queryKey: ACCOUNT_EMAIL_KEY });
-          await refresh();
+        } catch {
           setBusy(false);
-          onSignedOut();
+          setFailed(true);
+          return;
         }
+        qc.removeQueries({ queryKey: ACCOUNT_EMAIL_KEY });
+        await refresh();
+        setBusy(false);
+        onSignedOut();
       }}
     />
   );

@@ -111,7 +111,9 @@ export function MapScreen() {
     [navigate],
   );
   const qc = useQueryClient();
-  const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing });
+  // 60 s like the climb screens: a quick look at another app does not pull the whole gym again. A return after a minute
+  // still refetches, which is how a game-off gym (no live socket) shows a new set.
+  const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing, staleTime: 60_000 });
   const live = useGymLive(slug, { enabled: gameOn });
   const bundled = bundledFloorFor(slug);
   const me = useMe();
@@ -201,9 +203,10 @@ export function MapScreen() {
   }, [router]);
   // The tab bar's Log button (`?log=true`): the Log screen, a list of zones and walls (owner 2026-12-11: Log is its own
   // fast screen, not a second map). A wall opens the same sheet the map does; closing it comes back to the list.
-  const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
+  // Map-first has no Log list: an old `?log=true` on any path (/you?log=true) is the bare map, as router.tsx makes it on '/'.
+  const logging = useRouterState({ select: (s) => !mapFirst && logFromSearch(s.location.search) });
   // The Log list's zone lives in the URL: a climb page opened from the list comes Back to the same list.
-  const logZone = useRouterState({ select: (s) => (logFromSearch(s.location.search) ? zoneFromSearch(s.location.search) : null) });
+  const logZone = useRouterState({ select: (s) => (!mapFirst && logFromSearch(s.location.search) ? zoneFromSearch(s.location.search) : null) });
   const setLogZone = useCallback(
     (zone: string | null) => {
       const { pathname, search } = router.state.location;
@@ -295,7 +298,7 @@ export function MapScreen() {
     return () => clearTimeout(t);
   }, [toast]);
   // A flush nobody was waiting on (offline, then back online; or a later app open) pays out as a toast too.
-  const { lateBounties } = useLogQueue();
+  const { lateBounties, queuedSent } = useLogQueue();
   useEffect(() => {
     if (!lateBounties) return;
     setToast({ id: -lateBounties.seq, lines: lateBounties.beats.map(beatLine) });
@@ -394,13 +397,20 @@ export function MapScreen() {
   const [mapCapture, setMapCapture] = useState<CaptureRun | null>(null);
   const perSend = payload?.gym.config.atTierPoints ?? 100;
   const userId = me.data?.profileComplete ? me.data.id : null;
+  // Sends queued on this phone (no signal) count as sent: the mark stays ticked once the climb sheet that logged one
+  // closes, and a hold-menu Flash on that climb is not filed as a flash.
+  const sentOrQueued = useMemo(() => {
+    const queued = [...queuedSent].filter(([, g]) => g === slug).map(([id]) => id);
+    return queued.length === 0 ? sent.data : new Set([...(sent.data ?? []), ...queued]);
+  }, [sent.data, queuedSent, slug]);
   const mapLog = useMapLog({
     gym: slug,
     userId,
     signedIn,
     gameOn,
     perSend,
-    sentIds: sent.data,
+    sentIds: sentOrQueued,
+    serverSent: sent.data,
     onSettled,
     onOutcome: (climb, outcome) => {
       const run = captureRun(climb, outcome, { gameOn, me: userId, perSend });
@@ -490,14 +500,17 @@ export function MapScreen() {
   }, []);
   const lastOverlay = useRef<MapOverlay | null>(null);
   const sentOnMap = useMemo(() => {
-    if (mapLog.localSent.size === 0) return sent.data;
-    return sent.data ? new Set([...sent.data, ...mapLog.localSent]) : mapLog.localSent;
-  }, [sent.data, mapLog.localSent]);
+    // Signed out, an off query still hands back the last player's list: their marks are not drawn for nobody.
+    if (!signedIn) return undefined;
+    if (mapLog.localSent.size === 0) return sentOrQueued;
+    return sentOrQueued ? new Set([...sentOrQueued, ...mapLog.localSent]) : mapLog.localSent;
+  }, [signedIn, sentOrQueued, mapLog.localSent]);
   const dockRows = layerRows(Boolean(me.data), gameOn, mapLayers, sentOnMap?.size ?? 0);
   // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
   const [storedFilter, setFilter] = useClimbFilter(slug);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const filter = useMemo(() => effectiveFilter(storedFilter, payload?.climbs ?? []), [storedFilter, payload]);
+  // Map-first has no control to see or clear a filter, so one saved before the switch narrows nothing (storage keeps it).
+  const filter = useMemo(() => effectiveFilter(mapFirst ? cleared(storedFilter) : storedFilter, payload?.climbs ?? []), [mapFirst, storedFilter, payload]);
   // Closing the sheet puts focus back on the button that opened it.
   const wasOpen = useRef(false);
   useEffect(() => {

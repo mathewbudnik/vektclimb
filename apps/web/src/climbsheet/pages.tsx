@@ -114,7 +114,7 @@ function Composer({ thread }: { thread: Thread }) {
       )}
       <div className="flex items-center justify-end gap-3">
         {counter && <span className="text-[13px] text-fg-muted tabular-nums">{counter}</span>}
-        <GlassTile name="post" label="Post comment" onTap={() => void submit()} className={`type-label h-9 rounded-full px-4 ${!body || busy ? 'opacity-40' : ''}`}>
+        <GlassTile name="post" label="Post comment" onTap={() => void submit()} className={`type-label h-10 rounded-full px-4 ${!body || busy ? 'opacity-40' : ''}`}>
           Post
         </GlassTile>
       </div>
@@ -308,7 +308,7 @@ export function BetaPage({ climbId, name, signedIn, sentHere }: { climbId: strin
 export function OnboardingPill({ label }: { label: string }) {
   const router = useRouter();
   return (
-    <GlassTile name="onboarding" label={label} onTap={() => void router.navigate({ href: onboardingHref(router.state.location.pathname) })} className="type-label h-9 shrink-0 rounded-full px-4">
+    <GlassTile name="onboarding" label={label} onTap={() => void router.navigate({ href: onboardingHref(router.state.location.pathname) })} className="type-label h-10 shrink-0 rounded-full px-4">
       {label}
     </GlassTile>
   );
