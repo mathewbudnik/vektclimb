@@ -9,6 +9,7 @@ import { HOUSE_CURVE } from '../../design/curves';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import { GlassTile, GradeChip, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow } from '../../design/sheetKit';
+import { TryAgain } from '../../design/TryAgain';
 import { holdLook, type Family } from '../../map/holdLook';
 import { holdHex } from './feedItems';
 import { fieldKeepsEscape } from '../../design/escape';
@@ -146,9 +147,7 @@ export function Retry({ text, onRetry }: { text: string; onRetry: () => void }) 
   return (
     <div role="alert" className="flex flex-col items-start gap-3 px-5 pt-5">
       <p className="text-[16px]">{text}</p>
-      <SmallTile name="retry" icon="refresh" onTap={onRetry}>
-        Try again
-      </SmallTile>
+      <TryAgain onTap={onRetry} />
     </div>
   );
 }

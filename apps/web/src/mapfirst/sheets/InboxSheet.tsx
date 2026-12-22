@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { haptics } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
 import { GlassSheet, rowLight, SheetRows, type Detent } from '../../design/sheetKit';
+import { TryAgain } from '../../design/TryAgain';
 import { KIND_ICON, relativeTime } from '../../inbox/copy';
 import { rowAction, splitNew, type ThreadTarget } from '../../inbox/sheetModel';
 import { Thread } from '../../inbox/Thread';
@@ -182,9 +183,7 @@ function Retry({ onTap }: { onTap: () => void }) {
   return (
     <div role="alert" data-retry className="mx-4 mt-5 flex flex-col gap-3">
       <p className="px-1 text-[15px] font-semibold">Could not load notifications.</p>
-      <FillButton plain onTap={onTap} name="retry" className="w-full">
-        Try again
-      </FillButton>
+      <TryAgain onTap={onTap} />
     </div>
   );
 }

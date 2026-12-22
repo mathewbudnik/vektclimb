@@ -5,6 +5,7 @@ import { accentFor } from '@vekt/shared';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { GlassTile, SheetHeadButton } from '../design/sheetKit';
+import { TryAgain } from '../design/TryAgain';
 import { onboardingHref } from '../screens/Onboarding';
 
 /** The gym-level turquoise (owner 2026-12-14): the one accent on You. */
@@ -124,9 +125,7 @@ export function Retry({ what, onRetry, name }: { what: string; onRetry: () => vo
   return (
     <div role="alert" data-sheet-retry={name} className="flex flex-col items-start gap-3 px-5 pt-4">
       <p className="type-body">{what}</p>
-      <GlassTile name={`retry-${name}`} onTap={onRetry} className="type-label flex h-[40px] items-center rounded-full px-5">
-        Try again
-      </GlassTile>
+      <TryAgain name={`retry-${name}`} onTap={onRetry} />
     </div>
   );
 }

@@ -381,7 +381,7 @@ test('offline with a cached map shows the stale line and Try again restores', as
   const box = (await retry.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
   await expect(retry).toHaveCSS('border-top-width', '0px');
-  await expect(retry).toHaveCSS('text-decoration-line', 'underline');
+  await expect(retry).toHaveClass(/\bvekt-glass\b/); // the app's one Try again: a glass pill (D30)
   await page.unroute('**/api/gyms/sst');
   await serveGym(page);
   await retry.click();
