@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { routePath } from 'hono/route';
 import pkg from '../package.json';
 import { appleCode, authHandler, enabled, isServedAuthRoute, nativeCors, originCheck, previewLogin, devSignIn } from './auth';
 import { GymRoom } from './gym-room';
@@ -38,6 +39,7 @@ import { pushRoutes } from './routes/push';
 import { reactionRoutes } from './routes/reactions';
 import { adminReportRoutes, reportRoutes } from './routes/reports';
 import { missingClimbRoutes } from './routes/missingClimb';
+import { clientErrorRoutes } from './routes/clientError';
 import { recapRoutes } from './routes/recap';
 import { replayRoutes } from './routes/replay';
 import { scoutRoutes } from './routes/scout';
@@ -201,6 +203,7 @@ app.route('/api/blocks', blockRoutes);
 app.route('/api/push', pushRoutes);
 app.route('/api/reports', reportRoutes);
 app.route('/api/missing-climbs', missingClimbRoutes);
+app.route('/api/client-error', clientErrorRoutes);
 app.route('/api/admin/reports', adminReportRoutes);
 app.route('/api/admin/sync', adminSyncRoutes);
 app.route('/api/replay', replayRoutes);
@@ -234,7 +237,8 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
 app.notFound((c) => c.json({ error: 'not_found' }, 404));
 app.onError((err, c) => {
   if (err instanceof HTTPException) return err.getResponse();
-  console.error(`unhandled error on ${c.req.method} ${c.req.path}`, err);
+  // The route's pattern (the last route matched), not the path: no climber or session ids, no query, no headers.
+  console.error(`unhandled error on ${c.req.method} ${routePath(c, -1)}`, err);
   return c.json({ error: 'server_error' }, 500);
 });
 

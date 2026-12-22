@@ -34,6 +34,8 @@
     { "pattern": "vektclimb.com", "custom_domain": true },
     { "pattern": "www.vektclimb.com", "custom_domain": true }
   ],
+  // Workers Logs: server errors (app.onError) and the app's own crash reports (/api/client-error) are kept there.
+  "observability": { "enabled": true },
   "workers_dev": true,
   "preview_urls": true,
   // The second trigger is the Plastic set sync (SYNC_CRON in src/sync/scheduled.ts): one gym per run.
