@@ -8,7 +8,7 @@ import { RemixIcon } from '../design/remixIcons';
 import { Avatar, PersonAvatarLink, PersonName, age, quiet } from '../feed/cards/parts';
 import { BlockStep, Sheet } from '../safety/PersonMenu';
 import { ReportSheet, SHEET_ROW } from '../safety/ReportSheet';
-import { sessionCommentError } from '../climb/comments';
+import { sessionCommentError, withCommentId } from '../climb/comments';
 import { ApiError } from '../session';
 import { sessionApiPath, sessionDetailKey } from './useSessionDetail';
 
@@ -17,16 +17,18 @@ import { sessionApiPath, sessionDetailKey } from './useSessionDetail';
 export async function postComment(sessionId: string, body: string): Promise<SessionComment> {
   const path = sessionApiPath(sessionId);
   if (!path) throw new ApiError(404, 'not_found');
-  const res = await fetch(`${path}/comments`, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ body }),
+  return withCommentId(`session:${sessionId}`, body, async (id) => {
+    const res = await fetch(`${path}/comments`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id, body }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) throw new ApiError(res.status, json.error ?? 'failed');
+    const { SessionCommentSchema } = await import('@vekt/shared');
+    return SessionCommentSchema.parse(json);
   });
-  const json = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, json.error ?? 'failed');
-  const { SessionCommentSchema } = await import('@vekt/shared');
-  return SessionCommentSchema.parse(json);
 }
 
 export async function deleteComment(commentId: string): Promise<void> {

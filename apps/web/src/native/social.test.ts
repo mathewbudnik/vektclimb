@@ -50,4 +50,23 @@ describe('nativeSocialSignIn with Apple', () => {
     await nativeSocialSignIn('apple');
     expect(codes).toHaveLength(2);
   });
+
+  // A second exchange of a code Apple already took may revoke what the first one issued: only a send that never got an
+  // answer is tried again (native-ready-23).
+  it.each([
+    ['an answered failure', () => new Response('{}', { status: 502 })],
+    ['a timeout', () => Promise.reject(new DOMException('timed out', 'TimeoutError'))],
+  ])('sends the code once after %s', async (_, answer) => {
+    let codes = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url !== '/api/auth/apple/code') return new Response('{}');
+        codes++;
+        return answer();
+      }),
+    );
+    await nativeSocialSignIn('apple');
+    expect(codes).toBe(1);
+  });
 });

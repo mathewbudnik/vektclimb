@@ -16,7 +16,7 @@ import { SENT_KEY } from '../sent/useSent';
 import { MY_CLIMBS_KEY } from '../projects/useClimbState';
 import { PROJECTS_KEY } from '../projects/useProjects';
 import { WEEKS_KEY } from '../sessions/useWeeks';
-import { LogPostError, backoffMs, logQueue, queuedClimbIds, submit, type FlushResult, type LogQueue } from './queue';
+import { LogPostError, acceptedClimbs, backoffMs, logQueue, queuedClimbIds, submit, type FlushResult, type LogQueue } from './queue';
 import { noteQueue } from './noteQueue';
 import { rateQueue } from './rateQueue';
 import { sprayLogQueue } from '../spray/logQueue';
@@ -27,7 +27,9 @@ const schemas = () => import('@vekt/shared');
 
 /**
  * POST /api/log. Throws on network errors, a connection that stalls past 15 s, and non-2xx answers (LogPostError),
- * so the sends stay queued and a stalled POST doesn't hold every later LOG behind it.
+ * so the sends stay queued and a stalled POST doesn't hold every later LOG behind it. A JSON answer this build can't
+ * fully read (a newer server's kind or reason) is read loosely (looseLogResponse); anything else that isn't the API's
+ * answer (a Wi-Fi login page, the app's own HTML) throws, and the sends stay queued.
  */
 export async function postLog(req: LogRequest): Promise<LogResponse> {
   const res = await fetch('/api/log', {
@@ -39,7 +41,27 @@ export async function postLog(req: LogRequest): Promise<LogResponse> {
   });
   if (!res.ok) throw new LogPostError(res.status);
   const [body, api] = await Promise.all([res.json(), schemas()]);
-  return api.LogResponseSchema.parse(body);
+  const strict = api.LogResponseSchema.safeParse(body);
+  if (strict.success) return strict.data;
+  const loose = res.headers.get('content-type')?.includes('application/json') ? looseLogResponse(body, api.LOG_REJECT_REASONS) : null;
+  if (!loose) throw strict.error;
+  return loose;
+}
+
+const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
+
+/**
+ * A LOG answer read for its ids alone, for one that names a value this build doesn't know. An accepted send leaves
+ * the queue, with no XP to show; a refusal for a reason this build doesn't know is left out, so that send stays queued
+ * (as rate_limited does). Null when it isn't a LOG answer at all.
+ */
+export function looseLogResponse(body: unknown, knownReasons: readonly string[]): LogResponse | null {
+  if (!isRecord(body) || !Array.isArray(body.accepted) || !Array.isArray(body.rejected)) return null;
+  if (!body.accepted.every((a) => isRecord(a) && typeof a.clientId === 'string')) return null;
+  if (!body.rejected.every((r) => isRecord(r) && typeof r.clientId === 'string' && typeof r.reason === 'string')) return null;
+  const accepted = (body.accepted as Record<string, unknown>[]).map(({ xp: _xp, ...a }) => a);
+  const rejected = (body.rejected as { clientId: string; reason: string }[]).filter((r) => knownReasons.includes(r.reason));
+  return { accepted, rejected, tier: body.tier } as LogResponse;
 }
 
 /**
@@ -91,7 +113,7 @@ type Ctx = {
   waiting: number;
   /** Sends queued on this device by another player, held until they sign back in. */
   others: number;
-  /** Climbs the signed-in player has sends queued for, each with its gym: sent here, though the server's list may not say so yet. */
+  /** Climbs the signed-in player has sends queued for (or just synced, until the sent list refetches), each with its gym: sent here, though the server's list may not say so yet. */
   queuedSent: ReadonlyMap<string, GymSlug>;
   /** Sends the server refused as malformed and that were dropped, until dismissed. */
   dropped: number;
@@ -140,13 +162,18 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const triesTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const triesAttempt = useRef(0);
+  /**
+   * Climbs whose sends a flush just took off the queue, one map per flush: they stay in queuedSent until the sent list
+   * has refetched, so the map's mark does not read unsent in between.
+   */
+  const leaving = useRef(new Set<ReadonlyMap<string, GymSlug>>());
 
   const refresh = useCallback(async () => {
     try {
       const all = await queue.pending();
       const mine = me.data ? all.filter((s) => s.userId === me.data!.id).length : all.length;
       setCounts({ waiting: mine, others: all.length - mine });
-      const ids = me.data ? queuedClimbIds(all, me.data.id) : NONE;
+      const ids = me.data ? new Map([...[...leaving.current].flatMap((m) => [...m]), ...queuedClimbIds(all, me.data.id)]) : NONE;
       setQueuedSent((prev) => (prev.size === ids.size && [...ids].every(([id, g]) => prev.get(id) === g) ? prev : ids));
     } catch {
       setCounts({ waiting: 0, others: 0 }); // no IndexedDB: nothing is ever queued
@@ -204,12 +231,14 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
     // Tries first: a send closes its climb's tries, so a try replayed after its send would be refused.
     await syncTries();
     try {
+      const before = await queue.pending();
       const res = await queue.flush(postLog, userId);
+      let sentFresh: Promise<void> | null = null;
       if (res) {
         qc.invalidateQueries({ queryKey: ME_KEY }); // the tier may have moved
         qc.invalidateQueries({ queryKey: PROFILE_KEY }); // XP, level and history on You
         qc.invalidateQueries({ queryKey: LEAGUE_KEY }); // veks move the league board
-        qc.invalidateQueries({ queryKey: SENT_KEY }); // sent climbs come off the map's chips
+        sentFresh = qc.invalidateQueries({ queryKey: SENT_KEY }); // sent climbs come off the map's chips
         qc.invalidateQueries({ queryKey: PROGRESS_KEY }); // personal bests, for the tick moment's Best rows
         qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY] }); // a send closes the climb's tries and project
         qc.invalidateQueries({ queryKey: PROJECTS_KEY }); // a sent project moves to Sent
@@ -225,6 +254,15 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       }
       if (res?.dropped.length) setDropped((n) => n + res.dropped.length);
       const left = (await queue.pending()).filter((s) => s.userId === userId).length;
+      const held = res ? acceptedClimbs(before, res.accepted, userId) : NONE;
+      if (held.size > 0 && sentFresh) {
+        leaving.current.add(held);
+        // Not awaited: the LOG's outcome doesn't wait on the refetch.
+        void sentFresh.finally(() => {
+          leaving.current.delete(held);
+          void refresh();
+        });
+      }
       await refresh();
       const limited = res ? res.rejected.filter((r) => r.reason === 'rate_limited').length : 0;
       const progressed = res !== null && res.accepted.length + res.rejected.length + res.dropped.length > limited;
@@ -407,27 +445,39 @@ function PillAction({ onClick, red = false, children }: { onClick: () => void; r
   );
 }
 
+/** What the queue pill says, most important first: refused sends, sends held for sign-in, another player's, offline (with any waiting), waiting. */
+export function pillLine(q: { dropped: number; waiting: number; blocked: Blocked; others: number }, offline: boolean): 'dropped' | 'blocked' | 'others' | 'offline' | 'waiting' | null {
+  if (q.dropped > 0) return 'dropped';
+  if (q.waiting > 0 && q.blocked) return 'blocked';
+  if (q.others > 0) return 'others';
+  if (offline) return 'offline';
+  if (q.waiting > 0) return 'waiting';
+  return null;
+}
+
 /**
  * Map-first (owner 2026-12-14): the queue in one glass pill above the map's dock, only when there is something to say.
  * It says the one thing that matters most: sends the server refused (and to log them again), sends that cannot sync
- * until you sign in (or finish your profile), another player's sends left on this device, then sends waiting for a
- * connection. The old strip (QueueBanner) stays as it was with the switch off.
+ * until you sign in (or finish your profile), another player's sends left on this device, that the connection is down
+ * (`offline`, with any sends waiting for it), then sends waiting for a connection. The old strip (QueueBanner) stays as
+ * it was with the switch off.
  */
-export function QueuePill() {
+export function QueuePill({ offline = false }: { offline?: boolean }) {
   const { waiting, others, dropped, blocked, discardOthers, dismissDropped } = useLogQueue();
   const navigate = useNavigate();
   let attr: Record<string, string>;
   let text: string;
   let action: ReactNode = null;
-  if (dropped > 0) {
+  const line = pillLine({ dropped, waiting, blocked, others }, offline);
+  if (line === 'dropped') {
     attr = { 'data-queue-dropped': '' };
     text = `${plural(dropped)} not saved. Log ${dropped === 1 ? 'it' : 'them'} again.`;
     action = <PillAction onClick={dismissDropped}>Dismiss</PillAction>;
-  } else if (waiting > 0 && blocked) {
+  } else if (line === 'blocked') {
     attr = { 'data-queue-banner': '' };
     text = `${plural(waiting)} waiting`;
     action = <PillAction onClick={() => void navigate({ to: '/onboarding' })}>{blocked === 'signin' ? 'Sign in to sync' : 'Finish profile to sync'}</PillAction>;
-  } else if (others > 0) {
+  } else if (line === 'others') {
     attr = { 'data-queue-others': '' };
     text = `${plural(others)} from another player`;
     action = (
@@ -435,7 +485,11 @@ export function QueuePill() {
         Discard
       </PillAction>
     );
-  } else if (waiting > 0) {
+  } else if (line === 'offline') {
+    // No retry: the map refetches on reconnect and on focus.
+    attr = waiting > 0 ? { 'data-offline-pill': '', 'data-queue-banner': '' } : { 'data-offline-pill': '' };
+    text = waiting > 0 ? `Offline · ${plural(waiting)} waiting to sync` : 'Offline';
+  } else if (line === 'waiting') {
     attr = { 'data-queue-banner': '' };
     text = `${plural(waiting)} waiting to sync`;
   } else return null;

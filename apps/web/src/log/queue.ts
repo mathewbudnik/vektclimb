@@ -92,6 +92,12 @@ export function queuedClimbIds(sends: QueuedSend[], userId: string): ReadonlyMap
   return new Map(sends.filter((s) => s.userId === userId).map((s) => [s.climbId, s.gym]));
 }
 
+/** The climbs, each with its gym, of `userId`'s sends in `before` (the queue ahead of a flush) that the server accepted. */
+export function acceptedClimbs(before: QueuedSend[], accepted: readonly { clientId: string }[], userId: string): ReadonlyMap<string, GymSlug> {
+  const ids = new Set(accepted.map((a) => a.clientId));
+  return queuedClimbIds(before.filter((s) => ids.has(s.clientId)), userId);
+}
+
 export type LogQueue = {
   enqueue(send: QueuedSend): Promise<void>;
   pending(): Promise<QueuedSend[]>;

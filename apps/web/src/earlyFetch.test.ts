@@ -8,7 +8,8 @@ const scriptText = /<script data-early-fetch>([\s\S]*?)<\/script>/.exec(html)?.[
 
 type Link = { rel?: string; as?: string; href?: string; crossOrigin?: string };
 
-function run(opts: { path?: string; search?: string; stored?: string | null; throws?: boolean }) {
+// `stored` is the gym (vekt.gym); `mapfirst` the stored switch (vekt.mapfirst). Each key reads only its own value.
+function run(opts: { path?: string; search?: string; stored?: string | null; mapfirst?: string; throws?: boolean }) {
   const links: Link[] = [];
   const document = {
     createElement: () => ({}) as Link,
@@ -16,9 +17,11 @@ function run(opts: { path?: string; search?: string; stored?: string | null; thr
   };
   const location = { pathname: opts.path ?? '/', search: opts.search ?? '' };
   const localStorage = {
-    getItem: () => {
+    getItem: (key: string) => {
       if (opts.throws) throw new Error('blocked');
-      return opts.stored ?? null;
+      if (key === 'vekt.gym') return opts.stored ?? null;
+      if (key === 'vekt.mapfirst') return opts.mapfirst ?? null;
+      return null;
     },
   };
   new Function('document', 'location', 'localStorage', scriptText)(document, location, localStorage);
@@ -45,6 +48,34 @@ describe('early fetch script', () => {
   it('does nothing off the map path', () => expect(run({ path: '/stack', stored: 'sst' })).toEqual([]));
   it('does nothing with no gym', () => expect(run({})).toEqual([]));
   it('swallows blocked storage', () => expect(run({ throws: true })).toEqual([]));
+  it('map-first on: a sheet path preloads too, as the map is drawn under it', () => {
+    const hrefs = ['/api/me?gym=sst', '/api/gyms/sst', '/api/gyms/sst/state'];
+    expect(run({ path: '/settings', search: '?mapfirst=1', stored: 'sst' }).map((l) => l.href)).toEqual(hrefs);
+    expect(run({ path: '/climb/c1', mapfirst: '1', stored: 'sst' }).map((l) => l.href)).toEqual(hrefs);
+    expect(run({ path: '/settings/delete', mapfirst: '1', stored: 'sst' }).map((l) => l.href)).toEqual(hrefs);
+  });
+
+  it('map-first off: a sheet path is a page of its own, so nothing', () => {
+    expect(run({ path: '/settings', search: '?mapfirst=0', stored: 'sst' })).toEqual([]);
+    expect(run({ path: '/climb/c1', mapfirst: '0', stored: 'sst' })).toEqual([]);
+    // Nothing stored and no link: the build's default, unset here, so off.
+    expect(run({ path: '/climb/c1', stored: 'sst' })).toEqual([]);
+  });
+
+  it('the link wins over the stored switch', () => {
+    expect(run({ path: '/settings', search: '?mapfirst=0', mapfirst: '1', stored: 'sst' })).toEqual([]);
+  });
+
+  it('map-first on: a path that is not a sheet still preloads nothing', () => {
+    expect(run({ path: '/stack', mapfirst: '1', stored: 'sst' })).toEqual([]);
+    expect(run({ path: '/climb/c1/x', mapfirst: '1', stored: 'sst' })).toEqual([]);
+  });
+
+  it('game-off gyms (memorial, katy) skip /state', () => {
+    expect(run({ stored: 'memorial' }).map((l) => l.href)).toEqual(['/api/me?gym=memorial', '/api/gyms/memorial']);
+    expect(run({ search: '?gym=katy' }).map((l) => l.href)).toEqual(['/api/me?gym=katy', '/api/gyms/katy']);
+  });
+
   it('rejects unsafe gym values', () => {
     expect(run({ search: '?gym=../x' })).toEqual([]);
     expect(run({ stored: '<b>' })).toEqual([]);

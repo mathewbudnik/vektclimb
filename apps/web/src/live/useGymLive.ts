@@ -64,13 +64,14 @@ const stateUrl = (slug: string) => `/api/gyms/${slug}/state`;
 export function useGymLive(
   slug: string,
   opts: { keepPolling?: boolean; /** False: no socket and no polling (the territory game is off); the state stays empty. Default true. */ enabled?: boolean } = {},
-): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; territory: TerritoryState | null; connected: boolean; lastUpdate: number; /** The last /state request failed (cleared by the next one that answers). */ failed: boolean; refetch: () => Promise<void> } {
+): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; territory: TerritoryState | null; connected: boolean; lastUpdate: number; /** The last /state request failed (cleared by the next one that answers). */ failed: boolean; /** ...and it never reached the server (fetch threw). */ unreachable: boolean; refetch: () => Promise<void> } {
   const keepPolling = opts.keepPolling ?? false;
   const enabled = opts.enabled ?? true;
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [connected, setConnected] = useState(false);
   const [lastUpdate, setLastUpdate] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   const refetchRef = useRef<() => Promise<void>>(async () => {});
   const refetch = useCallback(() => refetchRef.current(), []);
 
@@ -85,9 +86,10 @@ export function useGymLive(
     let recoverTimer: ReturnType<typeof setTimeout> | undefined;
     let misses = 0;
 
-    const failedAgain = () => {
+    const failedAgain = (thrown = false) => {
       if (closed) return;
       setFailed(true);
+      setUnreachable(thrown);
       clearTimeout(recoverTimer);
       recoverTimer = setTimeout(() => void fetchState(), RECOVER_MS[Math.min(misses++, RECOVER_MS.length - 1)]);
     };
@@ -104,12 +106,13 @@ export function useGymLive(
           setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf, sides: body.sides, timeZone: body.timeZone, ...shownTerritory(slug, { territory: body.territory, crewMap: body.crewMap }) }));
           setLastUpdate(Date.now());
           setFailed(false);
+          setUnreachable(false);
           clearTimeout(recoverTimer);
           misses = 0;
         }
-      } catch {
+      } catch (e) {
         /* offline: the recovery timer (and the poll, while the socket is down) tries again */
-        failedAgain();
+        failedAgain(e instanceof TypeError);
       }
     };
     refetchRef.current = fetchState;
@@ -153,6 +156,7 @@ export function useGymLive(
           setLastUpdate(Date.now());
           // A live socket is live data, so a message clears `failed` even when the last /state request failed.
           setFailed(false);
+          setUnreachable(false);
           clearTimeout(recoverTimer);
           misses = 0;
         }
@@ -188,5 +192,5 @@ export function useGymLive(
     };
   }, [slug, keepPolling, enabled]);
 
-  return { layers: live.layers, flips: live.flips, territory: live.territory, connected, lastUpdate, failed, refetch };
+  return { layers: live.layers, flips: live.flips, territory: live.territory, connected, lastUpdate, failed, unreachable, refetch };
 }

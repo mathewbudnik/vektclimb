@@ -54,6 +54,22 @@ describe('try queue', () => {
     expect(fetch.mock.calls.slice(1).map(([u]) => u)).toEqual(['/api/climbs/c1/tries', '/api/climbs/c2/tries']);
   });
 
+  // A POST whose answer was lost is replayed; its id lets the server count it once (api-contract-4).
+  it('sends a try with its own client id, the same one on every retry; a row saved before ids had none', async () => {
+    const q = fresh();
+    const fetch = stub(offline);
+    await q.add(row({ climbId: 'c1', clientId: 'tap-1' }));
+    await q.add(row({ climbId: 'c2' }));
+    await q.flush(A);
+    fetch.mockImplementation(async () => answer(200, { tries: 1 }));
+    await q.flush(A);
+    expect(bodies(fetch)).toEqual([
+      ['/api/climbs/c1/tries', { delta: 1, at: T, clientId: 'tap-1' }],
+      ['/api/climbs/c1/tries', { delta: 1, at: T, clientId: 'tap-1' }],
+      ['/api/climbs/c2/tries', { delta: 1, at: T }],
+    ]);
+  });
+
   it('keeps the try on a 5xx', async () => {
     const q = fresh();
     const fetch = stub(async () => answer(503));

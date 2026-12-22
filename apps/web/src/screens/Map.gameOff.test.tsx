@@ -13,7 +13,12 @@ const noop = () => {};
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => ({ view: 'crew' }),
   useNavigate: () => noop,
-  useRouter: () => ({ state: { location: { pathname: '/', search: {} } }, navigate: noop }),
+  useRouter: () => ({
+    state: { location: { pathname: '/', search: {} } },
+    navigate: noop,
+    // useBackLayers reads the history the map's layers sit on.
+    history: { location: { pathname: '/', href: '/', state: {} }, push: noop, go: noop, back: noop, flush: noop, subscribe: () => noop },
+  }),
   useRouterState: () => null,
   Link: ({ children }: { children: unknown }) => <a>{children as never}</a>,
 }));
@@ -29,7 +34,8 @@ vi.mock('../sent/useSent', () => ({ useSent: () => ({ data: new Set(['c1']) }) }
 vi.mock('../safety/useNameFor', () => ({ mapSides: () => ({}), useNameFor: () => (_: string, shown: string) => shown, useMyReports: () => ({ player: new Set() }) }));
 vi.mock('../push/usePush', () => ({ usePush: () => ({ state: 'off', checked: true, busy: false, enable: noop }), pushDenied: async () => false }));
 vi.mock('../log/useLogQueue', () => ({ useLogQueue: () => ({ lateBounties: null, queuedSent: new Map() }), cachedFix: () => null, getFix: async () => null }));
-vi.mock('../map/WallSheet', () => ({ useWide: () => true, WallSheet: () => null }));
+vi.mock('../map/WallSheet', () => ({ useWide: () => true }));
+vi.mock('../map/WallSheetView', () => ({ WallSheet: () => null }));
 vi.mock('../map/GymSheet', () => ({ GymSheet: () => null }));
 vi.mock('../map/GymMap', () => ({
   GymMap: (p: { layers: unknown[]; flips: Map<string, number>; territory?: unknown; bounties?: unknown; crewMap?: unknown; keyExtra?: unknown; view: string; sentIds?: Set<string>; tools?: unknown }) => (

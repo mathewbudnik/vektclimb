@@ -54,6 +54,35 @@ describe('a change of player', () => {
     expect(qc.getQueryData(['gym', 'sst'])).toEqual({ walls: [] });
     stop();
   });
+
+  // While the screens still think someone is signed in, a refetch of their queries would only answer 401 (fe-climber-2).
+  it('signing out refetches nothing the screens then turn off, and reloads what stays on', async () => {
+    const qc = new QueryClient();
+    const answer = (status: number, body: unknown = {}) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })));
+    const me = () => qc.fetchQuery({ queryKey: ['me', 'sst'], queryFn: ({ client }) => fetchMe('sst', client) });
+    answer(200, { id: 'a' });
+    await me();
+    const inboxFn = vi.fn(async () => ['m1']);
+    const popularityFn = vi.fn(async () => ({ c1: 2 }));
+    const inbox = new QueryObserver(qc, { queryKey: ['inbox'], queryFn: inboxFn });
+    const popularity = new QueryObserver(qc, { queryKey: ['popularity', 'sst'], queryFn: popularityFn });
+    const stops = [inbox.subscribe(() => {}), popularity.subscribe(() => {})];
+    await vi.waitFor(() => expect(inbox.getCurrentResult().data).toEqual(['m1']));
+    await vi.waitFor(() => expect(popularity.getCurrentResult().data).toEqual({ c1: 2 }));
+    inboxFn.mockClear();
+    popularityFn.mockClear();
+
+    answer(401);
+    await me();
+    expect(inbox.getCurrentResult().data).toBeUndefined();
+    expect(popularity.getCurrentResult().data).toBeUndefined();
+    // The signed-out render turns the player's own query off; the public one stays on.
+    inbox.setOptions({ queryKey: ['inbox'], queryFn: inboxFn, enabled: false });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(inboxFn).not.toHaveBeenCalled();
+    expect(popularityFn).toHaveBeenCalledTimes(1);
+    stops.forEach((s) => s());
+  });
 });
 
 describe('a failed /api/me on weak signal', () => {

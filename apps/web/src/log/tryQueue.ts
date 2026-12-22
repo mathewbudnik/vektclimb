@@ -1,13 +1,14 @@
 // The offline TRY queue: every + Try and Undo tap goes to IndexedDB first, then a flush POSTs them oldest first.
 // Each row belongs to the player who tapped it: only their session sends it, and another player's rows stay held on
 // the device (as the log queue does). A try carries its tap time, so a late replay still lands on the right day.
-// Tries have no client id, so a POST whose answer is lost can count once more on replay (rare: noted in PR).
+// Each tap carries its own client id, kept across retries, so the server counts a replay whose answer was lost once.
+// Rows queued before ids existed have none and post as before.
 import type { GymSlug, MyClimbs } from '@vekt/shared';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 
 const STORE = 'tries';
 
-export type QueuedTry = { userId: string; gym: GymSlug; climbId: string; delta: 1 | -1; at: number };
+export type QueuedTry = { userId: string; gym: GymSlug; climbId: string; delta: 1 | -1; at: number; clientId?: string };
 
 interface TryDB extends DBSchema {
   // Auto-increment key keeps the queue in the order the taps were made.
@@ -63,7 +64,7 @@ export function createTryQueue(name = 'vekt-tries'): TryQueue {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ delta: row.delta, at: row.at }),
+          body: JSON.stringify({ delta: row.delta, at: row.at, ...(row.clientId ? { clientId: row.clientId } : {}) }),
           signal: AbortSignal.timeout(15_000), // a stalled connection counts as offline, not a hang
         });
       } catch {

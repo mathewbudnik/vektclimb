@@ -101,6 +101,16 @@ beforeEach(() => {
 });
 
 describe('GymSheetBody', () => {
+  // API down: /api/me fails, so the page query never runs and the sheet sat on its loading line for good (vis-2).
+  it('says it could not load, with Try again, when who is signed in could not be read', () => {
+    me = { isPending: false, isError: true, data: undefined };
+    q = { ...ready(undefined), isPending: true };
+    const h = html(<GymSheetBody slug="sst" go={noop} />);
+    expect(text(h)).not.toContain('Loading the gym page');
+    expect(text(h)).toContain("Couldn't load the gym page.");
+    expect(h).toContain('data-row="retry"');
+  });
+
   it('shows the numbers, spray walls, recent sets, hours and each wall’s last reset as kit rows', () => {
     const h = html(<GymSheetBody slug="sst" go={noop} />);
     const t = text(h);

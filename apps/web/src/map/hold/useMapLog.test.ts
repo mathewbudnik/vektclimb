@@ -244,6 +244,7 @@ describe('createMapLog: sends', () => {
     await vi.advanceTimersByTimeAsync(UNDO_MS);
     await resolveNext({ status: 'synced', accepted: [{ clientId: 'x', xp: 5, reason: 'unverified' }] as never, rejected: [] });
     expect(state.bar).toMatchObject({ phase: 'saved', notice: expect.stringContaining('Unverified location') });
+    expect(state.bar).toMatchObject({ short: 'No territory · location not confirmed' });
     await vi.advanceTimersByTimeAsync(RESULT_MS);
     expect(state.bar).not.toBeNull();
     await vi.advanceTimersByTimeAsync(NOTICE_MS - RESULT_MS - 1);

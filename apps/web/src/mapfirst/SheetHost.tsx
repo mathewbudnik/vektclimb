@@ -8,6 +8,7 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { fieldKeepsEscape } from '../design/escape';
+import { reportError } from '../errorReport';
 import { GlassSheet, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { useGym } from '../gym/GymContext';
 import { useBackLayers } from '../map/backLayers';
@@ -57,15 +58,16 @@ function RouteSheet({ route, sentHere, onClose, onOpenClimb, onWall }: { route: 
   }
 }
 
-/** A sheet that throws while drawing (or whose chunk would not load) shows this in its place; the map stays. */
+/** A sheet or zone card that throws while drawing (or whose chunk would not load) shows this in its place; the map stays. */
 class SheetError extends Component<{ onClose: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   // A chunk that would not load has now shown its error, so Try again or the next open loads it afresh.
-  componentDidCatch() {
+  componentDidCatch(error: unknown) {
     retryFailedSheets();
+    reportError(error);
   }
   render() {
     if (!this.state.failed) return this.props.children;
@@ -173,7 +175,9 @@ export function SheetHost({ onWall, ask = null, sentHere }: { onWall?: (wallId: 
       <AnimatePresence>
         {zone && (
           <Suspense key={`zone:${zone.wallId}`} fallback={null}>
-            <ZoneCard wallId={zone.wallId} anchor={zone.anchor} onClose={closeZone} onZone={onWall} />
+            <SheetError onClose={closeZone}>
+              <ZoneCard wallId={zone.wallId} anchor={zone.anchor} onClose={closeZone} onZone={onWall} />
+            </SheetError>
           </Suspense>
         )}
       </AnimatePresence>

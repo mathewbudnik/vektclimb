@@ -6,7 +6,7 @@
 import { defaultInk } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useAccent, ACCENTS } from '../../design/accent';
 import { GlassSheet, SheetRow, SheetRows, type Detent } from '../../design/sheetKit';
 import { useGym } from '../../gym/GymContext';
@@ -19,14 +19,15 @@ import { usePush } from '../../push/usePush';
 import { postPrivacy, postPrivateAccount } from '../../safety/api';
 import { climberKey } from '../../climber/api';
 import { onboardingHref } from '../../screens/Onboarding';
-import { signOut, useMe, useRefreshMe } from '../../session';
+import { useMe } from '../../session';
 import { BodyPage, bodySummary, DeletePage, NamePage } from '../../settings/AccountPages';
-import { ACCOUNT_EMAIL_KEY, useAccountEmail, useSavedSwitch } from '../../settings/hooks';
+import { useAccountEmail, useSavedSwitch } from '../../settings/hooks';
 import { AccentPage, InkPage, inkHex, inkName, PETAL_SIDES, PetalPage, Swatch } from '../../settings/MapPages';
 import { NotificationsPage, pushSummary } from '../../settings/NotificationsPage';
 import { BlockedPage, DataPage, FollowingPage, HealthPage } from '../../settings/PrivacyPages';
 import { FactRow, FillButton, GroupLabel, GroupNote, LinkRow, PageText, SwitchRow } from '../../settings/rows';
 import { StackHeader, StackPage, usePageStack, useSheetEscape } from '../../settings/sheetStack';
+import { useSignOut } from '../../settings/signOut';
 import { useSetterMe } from '../../setter/api';
 
 export type SettingsPageId =
@@ -70,24 +71,38 @@ export function settingsStart(pathname: string): SettingsPageId | undefined {
   return pathname.split('/').filter(Boolean).join('/') === 'settings/delete' ? 'delete' : undefined;
 }
 
+/** Whether a gate in router.tsx holds this player (new terms to agree to, or a name the owner removed): every other
+ * address sends them there, /settings/delete does not (nobody is trapped). */
+export function heldByGate(d: { profileComplete?: boolean; termsAccepted?: boolean; nameReset?: boolean; deletedAt?: unknown } | null | undefined): boolean {
+  return Boolean(d && d.deletedAt == null && (d.nameReset || (d.profileComplete && !d.termsAccepted)));
+}
+
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [detent, setDetent] = useState<Detent>('full');
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const stack = usePageStack<SettingsPageId>('root', settingsStart(pathname));
   const router = useRouter();
   const me = useMe();
-  useSheetEscape(stack.depth, stack.pop);
+  // A held player came here from the gate's own page for Delete account alone: Settings under it is not theirs to
+  // open, so Close (and Escape) is the only way out, and the phone's Back past the page closes the sheet too.
+  const deleteOnly = settingsStart(pathname) === 'delete' && heldByGate(me.data);
+  useSheetEscape(deleteOnly ? 0 : stack.depth, stack.pop);
+  useEffect(() => {
+    if (deleteOnly && stack.page === 'root') onClose();
+  }, [deleteOnly, stack.page, onClose]);
 
   /** Another place in the app (sign-in, the setter tool). The host closes the sheet for a page; Back returns here. */
   const go = (href: string) => void router.navigate({ href });
 
+  // Held at Delete account, that page stays drawn while the phone's Back closes the sheet.
+  const page: SettingsPageId = deleteOnly ? 'delete' : stack.page;
   const profile = me.data && me.data.birthYear != null ? me.data : null;
   let body: ReactNode;
-  if (stack.page === 'root') body = <RootPage open={stack.push} go={go} onSignedOut={onClose} />;
+  if (page === 'root') body = <RootPage open={stack.push} go={go} onSignedOut={onClose} />;
   // An address can open one of these pages first (/settings/delete): wait for the account, and signed out offer sign-in,
   // which comes back to the same address.
-  else if (NEEDS_PROFILE.has(stack.page) && me.isPending) body = <PageText muted>Loading</PageText>;
-  else if (NEEDS_PROFILE.has(stack.page) && !profile)
+  else if (NEEDS_PROFILE.has(page) && me.isPending) body = <PageText muted>Loading</PageText>;
+  else if (NEEDS_PROFILE.has(page) && !profile)
     body = (
       <>
         <PageText muted>Sign in to change this.</PageText>
@@ -96,18 +111,18 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         </SheetRows>
       </>
     );
-  else if (stack.page === 'name') body = <NamePage initialName={profile!.displayName} birthYear={profile!.birthYear!} />;
-  else if (stack.page === 'body') body = <BodyPage initial={profile!.body} />;
-  else if (stack.page === 'delete') body = <DeletePage onDeleted={onClose} />;
-  else if (stack.page === 'ink') body = <InkPage current={profile!.ink ?? defaultInk(profile!.id)} />;
-  else if (stack.page === 'petal') body = <PetalPage />;
-  else if (stack.page === 'accent') body = <AccentPage />;
-  else if (stack.page === 'notifications') body = <NotificationsPage prefs={profile!.push} />;
-  else if (stack.page === 'blocked') body = <BlockedPage />;
-  else if (stack.page === 'following') body = <FollowingPage />;
-  else if (stack.page === 'data') body = <DataPage />;
-  else if (stack.page === 'health') body = <HealthPage />;
-  else body = <LegalBody doc={stack.page === 'privacy' ? PRIVACY : TERMS} inSheet />;
+  else if (page === 'name') body = <NamePage initialName={profile!.displayName} birthYear={profile!.birthYear!} />;
+  else if (page === 'body') body = <BodyPage initial={profile!.body} />;
+  else if (page === 'delete') body = <DeletePage onDeleted={onClose} />;
+  else if (page === 'ink') body = <InkPage current={profile!.ink ?? defaultInk(profile!.id)} />;
+  else if (page === 'petal') body = <PetalPage />;
+  else if (page === 'accent') body = <AccentPage />;
+  else if (page === 'notifications') body = <NotificationsPage prefs={profile!.push} />;
+  else if (page === 'blocked') body = <BlockedPage />;
+  else if (page === 'following') body = <FollowingPage />;
+  else if (page === 'data') body = <DataPage />;
+  else if (page === 'health') body = <HealthPage />;
+  else body = <LegalBody doc={page === 'privacy' ? PRIVACY : TERMS} inSheet />;
 
   return (
     <GlassSheet
@@ -115,9 +130,9 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       detent={detent}
       setDetent={setDetent}
       onClose={onClose}
-      header={<StackHeader title={SETTINGS_TITLE[stack.page]} onBack={stack.depth > 0 ? stack.pop : undefined} onClose={onClose} />}
+      header={<StackHeader title={SETTINGS_TITLE[page]} onBack={stack.depth > 0 && !deleteOnly ? stack.pop : undefined} onClose={onClose} />}
     >
-      <StackPage id={stack.page} dir={stack.dir}>
+      <StackPage id={page} dir={stack.dir}>
         {body}
       </StackPage>
     </GlassSheet>
@@ -235,34 +250,16 @@ function SignOutGroup({ onSignedOut }: { onSignedOut: () => void }) {
   );
 }
 
-/** Sign out: posts it, forgets the account's email, refreshes who is signed in, then `onSignedOut`. A failed post stays put and says so. */
+/** Sign out: posts it, refreshes who is signed in, forgets the account's email, then `onSignedOut`. A failed post that left the player signed in stays put and says so. */
 export function SignOutRow({ onSignedOut }: { onSignedOut: () => void }) {
-  const qc = useQueryClient();
-  const refresh = useRefreshMe();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { busy, failed, run } = useSignOut(onSignedOut);
   return (
     <SheetRow
       title={busy ? 'Signing out' : 'Sign out'}
       sub={failed ? 'Couldn’t sign out. Try again.' : undefined}
       chevron={false}
       data="sign-out"
-      onTap={async () => {
-        if (busy) return;
-        setBusy(true);
-        setFailed(false);
-        try {
-          await signOut();
-        } catch {
-          setBusy(false);
-          setFailed(true);
-          return;
-        }
-        qc.removeQueries({ queryKey: ACCOUNT_EMAIL_KEY });
-        await refresh();
-        setBusy(false);
-        onSignedOut();
-      }}
+      onTap={run}
     />
   );
 }

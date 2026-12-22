@@ -1,9 +1,13 @@
 // Something threw while drawing a page: a plain page with Reload and a way to the map, in place of the router's unstyled
 // text. The shell is gone at this point (the error replaces it), so the page brings its own full height.
+import type { ErrorComponentProps } from '@tanstack/react-router';
+import { useEffect } from 'react';
 import { Glass } from '../design/GlassButton';
+import { reportError } from '../errorReport';
 import { GlassLink, PlainPage } from '../settings/PlainPage';
 
-export function ErrorPage() {
+export function ErrorPage({ error }: ErrorComponentProps) {
+  useEffect(() => reportError(error), [error]);
   return (
     <div className="flex h-dvh flex-col">
       <PlainPage title="Something went wrong" back={false}>

@@ -6,9 +6,6 @@ import { zoneShapes } from '../map/zoneOutlines';
 import { ordinal } from './TickRows';
 import type { Stake } from './wallStake';
 
-/** The share of a phone's height the list sheet takes; the map frames walls and climbs in what is left above it. */
-export const LOG_SHEET_FRAC = 0.5;
-
 export type LogRow = { climb: GymClimb; wall: GymWall; place: number };
 
 const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
