@@ -171,6 +171,16 @@ describe('scheduled Plastic sync', () => {
     expect(f.db.prepare("select count(*) as n from climbs where removed_at is not null").get()).toEqual({ n: 0 });
   });
 
+  it('a gym adopted while Plastic is read ends the turn as run in VEKT and writes nothing', async () => {
+    const adopt = () => void f.db.exec("insert into setter_gyms (gym_id, run_by_vekt, adopted_at) select id, 1, 0 from gyms where slug = 'sst'");
+    const r = recordedFetch(plastic(['a', 'b', 'c', 'd'], ['x', 'y', 'z'], 'ws-20b'), (call) => (call === 'gymMap' ? adopt() : undefined));
+    expect(await turn(turnOf('sst'), r)).toEqual({ slug: 'sst', outcome: 'vekt' });
+    expect(f.db.prepare("select status from sets where id = 's2'").get()).toEqual({ status: 'turf' });
+    expect(f.db.prepare('select count(*) as n from climbs where removed_at is not null').get()).toEqual({ n: 0 });
+    expect(runs()).toEqual([]);
+    expect(state().failingSince).toBeUndefined();
+  });
+
   it('alerts the owner once after two failed turns, and once when it works again', async () => {
     const at = turnOf('sst');
     const down = () => recordedFetch(plastic([], []), (c) => (c === 'wallsForGym' ? new Response('', { status: 502 }) : undefined));
