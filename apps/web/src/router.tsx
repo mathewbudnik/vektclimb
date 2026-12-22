@@ -11,7 +11,6 @@ import { GymProvider } from './gym/GymContext';
 import { ErrorPage } from './missing/ErrorPage';
 import { NotFoundPage } from './missing/NotFoundPage';
 import { prefetchProfileIfSignedIn } from './profile/useProfile';
-import { TabBar } from './design/TabBar';
 import { CheckInProvider } from './log/CheckInStatus';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import { homeSearch } from './map/wallParam';
@@ -57,6 +56,8 @@ const SprayLeaderboardScreen = lazyRouteComponent(() => import('./spray/SprayGym
 // Map-first opens these paths as sheets over the map (mapfirst/routes.ts) and never draws their old page, so the route
 // holds none: a lazy page there is still fetched on each visit and intent preload. Read once at load; off, as before.
 const NoPage = () => null;
+// The old shell's tab bar (`?mapfirst=0`) in its own chunk: map-first has none, so it never downloads it.
+const TabBar = lazy(() => import('./design/TabBar').then((m) => ({ default: m.TabBar })));
 const sheetPage = <C,>(page: C) => (mapFirstOn() ? NoPage : page);
 const ListsLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading your lists</p>;
 const ListLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading the list</p>;
@@ -251,7 +252,9 @@ function Shell() {
           </main>
           <div className="vekt-shell-tabs lg:relative lg:order-1">
             <QueueBanner />
-            <TabBar />
+            <Suspense fallback={null}>
+              <TabBar />
+            </Suspense>
           </div>
         </div>
         )}

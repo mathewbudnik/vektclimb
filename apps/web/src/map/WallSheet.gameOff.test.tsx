@@ -43,7 +43,8 @@ vi.mock('../beta/BetaStrip', () => ({ BetaStrip: () => null }));
 vi.mock('../profile/useProfile', () => ({ useProfile: () => ({ data: undefined }) }));
 vi.mock('./useRecaps', () => ({ useRecaps: () => ({ data: undefined }) }));
 
-const { WallSheet, LogResultLine, hasLitMarks } = await import('./WallSheet');
+const { LogResultLine, hasLitMarks } = await import('./WallSheet');
+const { WallSheet } = await import('./WallSheetView');
 
 let mockSetStatus = 'turf';
 const wallNow = () => ({ id: 'w1', name: 'Wall 1', setStatus: mockSetStatus, setStartedAt: null, freshProgress: 0, freshTarget: null }) as unknown as GymWall;
