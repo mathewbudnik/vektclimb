@@ -3,8 +3,8 @@
 // row moves the climb to another wall set the same day. A save carries the version it started from; if someone else saved first,
 // nothing of theirs is overwritten: their climb comes back with this setter's changes put on top, to check and save again.
 import { PLASTIC_ANGLE } from './GymFloorMap';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
 import { STATUS_NAMES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
 import { notYoursLine, statusChoices, wallBack } from './wallList';
 import { SetterError, editOf, saveClimb, useMoveWalls, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
@@ -14,6 +14,7 @@ import { gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
 import { BottomAction } from '../design/foot';
+import { ask } from '../design/confirm';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { ClimbRows, ClimbTop } from './climb/ClimbRows';
 import { zoneAccent } from './WallView3D';
@@ -22,6 +23,9 @@ import { RouteFields } from './ropes/RouteFields';
 import { ClimbMedia } from './media/ClimbMedia';
 import { useWithWaiting } from './live/offlineQueue';
 import { canFill } from './zone/afterStatus';
+
+/** Leaving the climb page asks first: with changes not saved, not on the move a save makes, and only to another page. */
+export const leaveAsks = (dirty: boolean, saved: boolean, from: string, to: string): boolean => dirty && !saved && from !== to;
 
 export function ClimbScreen() {
   const { gym: slug, climb: climbId } = useParams({ strict: false }) as { gym: string; climb: string };
@@ -67,6 +71,16 @@ export function ClimbScreen() {
   }, [refetch]);
   const dirty = edit !== null && base !== null && JSON.stringify(edit) !== JSON.stringify(editOf(base));
   const theirs = climb.data && base && climb.data.version !== base.version ? climb.data : null;
+  // Leaving with changes not saved asks first (D16). A move within this page (?row= dropped, a sheet's history entry)
+  // never asks, and neither does the move a save makes back to the wall.
+  const saved = useRef(false);
+  useBlocker({
+    shouldBlockFn: async ({ current, next }) => {
+      if (!leaveAsks(dirty, saved.current, current.pathname, next.pathname)) return false;
+      return !(await ask('Leave without saving? Your changes to this climb are lost.', { yes: 'Leave', no: 'Stay', destructive: true, name: 'leave' }));
+    },
+    enableBeforeUnload: () => dirty && !saved.current,
+  });
   useEffect(() => {
     if (theirs && !dirty) {
       setEdit(editOf(theirs));
@@ -103,9 +117,10 @@ export function ClimbScreen() {
     setBusy(true);
     setProblem(null);
     try {
-      const saved = await saveClimb(c.id, edit);
+      const done = await saveClimb(c.id, edit);
       await refresh();
-      void navigate(wallBack(slug, saved.wallId, saved.setId, pendingId));
+      saved.current = true;
+      void navigate(wallBack(slug, done.wallId, done.setId, pendingId));
     } catch (e) {
       const code = e instanceof SetterError ? e.code : '';
       setRefusal(notYoursLine(e) ?? undefined);
