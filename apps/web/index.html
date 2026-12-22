@@ -19,15 +19,32 @@
       })();
     </script>
     <!-- Start the map's API calls now so they download alongside the JS; the app's fetch() reuses them. Same rule as the gym picker.
+         Map-first also draws the map under every sheet: the same paths as sheetOf (mapfirst/routes.ts), the same switch as map/mapFirst.ts.
          Keep it above the stylesheet: a pending stylesheet delays inline scripts. -->
     <script data-early-fetch>
       try {
-        if (location.pathname === '/') {
+        var q = new URLSearchParams(location.search);
+        var p = location.pathname.split('/').filter(Boolean);
+        var mf = q.get('mapfirst');
+        if (mf !== '1' && mf !== '0')
+          try {
+            mf = localStorage.getItem('vekt.mapfirst');
+          } catch (e) {}
+        if (mf !== '1' && mf !== '0') mf = '%VITE_MAPFIRST_DEFAULT%';
+        var sheet =
+          mf === '1' &&
+          (p.length === 1
+            ? ['you', 'profile', 'feed', 'projects', 'lists', 'inbox', 'settings'].indexOf(p[0]) >= 0
+            : p.length === 2 && (['climb', 'climber', 'lists', 'session', 'gym'].indexOf(p[0]) >= 0 || (p[0] === 'settings' && p[1] === 'delete')));
+        if (location.pathname === '/' || sheet) {
           var ok = /^[a-z0-9-]{1,32}$/;
-          var g = new URLSearchParams(location.search).get('gym');
+          var g = q.get('gym');
           if (!g || !ok.test(g)) g = localStorage.getItem('vekt.gym');
           if (g && ok.test(g)) {
-            ['/api/me?gym=' + g, '/api/gyms/' + g, '/api/gyms/' + g + '/state'].forEach(function (href) {
+            var hrefs = ['/api/me?gym=' + g, '/api/gyms/' + g];
+            // The map reads /state only where the game is on. Same list as GAME_OFF_GYMS in apps/worker/wrangler.jsonc.
+            if (['memorial', 'katy'].indexOf(g) < 0) hrefs.push('/api/gyms/' + g + '/state');
+            hrefs.forEach(function (href) {
               var l = document.createElement('link');
               l.rel = 'preload';
               l.as = 'fetch';

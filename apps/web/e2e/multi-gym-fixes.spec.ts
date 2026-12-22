@@ -5,10 +5,11 @@ import { ME, ME_IN_CREW, gymEvents, gymFixture, layer } from './crew.fixture';
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const sst = JSON.parse(gymFixture);
 const memorial = { ...sst, gym: { ...sst.gym, slug: 'memorial', name: 'Memorial City' } };
-const stateAt = (gym: string) => ({ origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: gym }] }], cookies: [] });
+// The storage goes to the origin the run serves the app from (the config's baseURL), so a run on any port gets it.
+const stateAt = (baseURL: string | undefined, gym: string) => ({ origins: [{ origin: new URL(baseURL!).origin, localStorage: [{ name: 'vekt.gym', value: gym }] }], cookies: [] });
 
 test.describe('signed in at an unseeded gym (Katy)', () => {
-  test.use({ storageState: stateAt('katy') });
+  test.use({ storageState: async ({ baseURL }, use) => use(stateAt(baseURL, 'katy')) });
 
   async function serve(page: Page, me: unknown) {
     await page.route('**/api/me?gym=*', (r) => r.fulfill(json(me)));
@@ -45,7 +46,7 @@ test.describe('signed in at an unseeded gym (Katy)', () => {
 });
 
 test.describe('since-last-visit replay at Memorial City', () => {
-  test.use({ storageState: stateAt('memorial') });
+  test.use({ storageState: async ({ baseURL }, use) => use(stateAt(baseURL, 'memorial')) });
 
   test('asks for Memorial, keeps its own last-visit mark, and leaves Silver Street alone', async ({ page }) => {
     const sstMark = String(Date.now() - 50 * 3_600_000);

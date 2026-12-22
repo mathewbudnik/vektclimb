@@ -16,6 +16,7 @@
     "deploy": "npm run hold-model && VITE_MAPFIRST_DEFAULT=1 VITE_BELT=1 npm run build -w apps/web && npm run deploy -w apps/worker",
     "hold-model": "node tools/fetch-hold-model.mjs",
     "e2e": "playwright test",
+    "check": "npm run typecheck && npm test --workspaces --if-present -- --maxWorkers=2 && playwright test map-zones mapfirst-shell onboarding setter-entry-close --project=mobile --workers=2",
     "db:migrate:local": "npm run db:migrate:local -w apps/worker",
     "db:migrate:remote": "npm run db:migrate:remote -w apps/worker",
     "snapshot:import": "tsx tools/import-snapshot.ts",

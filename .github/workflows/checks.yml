@@ -1,4 +1,8 @@
-# Runs on every pull request into main: typecheck, then unit tests.
+# PAUSED until 2027-01-01: the workflow is switched off in GitHub's settings (Actions), not in this file, so
+# nothing runs on a pull request until someone switches it back on. Until then run `npm run check` before merging:
+# it does the same typecheck, unit tests and smoke specs on your machine.
+# When it comes back on, also add the worker dry-run build and a desktop-width smoke run.
+# Once on: runs on every pull request into main: typecheck, then unit tests.
 # A red run blocks the merge once branch protection requires it.
 # e2e-smoke runs a small set of end-to-end specs at phone width. The full suite and the screenshot comparison are the next step.
 name: Checks
@@ -7,6 +11,9 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: checks-${{ github.ref }}
@@ -17,8 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -27,15 +34,24 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
+      # The smoke job below builds the e2e bundle; these build what ships: the web app as `npm run deploy` does, then the
+      # iOS bundle without cap sync. vite.config.ts's nativeHtml strips index.html's web-only head by matching its comments,
+      # and a missed match builds fine, so the step fails if that head is still in the iOS bundle.
+      - name: Production build
+        run: VITE_MAPFIRST_DEFAULT=1 VITE_BELT=1 npm run build -w apps/web
+      - name: iOS bundle (no cap sync)
+        run: |
+          VITE_MAPFIRST_DEFAULT=1 VITE_BELT=1 npm run build -w apps/web -- --mode ios
+          if grep -nE 'data-early-fetch|fonts\.googleapis|www\.vektclimb\.com' apps/web/dist/index.html; then
+            echo "::error::the iOS bundle still carries the web-only head (nativeHtml in apps/web/vite.config.ts)"; exit 1
+          fi
 
   e2e-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      E2E_NO_DEV: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -46,7 +62,7 @@ jobs:
         run: npx playwright test map-zones mapfirst-shell onboarding setter-entry-close --project=mobile --workers=2
       - name: Keep the report if it failed
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report
           path: playwright-report

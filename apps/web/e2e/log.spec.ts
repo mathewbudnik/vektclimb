@@ -906,7 +906,7 @@ test.describe('bounties', () => {
     await page.screenshot({ path: test.info().outputPath('bounty-marker.png') });
     const pin = (await page.locator(`[data-bounty-marker="${arch.id}"] rect`).boundingBox())!;
     const around = { x: pin.x - 60, y: pin.y - 60, width: pin.width + 120, height: pin.height + 120 };
-    await page.screenshot({ path: `docs/screenshots/map-polish/bounty-pin-${test.info().project.name}.png`, clip: around });
+    if (process.env.SHOTS) await page.screenshot({ path: `docs/screenshots/map-polish/bounty-pin-${test.info().project.name}.png`, clip: around });
 
     // Zones sheet: a Bounties row with this tier's two, and the sealed one shows no number.
     await page.locator('[data-open-zones]').click();
@@ -1083,7 +1083,7 @@ test.describe('bounties', () => {
       expect(l.lines, `${l.text} wraps`).toBe(1);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
-    await page.screenshot({ path: 'docs/screenshots/check-in-2026-12-03/rows-long-labels-light-mobile.png' });
+    if (process.env.SHOTS) await page.screenshot({ path: 'docs/screenshots/check-in-2026-12-03/rows-long-labels-light-mobile.png' });
   });
 
   test('no bounty: no bounty line at all', async ({ page }) => {

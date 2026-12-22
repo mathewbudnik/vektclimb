@@ -1,7 +1,7 @@
 // Every faceted icon must read on the background it sits on, in Light and Dark (owner, 2026-12-04).
 // Walks the main screens, finds each icon, works out the colour behind it, and measures how much of the
 // icon stands out. An icon fails when nothing in it stands out clearly, or when most of it melts into the
-// background. The report is written beside the screenshots.
+// background. With SHOTS=1 the report is written beside the screenshots.
 import { expect, test, type Page } from '@playwright/test';
 import type { Inbox } from '@vekt/shared';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -97,7 +97,7 @@ test.describe('icons on their backgrounds', () => {
     test(`every icon reads on what it sits on, ${scheme}`, async ({ page }, info) => {
       test.skip(info.project.name !== 'mobile', 'the icons and their backgrounds are the same on desktop');
       test.setTimeout(90_000);
-      mkdirSync(OUT, { recursive: true });
+      if (process.env.SHOTS) mkdirSync(OUT, { recursive: true });
       await page.emulateMedia({ colorScheme: scheme });
       await mockCrew(page, ME_IN_CREW, CREW);
       await mockMap(page, blendLayers());
@@ -110,7 +110,7 @@ test.describe('icons on their backgrounds', () => {
       const shot = async (name: string) => {
         await page.waitForTimeout(700);
         all.push(...(await page.evaluate(readIcons, name)));
-        await page.screenshot({ path: `${OUT}/${name}-${scheme}.png` });
+        if (process.env.SHOTS) await page.screenshot({ path: `${OUT}/${name}-${scheme}.png` });
       };
       await page.goto('/');
       await expect(page.getByRole('button', { name: 'Log a climb' })).toBeVisible();
@@ -138,7 +138,7 @@ test.describe('icons on their backgrounds', () => {
       await shot('crew');
       await page.goto('/profile');
       await shot('you');
-      writeFileSync(`${OUT}/readings-${scheme}.json`, JSON.stringify(all, null, 1));
+      if (process.env.SHOTS) writeFileSync(`${OUT}/readings-${scheme}.json`, JSON.stringify(all, null, 1));
       const bad = all.filter(fails).map((r) => `${r.where} | ${r.icon} ${r.size}px on ${r.behind}: best ${r.best}, lost ${r.lost}%`);
       expect([...new Set(bad)]).toEqual([]);
     });
@@ -208,7 +208,7 @@ test.describe('division crests on their backgrounds', () => {
     test(`every crest reads on what it sits on, ${scheme}`, async ({ page }, info) => {
       test.skip(info.project.name !== 'mobile', 'the crests and their backgrounds are the same on desktop');
       test.setTimeout(120_000);
-      mkdirSync(OUT, { recursive: true });
+      if (process.env.SHOTS) mkdirSync(OUT, { recursive: true });
       // Reduced motion holds the crest's sheen and sparks still, so both screenshots show the same frame.
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await mockCrew(page, ME_IN_CREW, { ...CREW, members: CREW.members.map((m, i) => ({ ...m, maxFloor: [0, 3, 5, 8][i] })) });
@@ -229,7 +229,7 @@ test.describe('division crests on their backgrounds', () => {
         await expect(page.getByRole('heading', { name: new RegExp(`^${FLOORS[floor]} League$`) })).toBeVisible();
         await page.waitForTimeout(500);
         all.push(...(await readCrests(page, `divisions floor ${floor}`)));
-        await page.screenshot({ path: `${OUT}/crests-floor-${floor}-${scheme}.png` });
+        if (process.env.SHOTS) await page.screenshot({ path: `${OUT}/crests-floor-${floor}-${scheme}.png` });
       }
       await page.locator('[data-divisions-open]').click();
       await expect(page.locator('[data-division-row]')).toHaveCount(9);
@@ -246,15 +246,15 @@ test.describe('division crests on their backgrounds', () => {
         await page.locator('[data-you-division] svg[data-crest]').scrollIntoViewIfNeeded();
         await page.waitForTimeout(500);
         all.push(...(await readCrests(page, `you floor ${mine}`)));
-        if (mine === 2) await page.screenshot({ path: `${OUT}/crests-you-${scheme}.png` });
+        if (process.env.SHOTS && mine === 2) await page.screenshot({ path: `${OUT}/crests-you-${scheme}.png` });
       }
       // Crew: the roster's small crests on the page.
       await page.goto('/settings');
       await page.locator('[data-roster] svg[data-crest]').first().scrollIntoViewIfNeeded();
       await page.waitForTimeout(500);
       all.push(...(await readCrests(page, 'crew')));
-      await page.screenshot({ path: `${OUT}/crests-crew-${scheme}.png` });
-      writeFileSync(`${OUT}/crest-readings-${scheme}.json`, JSON.stringify(all, null, 1));
+      if (process.env.SHOTS) await page.screenshot({ path: `${OUT}/crests-crew-${scheme}.png` });
+      if (process.env.SHOTS) writeFileSync(`${OUT}/crest-readings-${scheme}.json`, JSON.stringify(all, null, 1));
       // 9 header crests, 9 in the sheet, 9 division cards on You and the crew roster's: the floor chips that once made 60+ are gone.
       expect(all.length).toBeGreaterThanOrEqual(27);
       // Before crests followed their surface, the weak ones read 39 to 58% with a median of 1.1 to 1.6.

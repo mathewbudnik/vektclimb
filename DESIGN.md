@@ -36,14 +36,14 @@ The one look every screen is built to, climber and setter, signed in and signed 
 **Colours**
 - Page `--bg` `#121214`. Surface `--tile` `#1C1C1F` (sections, the 8 px band). Lines `--hair` `#2A2A2E`, `--hair-strong` `#3A3A40`.
 - Text has two levels: `--fg` `#F2F2F3` and `--fg-muted` `#9A99A1`. No third grey.
-- The one main action is indigo: `--indigo` `#7C1FFF` with `--on-accent` white. In code that is `.vekt-cta` and, on the setter side, `.setter-fill` (`--setter-fill`). One per screen. No glow; the setter's fill has a short dark shadow only.
+- The one main action is pink (since 2026-12-17; the token keeps its old name): `--indigo` `#FF4FA3` with `--on-accent` aubergine `#1A0B3D` words. In code that is `.vekt-cta` and, on the setter side, `.setter-fill` (`--setter-fill`, the same pink `--select` with `--on-select` `#1A0B3D` words). One per screen. No glow; the setter's fill has a short dark shadow only.
 - Wall colour (`--wall-accent-turquoise`, `-sky`, `-pearl`, via `design/wallAccent.ts`) goes on ticks, checkmarks, stars, the grabber and icons only. Never on a rim, a fill behind words, a heading or a chart.
 - Hold colours show only on `GradeChip` (`design/sheetKit.tsx`), the climb marks on the map, and the dot of the quick log (`map/hold/LogDock.tsx`; owner, 2026-12-19).
 - Red `--red` is for rivals and errors.
 
 **Type**
 - Family: Bricolage Grotesque, normal width, everywhere (`--font-sans`). Numbers are tabular.
-- Scale: `.type-title` 28 / 800, `.type-number` 44 / 800 (big numbers on You), `.type-body` 16 / 400, `.type-label` 13 / 600, `.type-caption` 12 / 400. Row text is 15 and 17 for stat values.
+- Scale: `.type-title` 22 / 800 (28 until 2026-12-20, so a title fits beside its buttons), `.type-number` 44 / 800 (big numbers on You), `.type-body` 16 / 400, `.type-label` 13 / 600, `.type-caption` 12 / 400. Row text is 15 and 17 for stat values.
 - Titles and big numbers are 800. Everything else is 400 to 600.
 - Words on buttons, tabs and selects are 500, set once in `glass.css`. A button that is a heading (`font-[800]`) keeps its weight.
 - No uppercase eyebrows, no spaced mono labels.
@@ -51,10 +51,10 @@ The one look every screen is built to, climber and setter, signed in and signed 
 **Glass**
 - Glass is for controls: buttons, round icon buttons, chips, tabs, tiles (`GlassButton`, `Glass`, `GlassTile`, `SheetHeadButton`, `GlassMenu`). Not for page backgrounds and not for cards.
 - Body is clear: `--gk-fill` white 0.03, `--gk-blur` blur 30 / saturate 300% / brightness 0.94 over the map, so it takes on the colour behind it. No grey gradient, no inner shadow, no coloured edge.
-- The specular rim is a 1 px gradient ring (`--gk-edge`), bright at the top left and bottom right. A picked chip is plain white with no rim.
+- The specular rim is a 1 px gradient ring (`--gk-edge`), bright at the top left and bottom right. A picked chip is plain white with no rim; on the setter side it is pink `--select` `#FF4FA3` with `--on-select` `#1A0B3D` words.
 - Press: the glass tips about 5 degrees toward the finger, scales to 0.97 and lights up under the finger (`design/tilt.ts`, `--gk-finger`). On release it springs back past flat (`--tilt-ease`, `--tilt-ms` 400 ms). Held 350 ms it stands up, grows to 1.14 and opens its menu. A light haptic goes with the press. Reduced motion: no lean or scale; the light stays.
-- Flat glass: inside a sheet or menu (`.vekt-glass-sheet`, `.vekt-glass-menu`) and on setter pages (`.setter-flat`) the fill is 0.07 and blur 14 px, with no lift shadow. The rim stays.
-- Sheets (`GlassSheet`): fill 0.9 (was 0.66 until 2026-12-16), blur 40, saturate 220%. Menus: `--gk-menu-*`.
+- Flat glass (owner 2026-12-20: glass only where it is standard): the full glass above is only on the layer floating over the content (`data-glass-layer`: the map's buttons and dock, the setter's tab bar, the buttons over a wall). Anywhere else, inside a sheet or menu (`.vekt-glass-sheet`, `.vekt-glass-menu`) and on setter pages (`.setter-flat`), a glass control is a plain fill: white 0.1 (0.18 pressed), no blur, no rim, no lift shadow.
+- Sheets (`GlassSheet`): fill `rgb(30 30 35 / 0.985)` (was 0.66 until 2026-12-16, then 0.9), blur 40, saturate 220%. Menus: `--gk-menu-*`.
 
 **Buttons**
 - Three steps: main action 48 px (16 px text), ordinary button 44 px, chip 40 px. A way to another list is words and a chevron, no capsule.
@@ -94,11 +94,11 @@ Answer yes or no for each screen, at 390 px wide. Any "no" is a bug to fix or a 
 1. Is the page `--bg` and every surface `--tile`, with no other background colour?
 2. Is all text `--fg` or `--fg-muted`, in Bricolage Grotesque?
 3. Are only titles and big numbers at 800, and button words at 500?
-4. Is there at most one indigo main action, with no glow?
+4. Is there at most one pink main action (`--indigo` `#FF4FA3`, aubergine words), with no glow?
 5. Does wall colour appear only on ticks, stars, checks, the grabber and icons?
 6. Is every button, chip, tab and icon button from the kit (`GlassButton`, `GlassTile`, `.vekt-cta`, `SheetHeadButton`), not drawn on the screen?
 7. Are button heights 48 (main), 44 (ordinary) or 40 (chip), and shapes round or pill only?
-8. Does glass sit on controls only, flat (0.07, no lift) inside sheets and menus?
+8. Does glass sit on controls only, and is it a plain fill (white 0.1, no blur, no rim, no lift) inside sheets, menus and setter pages?
 9. Does each control tip toward the finger on press and spring back, and does reduced motion drop the lean?
 10. Are lists `SheetRows`, with no wall of pills and no card inside a card?
 11. Are all icons Remix Line, with Fill only on the active tab, and no emoji?
