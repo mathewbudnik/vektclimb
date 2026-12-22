@@ -22,7 +22,7 @@ import { DayScreen } from './day/DayScreen';
 import { gradeLabel } from './grades';
 import { Corner, CornerStack, WallChip, useCornerTop } from './Corners';
 import { Notices } from './live/NoticesSheet';
-import { Note, SetterShell, primary } from './SetterShell';
+import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { GymOverview } from './overview/GymOverview';
 import { listed, readHideFinished, writeHideFinished } from './wallList';
@@ -73,36 +73,6 @@ export function cardOrder(climbs: SetterClimb[], sort: CardSort, asc: boolean, h
       return d === 0 || Number.isNaN(d) ? a.i - b.i : d * dir;
     })
     .map((x) => x.c);
-}
-
-function Adopt({ slug, name }: { slug: string; name: string }) {
-  const refresh = useRefreshSetter();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const adopt = async () => {
-    if (!window.confirm(`Run ${name} in VEKT? Plastic stops updating this gym's climbs in VEKT, and setters edit them here instead.`)) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      await call('POST', `/gyms/${slug}/adopt`, {});
-      await refresh();
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="mx-4 mb-3 flex flex-col gap-3 rounded-[16px] bg-white/[0.06] p-4 lg:mx-8">
-      <p className="text-[15px]">
-        {name}’s climbs come from Plastic. Running the gym in VEKT copies today’s climbs over and stops the Plastic sync for this gym.
-      </p>
-      <button type="button" className={`${primary} self-start`} disabled={busy} onClick={adopt}>
-        Run this gym in VEKT
-      </button>
-      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t go through. Reload and try again.</p>}
-    </div>
-  );
 }
 
 type DueWall = SetterDue['walls'][number];
@@ -430,7 +400,6 @@ function OldGymScreen() {
       {/* With a wall picked the map stops short of the bottom, so the bar and the first card show and the page can be
           dragged up from them: the map itself takes every drag for panning. */}
       <div className={`flex flex-col ${list ? '' : selected ? 'h-[62dvh] min-h-[360px] lg:h-[68dvh]' : 'h-full'}`}>
-        {!g.runByVekt && (g.role === 'admin' ? <Adopt slug={g.slug} name={g.name} /> : <Note>{g.name}’s climbs still come from Plastic. An admin can move the gym to VEKT.</Note>)}
         {/* Top right on the map: Filter, pink with a count while it is on (owner 2026-12-17, corner buttons). */}
         {!list && floor.data && (
           <Corner slot="side">

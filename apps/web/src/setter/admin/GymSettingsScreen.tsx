@@ -1,10 +1,13 @@
-// /setter/$gym/settings (admins): the gym's name, timezone, address and default rotation.
+// /setter/$gym/settings (admins): the gym's name, timezone, address and default rotation; at its foot the owner picks who
+// runs the gym, VEKT or Plastic.
 import { useParams } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { TIMEZONES, type AdminGymSettings } from '@vekt/shared';
 import { SetterError, useRefreshSetter, useSetterGym } from '../api';
-import { saveGymSettings, useGymSettings } from '../apiAdmin';
-import { Btn, caption, input, select } from '../fields';
+import { adoptGym, handBackGym, saveGymSettings, useGymSettings } from '../apiAdmin';
+import { Btn, caption, input, sectionTitle, select } from '../fields';
+import { usePlasticAccess } from '../plastic/apiPlastic';
 import { BottomAction } from '../../design/foot';
 import { Note, SetterShell } from '../SetterShell';
 
@@ -76,6 +79,62 @@ function Form({ slug, start }: { slug: string; start: AdminGymSettings }) {
   );
 }
 
+/** Why a hand-back was refused: areas still being set hold climbs the sync would leave hidden. */
+export const openAreasLine = (n: number) => `Put back or publish ${n} open area${n === 1 ? '' : 's'} first.`;
+
+/**
+ * Who runs the gym, VEKT or Plastic: the owner's switch, each way behind one confirm. Shown only where the owner-only
+ * Plastic probe answers; anyone else gets a 404 from it and sees nothing.
+ */
+export function WhoRuns({ slug, name }: { slug: string; name: string }) {
+  const access = usePlasticAccess(slug);
+  const qc = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!access.data) return null;
+  const vekt = access.data.runByVekt;
+  const go = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await (vekt ? handBackGym(slug) : adoptGym(slug));
+      setConfirm(false);
+    } catch (e) {
+      const code = e instanceof SetterError ? e.code : '';
+      if (code === 'adopted') setConfirm(false); // run in VEKT already: a second press
+      else if (code === 'open_jobs') setError(openAreasLine(e instanceof SetterError ? (e.count ?? 0) : 0));
+      else if (code === 'owner_only') setError('Only the owner can change who runs the gym.');
+      else setError('That didn’t go through. Reload and try again.');
+    } finally {
+      await Promise.all([qc.invalidateQueries({ queryKey: ['setter'] }), qc.invalidateQueries({ queryKey: ['gym', slug] })]);
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="flex flex-col gap-3 px-4 pb-6 lg:max-w-xl lg:px-8" aria-label="Who runs this gym">
+      <h2 className={sectionTitle}>Who runs this gym</h2>
+      <p className="text-[15px] text-fg-muted">{vekt ? `${name}’s climbs are set in VEKT. The Plastic sync is off for this gym.` : `${name}’s climbs come from Plastic.`}</p>
+      {confirm ? (
+        <div className="flex flex-wrap items-center gap-2" role="alert">
+          <p className="w-full text-[15px]">
+            {vekt ? 'Climbs set in VEKT that aren’t in Plastic come off the climber map at the next read.' : 'Running the gym in VEKT copies today’s climbs over and stops the Plastic sync for this gym.'}
+          </p>
+          <Btn kind={vekt ? 'danger' : 'fill'} disabled={busy} onClick={() => void go()}>
+            {vekt ? 'Yes, hand back' : 'Yes, run it in VEKT'}
+          </Btn>
+          <Btn onClick={() => setConfirm(false)}>Keep</Btn>
+        </div>
+      ) : (
+        <Btn kind={vekt ? 'danger' : 'glass'} className="self-start" onClick={() => setConfirm(true)}>
+          {vekt ? 'Hand back to Plastic' : 'Run this gym in VEKT'}
+        </Btn>
+      )}
+      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 export function GymSettingsScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const gym = useSetterGym(slug);
@@ -90,6 +149,7 @@ export function GymSettingsScreen() {
   return (
     <SetterShell gym={shell} title="Gym settings">
       <Form slug={slug} start={settings.data} />
+      <WhoRuns slug={slug} name={g.name} />
     </SetterShell>
   );
 }

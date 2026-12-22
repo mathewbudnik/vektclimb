@@ -419,7 +419,7 @@ export function PlanScreen() {
   if (!gym.data) return <SetterShell title={title} back={back}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the Home page.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. The owner can move it to VEKT in Gym settings.</Note></SetterShell>;
   if (due.data && day.isPending) return <SetterShell gym={shell} title={title} back={back}><Note>Loading…</Note></SetterShell>;
   if (!due.data || !day.data) return <SetterShell gym={shell} title={title} back={back}><Note>The day didn’t load. Reload and try again.</Note></SetterShell>;
   return (

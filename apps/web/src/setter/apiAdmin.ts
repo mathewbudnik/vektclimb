@@ -18,7 +18,7 @@ import {
   type SetterClimb,
 } from '@vekt/shared';
 import { z } from 'zod';
-import { call } from './api';
+import { SetterError, call } from './api';
 
 /** A wall's name as climbers say it ("Zone 21" -> "Geo 21"); stored names stay Plastic's. A label an admin gave the wall
  *  reaches the screens through the worker's reads, so this only maps a stored name to its climber name. */
@@ -75,6 +75,14 @@ export const createWall = async (slug: string, name: string, line: [number, numb
 /** Move, turn or redraw the line of a wall added in VEKT; its placed climbs go with it. */
 export const saveWallLine = (wallId: string, line: [number, number][]) => call('PUT', `/walls/${wallId}/line`, { line });
 export const saveGymSettings = async (slug: string, s: AdminGymSettings) => AdminGymSettingsSchema.parse(await call('PUT', `/gyms/${slug}/admin/settings`, s));
+/** Run a Plastic gym in VEKT (owner). */
+export const adoptGym = (slug: string) => call('POST', `/gyms/${slug}/adopt`, {});
+/** Hand the gym back to Plastic (owner). Refused (409 `open_jobs`) while areas are open; the error's `count` is how many. */
+export async function handBackGym(slug: string): Promise<void> {
+  const res = await fetch(`/api/setter/gyms/${slug}/hand-back`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const json = (await res.json().catch(() => null)) as { error?: string; open?: number } | null;
+  if (!res.ok) throw new SetterError(res.status, json?.error ?? `http_${res.status}`, [], undefined, json?.open);
+}
 /** Put an older set back up; `expectCurrent` is the set the admin was told comes down. */
 export const changeLiveSet = (wallId: string, setId: string, expectCurrent: string | null) => call('POST', `/walls/${wallId}/live-set`, { setId, expectCurrent });
 export const deleteSet = (setId: string, confirm: string) => call('POST', `/sets/${setId}/delete`, { confirm });

@@ -80,7 +80,7 @@ export function ResetScreen() {
   const w = wall.data;
   const target = w.pending ?? w.current;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the Home page.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. The owner can move it to VEKT in Gym settings.</Note></SetterShell>;
   if (!fill && w.pending) return <SetterShell gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} already has a planned set ({w.pending.name}). Publish or fill in that one first.</Note></SetterShell>;
   if (fill && !target) return <SetterShell gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} has no set to fill in. Plan a reset instead.</Note></SetterShell>;
 
