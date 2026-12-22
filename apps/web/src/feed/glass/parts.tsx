@@ -27,7 +27,7 @@ const FAMILY_NAME: Record<Family, string> = {
   purple: 'Purple',
   pink: 'Pink',
   black: 'Black',
-  grey: 'Grey',
+  grey: 'Gray',
   white: 'White',
 };
 
