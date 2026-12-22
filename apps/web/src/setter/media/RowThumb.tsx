@@ -5,6 +5,7 @@
 // The row is a three-column grid (swatch, grade, text) that this slot sits in front of. The thumb is placed in an
 // implicit column before the first one (`grid-column: span 1 / 1`, row 1), so the row's own columns don't shift.
 import type { SetterClimb } from '@vekt/shared';
+import { apiUrl } from '../../beta/useBeta';
 import { useMediaEnabled, useSetMedia } from '../apiMedia';
 
 type Props = { slug: string; climb: SetterClimb };
@@ -19,5 +20,5 @@ export function RowThumb({ climb }: Props) {
   if (photos.length === 0) return null;
   const mine = photos.find((p) => p.climbId === climb.id);
   if (!mine) return <span aria-hidden="true" className={cell} />;
-  return <img src={mine.url} alt="" loading="lazy" className={`${cell} bg-tile object-cover`} />;
+  return <img src={apiUrl(mine.url)} alt="" loading="lazy" className={`${cell} bg-tile object-cover`} />;
 }
