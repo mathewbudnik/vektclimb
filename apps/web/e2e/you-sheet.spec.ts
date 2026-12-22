@@ -250,6 +250,7 @@ test('a session opens the one session screen: your own sends have Edit and Delet
   await confirm.locator('[data-control="send-delete"]').click();
   await expect.poll(() => deletes).toEqual(['DELETE /api/me/ascents/a3']);
   await expect(confirm).toHaveCount(0);
+  await expect(page.locator('[data-ascent-actions][data-closing]')).toHaveCount(0);
   await session.locator('[data-ascent-menu="a1"] button').click();
   await page.getByRole('menuitem', { name: 'Edit' }).click();
   await expect(session.locator('[data-ascent-edit] textarea')).toHaveValue('Drop knee at the top.');
