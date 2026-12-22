@@ -16,6 +16,7 @@ import { AddButton } from '../frame';
 import { Note, SetterShell } from '../SetterShell';
 import { Sheet } from '../Sheet';
 import { ChangeLiveSetSheet, canChangeLiveSet } from './ChangeLiveSetSheet';
+import { ask } from '../../design/confirm';
 
 /** The wall sheet's Edit line row, a link, in the kit's row look (SheetRow draws buttons only). */
 
@@ -131,13 +132,13 @@ export function WallsAdminScreen() {
     }
   };
   const move = (i: number, by: -1 | 1) => run(() => reorderWalls(slug, moved(list, i, by).map((w) => w.id)));
-  const retire = (w: AdminWall) => {
+  const retire = async (w: AdminWall) => {
     const what = w.climbsUp > 0 ? `Its ${nClimbs(w.climbsUp)} come off the climber map and the set is banked. ` : '';
-    if (!window.confirm(`Retire ${w.shown}? ${what}It leaves Targets, the calendar and the task wall list. Home and the plan still list it for now. You can bring it back.`)) return;
+    if (!(await ask(`Retire ${w.shown}? ${what}It leaves Targets, the calendar and the task wall list. Home and the plan still list it for now. You can bring it back.`, { yes: 'Retire', no: 'Cancel', destructive: true }))) return;
     void run(() => retireWall(w.id, w.climbsUp));
   };
-  const remove = (w: AdminWall) => {
-    if (!window.confirm(`Delete ${w.shown}? It has never been set, so nothing else goes with it.`)) return;
+  const remove = async (w: AdminWall) => {
+    if (!(await ask(`Delete ${w.shown}? It has never been set, so nothing else goes with it.`, { yes: 'Delete', no: 'Cancel', destructive: true }))) return;
     void run(() => deleteWall(w.id));
   };
 

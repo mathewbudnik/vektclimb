@@ -16,6 +16,7 @@ import { perGrade, pourColour, pourInto, projectReset, targetLines } from './res
 import { BottomAction } from '../design/foot';
 import { Note, SetterShell } from './SetterShell';
 import { expectedOf, targetsFor } from './targets';
+import { ask } from '../design/confirm';
 
 /** An empty chart still shows its grades: V0 to V10 on boulders (a route chart has no fixed range). */
 const EMPTY: Record<WallKind, GradeBar[]> = { boulder: Array.from({ length: 11 }, (_, grade) => ({ grade, total: 0, parts: [] })), rope: [] };
@@ -94,7 +95,7 @@ export function ResetScreen() {
   const oldLabel = fill ? (target === w.pending ? 'Show the planned set' : 'Show the set that’s up') : 'Show previous set';
 
   const submit = async (setNow: boolean) => {
-    if (setNow && w.current && !window.confirm(`Set ${wallLabel(slug, w.name)} now? The ${nClimbs(w.current.climbs.filter((c) => !c.stripped).length)} up now come off the climber map.`)) return;
+    if (setNow && w.current && !(await ask(`Set ${wallLabel(slug, w.name)} now? The ${nClimbs(w.current.climbs.filter((c) => !c.stripped).length)} up now come off the climber map.`, { yes: 'Set it now', no: 'Cancel', destructive: true }))) return;
     setBusy(true);
     setError(null);
     try {

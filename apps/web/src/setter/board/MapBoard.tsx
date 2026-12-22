@@ -15,6 +15,7 @@ import { AnimatePresence } from 'motion/react';
 import { useMemo, useRef, useState } from 'react';
 import { projector } from '@vekt/geometry';
 import { SETTER_STATUS, SetterDaySchema, type SetterClimb, type SetterDay, type SetterFloor, type SetterRole, type SetterRopes } from '@vekt/shared';
+import { ask } from '../../design/confirm';
 import { GlassMenu, boxOf, type Box as MenuBox, type GlassMenuItem } from '../../design/GlassMenu';
 import { pressFeedback } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
@@ -645,8 +646,8 @@ export function MapBoard({ slug, day, floor, ropes, today, role, onPickDay, onPl
     if (holdsFinished(w, n, spots.get(wallId) ?? [], shown)) return shake(secKey(wallId, n));
     // With boulders in it, it goes back only after a question that says how many (as the list board asks).
     const placed = placedIn(w, n);
-    if (placed > 0 && !window.confirm(giveBackAsk(placed))) return;
-    giveBack(w, n);
+    if (placed === 0) return giveBack(w, n);
+    void ask(giveBackAsk(placed), { yes: 'Give it back', no: 'Cancel', destructive: true }).then((yes) => yes && giveBack(w, n));
   };
 
   const tapSpot = (k: string) => {

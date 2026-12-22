@@ -44,6 +44,7 @@ import {
   type MapFilter,
   type Sort,
 } from './zone/zoneList';
+import { ask } from '../design/confirm';
 
 /** What a tap on a wall does, as on Plastic's map: the first tap picks the wall, a second tap on the picked wall opens it. */
 export const tapWall = (selected: string | null | undefined, tapped: string): { kind: 'select' | 'open'; wallId: string } =>
@@ -382,7 +383,7 @@ function OldGymScreen() {
   const targets = stripBy && floor.data ? stripTargets(floor.data, covered, stripBy.by, stripBy.picked) : { ids: [], walls: 0 };
   const strip = async () => {
     const n = targets.ids.length;
-    if (!window.confirm(`Strip ${n} climb${n === 1 ? '' : 's'} on ${targets.walls} wall${targets.walls === 1 ? '' : 's'}? They come off the climber map.`)) return;
+    if (!(await ask(`Strip ${n} climb${n === 1 ? '' : 's'} on ${targets.walls} wall${targets.walls === 1 ? '' : 's'}? They come off the climber map.`, { yes: 'Strip', no: 'Cancel', destructive: true }))) return;
     setStripping(true);
     setStripFailed(false);
     try {

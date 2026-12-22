@@ -5,6 +5,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { ResetWallsSchema, type ResetPlan, type ResetWall } from '@vekt/shared';
+import { ask } from '../../design/confirm';
 import type { GlassMenuItem } from '../../design/GlassMenu';
 import { KEYS, SetterError, call } from '../api';
 import { dayLabel } from '../calendar';
@@ -126,15 +127,15 @@ export function useResetPlan(slug: string, date: string, today: string | undefin
       if (!walls.length) return true; // someone reset them first
       const not = walls.filter((w) => !w.allowed);
       if (not.length) {
-        window.alert(notAllowed(not));
+        await ask(notAllowed(not), { yes: 'OK' });
         return false;
       }
-      if (!window.confirm(resetAsk(walls))) return false;
+      if (!(await ask(resetAsk(walls), { yes: 'Reset', no: 'Cancel', destructive: true }))) return false;
       await post(walls);
       return true;
     } catch (e) {
       if (!(e instanceof SetterError)) console.error(e);
-      window.alert(resetRefusal(e));
+      void ask(resetRefusal(e), { yes: 'OK' });
       return false;
     } finally {
       busy.current = false;

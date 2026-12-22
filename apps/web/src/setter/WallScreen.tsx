@@ -25,6 +25,7 @@ import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
 import { useMediaEnabled, useSetMedia } from './apiMedia';
 import { BottomAction } from '../design/foot';
+import { ask } from '../design/confirm';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { TagSheet } from './TagSheet';
 import { ClimbCard } from './ClimbCard';
@@ -283,18 +284,18 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
       setBusy(false);
     }
   };
-  const strip = (ids: string[]) => {
-    if (!window.confirm(`Strip ${ids.length} climb${ids.length === 1 ? '' : 's'}? They come off the climber map.`)) return;
+  const strip = async (ids: string[]) => {
+    if (!(await ask(`Strip ${ids.length} climb${ids.length === 1 ? '' : 's'}? They come off the climber map.`, { yes: 'Strip', no: 'Cancel', destructive: true }))) return;
     void act(() => call('POST', '/climbs/strip', { ids }));
   };
-  const remove = (ids: string[]) => {
-    if (!window.confirm(`Delete ${ids.length} climb${ids.length === 1 ? '' : 's'}? Deleted climbs leave the set and the climber map.`)) return;
+  const remove = async (ids: string[]) => {
+    if (!(await ask(`Delete ${ids.length} climb${ids.length === 1 ? '' : 's'}? Deleted climbs leave the set and the climber map.`, { yes: 'Delete', no: 'Cancel', destructive: true }))) return;
     void act(async () => {
       for (const id of ids) await call('DELETE', `/climbs/${id}`);
     });
   };
-  const stripBulk = () => {
-    if (!shown || !stripBy || !window.confirm(`Strip ${nClimbs(stripCount)}? They come off the climber map.`)) return;
+  const stripBulk = async () => {
+    if (!shown || !stripBy || !(await ask(`Strip ${nClimbs(stripCount)}? They come off the climber map.`, { yes: 'Strip', no: 'Cancel', destructive: true }))) return;
     const body = stripBy.by === 'colour' ? { setId: shown.id, colorIds: stripBy.picked } : { setId: shown.id, tags: stripBy.picked };
     void act(() => call('POST', '/climbs/strip', body));
   };
