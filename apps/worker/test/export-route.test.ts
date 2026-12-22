@@ -211,6 +211,21 @@ describe('export route', () => {
     expect(body.sessionPrivacy).toEqual([{ gymSlug: 'sst', day: '2026-11-25', private: 1, updatedAt: NOW - HOUR }]);
   });
 
+  it("has your session comments and feed reactions without the other player's id", async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into session_comments (id, owner_id, gym_slug, day, author_id, body, created_at)
+      values ('k1', '${other.id}', 'sst', '2026-11-25', '${me.id}', 'nice', ${NOW - HOUR})`);
+    f.db.exec(`insert into reactions (id, user_id, target_type, target_id, kind, created_at) values
+      ('r1', '${me.id}', 'session', '${other.id}:sst:2026-11-25', 'SEND', ${NOW - 2 * HOUR}),
+      ('r2', '${me.id}', 'milestone', '${other.id}:grade:5', 'RESPECT', ${NOW - HOUR})`);
+    const text = await (await call(me.cookie)).text();
+    expect(text).not.toContain(other.id);
+    const body = JSON.parse(text) as { comments: unknown[]; reactions: { targetId: string }[] };
+    expect(body.comments).toEqual([{ id: 'k1', gymSlug: 'sst', day: '2026-11-25', body: 'nice', createdAt: NOW - HOUR }]);
+    expect(body.reactions.map((r) => r.targetId)).toEqual(['sst:2026-11-25', 'grade:5']);
+  });
+
   it("leaves out another player's rows, and has no email", async () => {
     const me = await player('Mat');
     const other = await player('Zed');

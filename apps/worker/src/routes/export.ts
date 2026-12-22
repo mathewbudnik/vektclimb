@@ -20,6 +20,11 @@ exportRoutes.get('/', async (c) => {
   // Walls read as climbers name them; the gym id was only selected to do that.
   const named = (rows: unknown[]) =>
     (rows as { wall: string; gymId: string }[]).map(({ gymId, ...r }) => ({ ...r, wall: isGymSlug(gymId) ? pieceName(gymId, r.wall) : r.wall }));
+  // A session id `{user}:{gym}:{day}` and a milestone id `{user}:{kind}:{value}` name the poster: only the last two parts are kept.
+  const withoutPoster = (rows: unknown[]) =>
+    (rows as { targetType: string; targetId: string }[]).map((r) =>
+      r.targetType === 'session' || r.targetType === 'milestone' ? { ...r, targetId: r.targetId.split(':').slice(-2).join(':') } : r,
+    );
 
   const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts, gymFollows, missingClimbReports, importedSends, logbookImports, sprayProblems, sprayProblemHolds, sprayLogs, sprayLikes, sprayVotes, sprayComments, sprayLists, spraySaves] = await Promise.all([
     db
@@ -49,7 +54,7 @@ exportRoutes.get('/', async (c) => {
     q('SELECT climb_id AS climbId, created_at AS createdAt FROM projects WHERE user_id = ? ORDER BY created_at, climb_id'),
     q('SELECT created_at AS createdAt FROM follows WHERE follower_id = ? ORDER BY created_at'),
     q('SELECT gym_slug AS gymSlug, day, private, updated_at AS updatedAt FROM session_privacy WHERE user_id = ? ORDER BY day, gym_slug'),
-    q('SELECT id, owner_id AS ownerId, gym_slug AS gymSlug, day, body, created_at AS createdAt FROM session_comments WHERE author_id = ? ORDER BY created_at, id'),
+    q('SELECT id, gym_slug AS gymSlug, day, body, created_at AS createdAt FROM session_comments WHERE author_id = ? ORDER BY created_at, id'),
     // The app's push devices: which platform and since when. Never the device token itself.
     q('SELECT platform, created_at AS createdAt FROM native_push_tokens WHERE player_id = ? ORDER BY created_at, token'),
     // Beta clips: what they are and where, never the video, its url or its id.
@@ -120,7 +125,7 @@ exportRoutes.get('/', async (c) => {
         ascents: named(ascents.results),
         xp: xp.results,
         scouts: named(scouts.results),
-        reactions: reactions.results,
+        reactions: withoutPoster(reactions.results),
         league: league.results,
         banners: named(banners.results),
         visits: visits.results,
