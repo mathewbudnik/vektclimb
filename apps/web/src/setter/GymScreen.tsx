@@ -17,6 +17,7 @@ import { useGymTags } from './apiTags';
 import { ClimbCard } from './ClimbCard';
 import { Btn, switchInput } from './fields';
 import { GymFloorMap } from './GymFloorMap';
+import { BELT } from './day/DayBoard';
 import { DayScreen } from './day/DayScreen';
 import { gradeLabel } from './grades';
 import { Corner, CornerStack, WallChip, useCornerTop } from './Corners';
@@ -323,9 +324,11 @@ export function GymScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const { view } = useSearch({ strict: false }) as { view?: string };
   const gym = useSetterGym(slug);
+  const due = useSetterDue(slug);
   // The live, staging and app builds set VITE_BELT: there Silver Street's Map tab is the setting map with the card belt. The
   // other gyms keep the map below until it has been tried on them (Katy has no climber map to draw).
-  if ((localStorage.getItem('vekt.mock.cards') || location.search.includes('belt=1') || import.meta.env.VITE_BELT === '1') && slug === 'sst' && view !== 'list' && gym.data) return <DayScreen slug={slug} date={new Date().toLocaleDateString('en-CA')} shell={{ slug, name: gym.data.name, role: gym.data.role }} />;
+  // Today is the gym's (its zone), not the phone's; the phone's only if that read fails.
+  if (BELT && slug === 'sst' && view !== 'list' && gym.data && !due.isPending) return <DayScreen slug={slug} date={due.data?.today ?? new Date().toLocaleDateString('en-CA')} shell={{ slug, name: gym.data.name, role: gym.data.role }} />;
   return <OldGymScreen />;
 }
 function OldGymScreen() {
