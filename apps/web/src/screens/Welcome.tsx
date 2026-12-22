@@ -107,6 +107,7 @@ function GetStarted() {
     <motion.span {...m} className="vekt-poster-bright flex h-[50px] flex-1 rounded-full">
       <Link
         to="/onboarding"
+        state={{ fromWelcome: true } as never}
         data-welcome-start
         className={`flex size-full items-center justify-center rounded-full px-3 text-[15px] font-semibold whitespace-nowrap ${focus}`}
       >
@@ -163,6 +164,7 @@ export function WelcomeScreen() {
             <Link
               to="/onboarding"
               search={{ account: 1 } as never}
+              state={{ fromWelcome: true } as never}
               data-welcome-signin
               className={`flex size-full items-center justify-center rounded-full px-3 text-[15px] font-semibold whitespace-nowrap ${focus}`}
             >

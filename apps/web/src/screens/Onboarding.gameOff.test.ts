@@ -77,4 +77,11 @@ describe('Close', () => {
     closeOnboarding(history, (href) => void calls.push(`replace ${href}`), '/');
     expect(calls).toEqual(['replace /']);
   });
+
+  it('come from the welcome poster, it goes to `back` in place of onboarding, not back to the poster', () => {
+    const calls: string[] = [];
+    const history = { canGoBack: () => true, back: () => void calls.push('back') };
+    closeOnboarding(history, (href) => void calls.push(`replace ${href}`), '/', true);
+    expect(calls).toEqual(['replace /']);
+  });
 });

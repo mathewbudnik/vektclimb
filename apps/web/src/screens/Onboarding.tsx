@@ -752,11 +752,12 @@ function GoTo({ href }: { href: string }) {
 }
 
 /**
- * Close: back to the entry behind onboarding when the app has one, so Back is not left on a copy of it; opened directly,
- * `back` in place of onboarding's entry.
+ * Close: back to the entry behind onboarding when the app has one, so Back is not left on a copy of it. Opened directly,
+ * or from the welcome poster (`fromWelcome`: Close lands on the map, not the poster again), `back` in place of
+ * onboarding's entry.
  */
-export function closeOnboarding(history: { canGoBack: () => boolean; back: () => void }, replace: (href: string) => void, back: string): void {
-  if (history.canGoBack()) history.back();
+export function closeOnboarding(history: { canGoBack: () => boolean; back: () => void }, replace: (href: string) => void, back: string, fromWelcome = false): void {
+  if (history.canGoBack() && !fromWelcome) history.back();
   else replace(back);
 }
 
@@ -766,7 +767,8 @@ function CloseButton({ back }: { back: string }) {
   const close = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
-    closeOnboarding(router.history, (href) => void router.navigate({ href, replace: true }), back);
+    const fromWelcome = (router.state.location.state as { fromWelcome?: boolean } | undefined)?.fromWelcome === true;
+    closeOnboarding(router.history, (href) => void router.navigate({ href, replace: true }), back, fromWelcome);
   };
   const look = '-m-px grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-white';
   const icon = <RemixIcon name="close" className="size-[22px]" />;
