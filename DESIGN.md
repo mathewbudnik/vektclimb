@@ -54,7 +54,7 @@ The one look every screen is built to, climber and setter, signed in and signed 
 **Glass**
 - Glass is for controls: buttons, round icon buttons, chips, tabs, tiles (`GlassButton`, `Glass`, `GlassTile`, `SheetHeadButton`, `GlassMenu`). Not for page backgrounds and not for cards.
 - Body is clear: `--gk-fill` white 0.03, `--gk-blur` blur 30 / saturate 300% / brightness 0.94 over the map, so it takes on the colour behind it. No grey gradient, no inner shadow, no coloured edge.
-- The specular rim is a 1 px gradient ring (`--gk-edge`), bright at the top left and bottom right. A picked chip is plain white with no rim; on the setter side it is pink `--select` `#FF4FA3` with `--on-select` `#1A0B3D` words.
+- The specular rim is a 1 px gradient ring (`--gk-edge`), bright at the top left and bottom right. A picked chip is plain white with no rim. A picked segment is pink `--select` with aubergine `--on-select` words, on both sides (setter since 2026-12-16; everywhere since 2026-12-22, D30).
 - Press: the glass tips about 5 degrees toward the finger, scales to 0.97 and lights up under the finger (`design/tilt.ts`, `--gk-finger`). On release it springs back past flat (`--tilt-ease`, `--tilt-ms` 400 ms). Held 350 ms it stands up, grows to 1.14 and opens its menu. A light haptic goes with the press. Reduced motion: no lean or scale; the light stays.
 - Flat glass (owner 2026-12-20: glass only where it is standard): the full glass above is only on the layer floating over the content (`data-glass-layer`: the map's buttons and dock, the setter's tab bar, the buttons over a wall). Anywhere else, inside a sheet or menu (`.vekt-glass-sheet`, `.vekt-glass-menu`) and on setter pages (`.setter-flat`), a glass control is a plain fill: white 0.1 (0.18 pressed), no blur, no rim, no lift shadow.
 - Sheets (`GlassSheet`): fill `rgb(30 30 35 / 0.985)` (was 0.66 until 2026-12-16, then 0.9), blur 40, saturate 220%. Menus: `--gk-menu-*`.
@@ -70,6 +70,14 @@ The one look every screen is built to, climber and setter, signed in and signed 
 - Content is `SheetRows` and `SheetRow` (50 px, 60 px with a second line): title, quiet value, chevron or check. A pick list is one row per choice, with `checked`.
 - No walls of pills, no cards inside cards, no halftone band. Tags stay as chips, in a `ChipRow`, only when there are a handful.
 - Menus: check on the left for the active item, label, quiet detail, Remix icon at the end, hairlines between rows.
+- Rows with more than two lines keep their own layout but take the kit's paddings.
+
+**One of each** (D30, 2026-12-22)
+- One text field: `fieldInput` in `design/field.ts` (48 px, radius 14, white 0.07, 17 px words, a white ring on focus), with `fieldLabel` over it; a note box adds `h-auto`. Settings, the climb sheet, the spray sheets and the setter forms all use it.
+- One segmented control: `design/Segmented.tsx`, a glass track of 44 px segments; the picked one is pink and the pink slides between segments on `HOUSE_CURVE`. The setter's form kit draws its version from the same pieces.
+- One section head: 17 / 600 (`sectionTitle` in `setter/fields.tsx`; 20 / 800 until 2026-12-22).
+- A page title sits at the left beside Back, in `.type-title`, once (the spray screens since 2026-12-22).
+- One Try again: an ordinary 44 px glass pill as wide as its words, under the line that says what failed (`design/TryAgain.tsx`), on the map, the inbox, You and the feed.
 
 **Icons**
 - Remix Line only (`design/remixIcons.tsx`, `RemixIcon`). Remix Fill only for the active tab. Game marks stay `VektGlyph`. No emoji, no other icon set, no hand-drawn SVG panels.
