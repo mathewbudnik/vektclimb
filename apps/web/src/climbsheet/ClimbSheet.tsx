@@ -1,6 +1,6 @@
 // The climb sheet (map-first, 2026-12-14): the halftone-map mock-up's climb sheet (lab/halftone-map/R7.tsx ClimbSheet,
 // round 9 with the v8 tiles) on the app's real data, built from the glass kit. Header: the grade chip in the hold's
-// colour, the colour's name, the wall and how long ago it was set. Tiles: Log a send, filled in the zone's colour (it
+// colour, the colour's name, the wall and how long ago it was set. Tiles: Log a send, filled in the main action's pink (it
 // reads Sent or Flashed once logged), Project, and Beta (hidden while beta video is off). Stats: sends this week, what
 // you have done on it, and the rating from 3 ratings. Rows open pages inside the sheet, with a back button.
 //
@@ -43,7 +43,7 @@ import { PushedHead } from '../feed/glass/parts';
 import { SafetyBody, safetyHead, type Safety } from '../feed/glass/SafetyPage';
 import { SessionBody, SessionHead } from '../feed/glass/SessionView';
 import { ProfileBody, ProfileHeader } from '../you/ProfilePage';
-import { fillFor, KIT_ACCENT, onFill } from './zoneTint';
+import { fillFor, KIT_ACCENT } from './zoneTint';
 import { arrive, endWalk, leave, settle, stepBack } from './walk';
 import { fieldKeepsEscape } from '../design/escape';
 
@@ -462,7 +462,6 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
               onHold={onLogHold}
               forced={menu?.kind === 'log' ? 'down' : undefined}
               className="type-label flex h-[60px] flex-col items-center justify-center gap-1 rounded-[16px]"
-              style={{ background: accent, color: onFill(accent) }}
             >
               <motion.span key={logLabel} className="grid place-items-center" initial={still ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={POP_CURVE}>
                 <RemixIcon name={flashed ? 'flashlight' : 'check'} className="size-[22px]" />
