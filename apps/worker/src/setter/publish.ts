@@ -139,6 +139,12 @@ export async function publishSet(
     });
   }
 
+  // A press cut off after its new live set went up (the last batch below failed) left that set on the wall, started at
+  // this set's stamp: the next press finishes onto it, rather than ending a set climbers may already be logging on.
+  const begun = set.published_at === null
+    ? null
+    : await db.prepare("SELECT id FROM sets WHERE wall_id = ? AND started_at = ? AND status != 'archived' AND ended_at IS NULL").bind(set.wall_id, set.published_at).first<{ id: string }>();
+
   // Another set of the wall is going up while it is stamped and not yet current. A past set that has been up since has an end after its stamp.
   const claim = await db
     .prepare(
@@ -150,12 +156,15 @@ export async function publishSet(
     .run();
   if (claim.meta.changes === 0) return { published: 0, heldBack: [], lost: true };
   let liveSetId: string;
-  try {
-    await endSetAndBank(env, set.wall_id, at);
-    ({ setId: liveSetId } = await startNewSet(env, set.wall_id, news, at));
-  } catch (e) {
-    await db.prepare('UPDATE setter_sets SET published_at = ? WHERE id = ? AND published_at = ?').bind(set.published_at, setId, at).run();
-    throw e;
+  if (begun) liveSetId = begun.id;
+  else {
+    try {
+      await endSetAndBank(env, set.wall_id, at);
+      ({ setId: liveSetId } = await startNewSet(env, set.wall_id, news, at));
+    } catch (e) {
+      await db.prepare('UPDATE setter_sets SET published_at = ? WHERE id = ? AND published_at = ?').bind(set.published_at, setId, at).run();
+      throw e;
+    }
   }
   await db.batch([
     // everything in the set that didn't go up just now, whatever its status is by now: a slot finished since the read is not left behind

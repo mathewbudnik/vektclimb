@@ -98,6 +98,22 @@ describe('reset', () => {
     expect(w.past).toHaveLength(1);
   });
 
+  it('a publish cut off after the new set went up is finished by the next press, not ended and opened again', async () => {
+    const pending = await (await reset(false, { '3': 2 })).json();
+    f.db.exec("create trigger cut before update of status on setter_sets when new.status = 'current' begin select raise(abort, 'cut off'); end");
+    await expect(publishSet(f.env, pending.id, NOW + 1000)).rejects.toThrow();
+    f.db.exec('drop trigger cut');
+    const live = () => f.db.prepare("select id, started_at from sets where wall_id = 'w1' and ended_at is null and status != 'archived'").all();
+    expect(live()).toEqual([{ id: expect.any(String), started_at: NOW + 1000 }]);
+    expect((await publishSet(f.env, pending.id, NOW + 120_000)).published).toBe(2);
+    expect(live()).toEqual([{ id: expect.any(String), started_at: NOW + 1000 }]);
+    expect(f.db.prepare("select count(*) as n from sets where wall_id = 'w1'").get()).toEqual({ n: 2 });
+    expect(f.db.prepare('select status, published_at from setter_sets where id = ?').get(pending.id)).toEqual({ status: 'current', published_at: NOW + 120_000 });
+    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V3', 'V3']);
+    const w = await (await f.call('GET', '/api/setter/walls/w1', undefined, cookie)).json();
+    expect(w.current.climbs.every((c: { live: boolean }) => c.live)).toBe(true);
+  });
+
   it('sets the wall straight away with setNow', async () => {
     const s = await (await reset(true, { '5': 1 })).json();
     expect(s.status).toBe('current');
