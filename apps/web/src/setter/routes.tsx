@@ -1,5 +1,6 @@
 // The setter app's routes, under /setter. The router adds them beside the climber screens; each screen is its own chunk.
 import { createRoute, lazyRouteComponent, type AnyRoute } from '@tanstack/react-router';
+import { safeNext } from './next';
 
 const SetterHome = lazyRouteComponent(() => import('./SignIn'), 'SetterHome');
 const GymScreen = lazyRouteComponent(() => import('./GymScreen'), 'GymScreen');
@@ -62,7 +63,16 @@ const settingsRoutes = <R extends AnyRoute>(root: R) => {
 };
 
 export const setterRoutes = <R extends AnyRoute>(root: R) => [
-  createRoute({ getParentRoute: () => root, path: '/setter', component: SetterHome }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter',
+    component: SetterHome,
+    // The page asked for before sign-in, to go back to after it (next.ts).
+    validateSearch: (search: Record<string, unknown>): { next?: string } => {
+      const next = safeNext(search.next);
+      return next ? { next } : {};
+    },
+  }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym', component: GymScreen }),
   createRoute({
     getParentRoute: () => root,
