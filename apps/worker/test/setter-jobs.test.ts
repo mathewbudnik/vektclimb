@@ -523,6 +523,18 @@ describe('ids that belong to another climb', () => {
     expect(one("select set_id, removed_at from climbs where id = 'mc'")).toEqual({ set_id: 'ms', removed_at: null });
   });
 
+  it('lets a taken-back job put back a boulder it took off (undo of remove)', async () => {
+    const id = uuid();
+    const [a, b] = places(2);
+    await post('/gyms/sst/jobs', { id, kind: 'fill', down: [], setters: 1, spots: [{ ...a!, grade: 9, colorId: red }, { ...b!, grade: 2, colorId: red }] });
+    expect((await post(`/jobs/${id}/publish`)).status).toBe(200);
+    expect((await post(`/jobs/${id}/open`)).status).toBe(200);
+    const spot = (await job(id)).spots[1]!;
+    expect((await edit(id, { op: 'remove', id: spot.id })).status).toBe(200);
+    expect((await edit(id, { op: 'add', spot, at: 1 })).status).toBe(200);
+    expect((await job(id)).spots.map((s) => s.id)).toEqual([a!.id, b!.id]);
+  });
+
   it('refuses to publish over another gym’s setter climb with the same id', async () => {
     const { id } = await strip(['c2'], 1);
     await setAll(id, [5]);

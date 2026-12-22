@@ -137,10 +137,17 @@ async function checkSpots(c: C, gym: GymRef, spots: Partial<Pick<JobSpot, 'wallI
   if (k!.n !== colors.length) fail(c, 400, 'bad_color');
 }
 
-/** New boulders' ids are the client's: one some climb already has, here or at another gym, is refused. */
-async function checkFresh(c: C, ids: string[]): Promise<void> {
+/** New boulders' ids are the client's: one another gym's climb already has is refused. */
+async function checkFresh(c: C, gym: GymRef, ids: string[]): Promise<void> {
   if (!ids.length) return;
-  const taken = await c.env.DB.prepare(`SELECT 1 AS x FROM setter_climbs WHERE id ${IN} UNION ALL SELECT 1 FROM climbs WHERE source_id ${IN} LIMIT 1`).bind(list(ids), list(ids)).first();
+  // Only another gym's ids: this gym's own (a taken-back job's boulders, an undone remove) may come back.
+  const taken = await c.env.DB
+    .prepare(
+      `SELECT 1 AS x FROM setter_climbs sc JOIN walls w ON w.id = sc.wall_id WHERE sc.id ${IN} AND w.gym_id != ?
+       UNION ALL SELECT 1 FROM climbs k JOIN sets s ON s.id = k.set_id JOIN walls w ON w.id = s.wall_id WHERE k.source_id ${IN} AND w.gym_id != ? LIMIT 1`,
+    )
+    .bind(list(ids), gym.id, list(ids), gym.id)
+    .first();
   if (taken) fail(c, 409, 'invalid');
 }
 /** This gym's climbs on the climber map, and on the setter side. */
@@ -159,7 +166,7 @@ jobRoutes.post('/gyms/:slug/jobs', async (c) => {
   await checkSpots(c, gym, j.spots);
   const there = await db.prepare('SELECT gym_id FROM setter_jobs WHERE id = ?').bind(j.id).first<{ gym_id: string }>();
   if (there) return there.gym_id === gym.id ? answer(c, gym, me) : fail(c, 409, 'invalid');
-  await checkFresh(c, j.spots.map((s) => s.id));
+  await checkFresh(c, gym, j.spots.map((s) => s.id));
   const at = Date.now();
   const who = j.kind === 'fill' ? j.spots.map(() => me.staffId) : Array.from({ length: sectionsIn(j.spots.length) }, () => null);
   const doc: JobDoc = { kind: j.kind, down: j.down, setters: j.setters, spots: j.spots, who };
@@ -200,7 +207,7 @@ jobRoutes.post('/jobs/:id/edit', async (c) => {
   if (e.op === 'add') await checkSpots(c, gym, [e.spot]);
   if (e.op === 'set' && e.colorId) await checkSpots(c, gym, [{ colorId: e.colorId }]);
   const had = new Set(docOf(first).spots.map((s) => s.id));
-  if (e.op === 'resize' || e.op === 'add') await checkFresh(c, (e.op === 'add' ? [e.spot] : e.spots).map((s) => s.id).filter((id) => !had.has(id)));
+  if (e.op === 'resize' || e.op === 'add') await checkFresh(c, gym, (e.op === 'add' ? [e.spot] : e.spots).map((s) => s.id).filter((id) => !had.has(id)));
   let row = first;
   // Another setter's edit may land between the read and the write: read again and apply this one to that.
   for (let go = 0; go < 12; go++) {
