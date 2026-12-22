@@ -33,7 +33,7 @@ export function PlainPage({ title, back = true, children, wide = false }: { titl
   return (
     <section data-plain-page className="relative flex min-h-0 flex-1 flex-col bg-bg">
       <div className="relative min-h-0 flex-1 overflow-y-auto">
-        <header className={`sticky top-0 z-10 box-content flex min-h-14 items-center gap-3 bg-[linear-gradient(var(--bg)_60%,transparent)] px-3 pt-[env(safe-area-inset-top)] lg:px-6 ${column}`}>
+        <header className={`sticky top-0 z-10 box-content flex min-h-14 items-center gap-3 bg-[linear-gradient(var(--bg)_60%,transparent)] px-3 pt-[env(safe-area-inset-top)] lg:box-border lg:px-6 ${column}`}>
           {back && <GlassBack />}
           <h1 className={`type-title min-w-0 flex-1 truncate ${back ? '' : 'px-2'}`}>{title}</h1>
         </header>
