@@ -27,6 +27,7 @@ import { StaffPhotoPanel } from './StaffPhotoPanel';
 import { MenuRows, MoreButton, type MenuRow } from './OverflowMenu';
 import { navigateOptions } from './problemNav';
 import { usePhotoUrl } from './usePhotoUrl';
+import { rememberSpot, spotOf } from './browseSession';
 import { useSprayWall } from './useSpray';
 import './glassSheet.css';
 
@@ -238,7 +239,24 @@ function Loaded({ page, go, offline, panel, setPanel, glass }: { page: SprayWall
     close?.focus({ preventScroll: true });
   }, [panel]);
   const live = wall.status === 'published' && wall.photo ? wall.photo : null;
-  const [detent, setDetent] = useState<Detent>('half');
+  const [detent, setDetent] = useState<Detent>(() => spotOf(wall.id)?.detent ?? 'half');
+  // Going back from a problem finds the sheet as it was left: its height, and its list scrolled to where it was (the
+  // list's loaded pages are still cached, so they are drawn by now).
+  const left = useRef({ detent, top: 0 });
+  left.current.detent = detent;
+  useLayoutEffect(() => {
+    const scroller = top.current?.closest<HTMLElement>('[data-sheet-body]');
+    if (!scroller) return;
+    const at = spotOf(wall.id)?.top ?? 0;
+    if (at > 0) scroller.scrollTop = at;
+    left.current.top = scroller.scrollTop;
+    const onScroll = () => void (left.current.top = scroller.scrollTop);
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      rememberSpot(wall.id, { ...left.current });
+    };
+  }, [wall.id]);
   // Map-first, the photo is already the page: for a climber, Wall photo lowers the sheet to show more of it.
   const photoInSheet = !glass || page.canEdit;
   useEffect(() => {

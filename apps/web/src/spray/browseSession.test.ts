@@ -1,7 +1,7 @@
 import { SETTER_TAGS } from '@vekt/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_BROWSE } from './browseFilter';
-import { forgetVisits, rememberVisit, showList, showSetter, startVisit } from './browseSession';
+import { forgetVisits, rememberSpot, rememberVisit, showList, showSetter, spotOf, startVisit } from './browseSession';
 
 const known = { presets: null, tags: SETTER_TAGS };
 
@@ -46,5 +46,24 @@ describe('showList (S7)', () => {
     showList('w1', { inList: L }, known);
     rememberVisit('w1', startVisit('w1', known).state, null, 'p1');
     expect(startVisit('w1', known, undefined, 'p2').state.inList).toBe(L);
+  });
+});
+
+describe('where the wall sheet was left', () => {
+  it('gives back the height and the scroll the sheet had, for this session only', () => {
+    expect(spotOf('w1')).toBeUndefined();
+    rememberSpot('w1', { detent: 'full', top: 1840 });
+    expect(spotOf('w1')).toEqual({ detent: 'full', top: 1840 });
+    expect(spotOf('w2')).toBeUndefined();
+    forgetVisits();
+    expect(spotOf('w1')).toBeUndefined();
+  });
+  it('a new list for the wall (More by, a list) starts at the top', () => {
+    rememberSpot('w1', { detent: 'full', top: 900 });
+    showSetter('w1', { id: 'u9', name: 'Sam' }, known);
+    expect(spotOf('w1')).toBeUndefined();
+    rememberSpot('w1', { detent: 'full', top: 900 });
+    showList('w1', 'saved', known);
+    expect(spotOf('w1')).toBeUndefined();
   });
 });
