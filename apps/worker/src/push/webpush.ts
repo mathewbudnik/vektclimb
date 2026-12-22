@@ -99,6 +99,7 @@ export const sendPush = async (
         'Content-Type': 'application/octet-stream',
       },
       body,
+      signal: AbortSignal.timeout(10_000),
     });
     if (res.status === 200 || res.status === 201) return 'ok';
     if (res.status === 404 || res.status === 410) return 'gone';

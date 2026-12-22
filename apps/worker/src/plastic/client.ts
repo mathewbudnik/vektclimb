@@ -40,6 +40,7 @@ export async function refreshBearer(f: Fetch, refreshToken: string): Promise<{ b
     method: 'POST',
     headers: { ...BROWSER_HEADERS, 'content-type': 'application/json' },
     body: JSON.stringify({ refresh_token: refreshToken }),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new PlasticError(`token refresh failed: HTTP ${res.status}`, res.status);
   const body = (await res.json()) as { token?: unknown; refresh_token?: unknown };
@@ -55,6 +56,7 @@ export function plasticQuery(f: Fetch, bearer: string, gapMs = GAP_MS): Query {
       method: 'POST',
       headers: { ...BROWSER_HEADERS, 'content-type': 'application/json', authorization: `Bearer ${bearer}` },
       body: JSON.stringify({ query: document }),
+      signal: AbortSignal.timeout(15_000), // a read Plastic never answers fails the turn instead of holding it
     });
     if (!res.ok) throw new PlasticError(`${label} failed: HTTP ${res.status}`, res.status);
     const body = (await res.json()) as { data?: T; errors?: { message: string }[] };

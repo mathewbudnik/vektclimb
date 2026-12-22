@@ -69,6 +69,7 @@ describe('web push sender', () => {
     expect(url).toBe(sub.endpoint);
     expect(init.method).toBe('POST');
     expect(init.headers).toMatchObject({ TTL: '86400', 'Content-Encoding': 'aes128gcm' });
+    expect(init.signal).toBeInstanceOf(AbortSignal); // a push service that never answers can't hold the cron tick
 
     fetchStub.mockResolvedValueOnce(new Response(null, { status: 410 }));
     expect(await sendPush(env, sub, payload, NOW)).toBe('gone');

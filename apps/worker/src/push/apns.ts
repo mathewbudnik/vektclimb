@@ -51,6 +51,7 @@ export async function sendApns(env: Env, token: string, payload: ApnsPayload, no
         'content-type': 'application/json',
       },
       body: JSON.stringify({ aps: { alert: { title: payload.title, body: payload.body }, sound: 'default' }, url: payload.url }),
+      signal: AbortSignal.timeout(10_000),
     });
     if (res.status === 200) return 'ok';
     if (res.status === 410) return 'gone';
