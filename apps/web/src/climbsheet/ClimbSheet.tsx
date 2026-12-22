@@ -35,6 +35,7 @@ import { AttemptsPage, BetaPage, CommentStepPage, CommentsPage, ListsPage, Missi
 import { TITLE as MISSING_TITLE } from '../missing/copy';
 import { SendLine, type SheetNote } from './SendLine';
 import { hashPushesTake, opensOnTake, rateEvent, takeRow } from './take';
+import { baseKey, keptPages, useBackLayers } from '../map/backLayers';
 import { TakePage } from './TakePage';
 import { PeoplePage, SendersPage } from '../climber/SocialPages';
 import type { FollowSide } from '../climber/social';
@@ -141,13 +142,17 @@ function cameFrom(climbId: string) {
 export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: { climbId: string; sentHere?: ReadonlySet<string>; onClose: () => void; onOpenClimb?: (climbId: string) => void }) {
   // The address's #rate (the map's "Add details" after a flick): the sheet opens on Your take, at full height so its
   // rows are in reach, and goes back to half height on Back. A new #rate while the sheet is open pushes the page.
-  const rate = useRouterState({ select: (s) => rateEvent(s.location.hash, s.location.state.__TSR_key ?? s.location.state.key) });
+  // A page's own history entry (map/backLayers.ts) keeps the climb's entry's key, so a #rate is one event, not one a page.
+  const rate = useRouterState({ select: (s) => rateEvent(s.location.hash, baseKey(s.location.state)) });
   const opening = opensOnTake(rate);
   // Back from a climb opened off a person: this sheet opens on the pages it had.
   const [back] = useState(() => (walk.resume?.id === climbId ? walk.resume : null));
-  const tall = opening || (back?.stack.some((s) => RAISES.has(s.kind)) ?? false);
+  // Opened again on one of its page entries (browser or phone Back onto it): the pages it had.
+  const router = useRouter();
+  const [kept] = useState(() => keptPages<Sub>(router.history.location.state, router.history.location.pathname));
+  const tall = opening || ((kept ?? back?.stack)?.some((s) => RAISES.has(s.kind)) ?? false);
   // The climb shown and the pages pushed over it. Another climb from the host starts again from the top.
-  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1; rate: string }>(() => ({ from: climbId, id: climbId, stack: back?.stack ?? (opening ? [TAKE] : []), dir: 1, rate }));
+  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1; rate: string }>(() => ({ from: climbId, id: climbId, stack: kept ?? back?.stack ?? (opening ? [TAKE] : []), dir: 1, rate }));
   if (nav.from !== climbId) setNav({ from: climbId, id: climbId, stack: opening ? [TAKE] : [], dir: 1, rate });
   const [came] = useState(() => cameFrom(climbId));
   // A sheet opened any other way (the map, a link) starts a new walk.
@@ -205,6 +210,8 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
     [raise, keepScroll],
   );
   const pop = useCallback(() => setNav((n) => ({ ...n, stack: n.stack.slice(0, -1), dir: -1 })), []);
+  // Each pushed page has its own history entry: the phone's or browser's Back goes one page back, then closes the sheet.
+  useBackLayers(nav.stack.length, (k) => setNav((n) => ({ ...n, stack: n.stack.slice(0, Math.max(0, n.stack.length - k)), dir: -1 })), nav.stack);
   if (nav.from === climbId && nav.rate !== rate) {
     const pushIt = hashPushesTake(nav.rate, rate, top?.kind === 'take');
     if (pushIt) raise(TAKE);

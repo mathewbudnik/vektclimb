@@ -16,6 +16,7 @@ import { ListBody, ListHead, type ListMode } from '../../lists/glass/ListView';
 import { ProjectsBody } from '../../projects/glass/ProjectsBody';
 import { onboardingHref } from '../../screens/Onboarding';
 import { useMe } from '../../session';
+import { keptPages, useBackLayers } from '../../map/backLayers';
 
 /** /projects, /lists and /lists/$id with the switch on, until the shell's router opens the sheet itself: closing goes to the map. */
 export function ProjectsSheetPage({ list }: { list?: string }) {
@@ -31,9 +32,11 @@ export function ProjectsSheet({ onClose, list: startList }: { onClose: () => voi
   const user = me.data ?? null;
   const { slug, setGym } = useGym();
   const [detent, setDetent] = useState<Detent>('full');
-  // The list pushed inside the sheet (null shows Projects), and a report pushed from it.
-  const [list, setList] = useState<string | null>(startList ?? null);
-  const [safety, setSafety] = useState<Safety | null>(null);
+  // The list pushed inside the sheet (null shows Projects), and a report pushed from it. Opened again on one of their
+  // history entries (Back from a climb opened off the list), the sheet opens on them.
+  const [kept] = useState(() => keptPages<string | Safety>(router.history.location.state, router.history.location.pathname));
+  const [list, setList] = useState<string | null>(() => (kept ? ((kept[0] as string | undefined) ?? null) : (startList ?? null)));
+  const [safety, setSafety] = useState<Safety | null>(() => (kept?.[1] as Safety | undefined) ?? null);
   const [pushed, setPushed] = useState(false);
   const [dir, setDir] = useState<1 | -1>(1);
   const [mode, setMode] = useState<ListMode>('idle');
@@ -44,13 +47,19 @@ export function ProjectsSheet({ onClose, list: startList }: { onClose: () => voi
     setMode('idle');
     setList(id);
   };
-  const back = () => {
+  /** Back over the top `n` pages: the report, then the list. */
+  const backBy = (n: number) => {
     setPushed(true);
     setDir(-1);
     setMode('idle');
     if (safety) setSafety(null);
-    else setList(null);
+    if (!safety || n > 1) setList(null);
   };
+  const back = () => backBy(1);
+  // The list and the report each have their own history entry: the phone's or browser's Back goes one page back, then
+  // closes the sheet.
+  const pages = list ? (safety ? [list, safety] : [list]) : [];
+  useBackLayers(pages.length, backBy, pages);
   const reportList = (name: string) => {
     if (!list) return;
     setDir(1);

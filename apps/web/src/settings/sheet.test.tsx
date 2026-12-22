@@ -10,6 +10,7 @@ import { fetchAccountEmail } from './hooks';
 import { gameKinds, pushBlocker, pushSummary } from './NotificationsPage';
 import { FactRow, SwitchRow } from './rows';
 import { popPage, pushPage, usePageStack } from './sheetStack';
+import { startLayers, syncLayers } from '../map/backLayers';
 
 /**
  * The settings sheet as the host renders it, at `path`. The me query never answers in a static render, so it is loading
@@ -36,14 +37,37 @@ describe('settings sheet', () => {
     expect(popPage(['root'])).toEqual(['root']);
   });
 
-  it('a stack can open with a page already pushed, so Back goes to the root', () => {
-    function Probe({ start }: { start?: string }) {
+  /** The stack's page and depth as it opens, in a router whose history `setup` has moved along. */
+  async function probe(start?: string, setup?: (h: ReturnType<typeof createMemoryHistory>) => void): Promise<string> {
+    function Probe() {
       const s = usePageStack('root', start);
       return <i>{`${s.page}:${s.depth}`}</i>;
     }
-    expect(renderToStaticMarkup(<Probe start="delete" />)).toContain('delete:1');
-    expect(renderToStaticMarkup(<Probe />)).toContain('root:0');
-    expect(renderToStaticMarkup(<Probe start="root" />)).toContain('root:0');
+    const history = createMemoryHistory({ initialEntries: ['/settings'] });
+    setup?.(history);
+    const router = createRouter({ routeTree: createRootRoute({ component: Probe }), history });
+    await router.load();
+    return renderToStaticMarkup(<RouterProvider router={router} />);
+  }
+
+  it('a stack can open with a page already pushed, so Back goes to the root', async () => {
+    expect(await probe('delete')).toContain('delete:1');
+    expect(await probe()).toContain('root:0');
+    expect(await probe('root')).toContain('root:0');
+  });
+
+  it('a sheet opened again on one of its page entries opens on the pages it had; on another sheet\'s, on its root', async () => {
+    const pushed = (h: ReturnType<typeof createMemoryHistory>) => {
+      const stack = startLayers(h, '/settings');
+      syncLayers(h, stack, 2, '/settings', ['account', 'name']);
+      h.replace('/climb/c1');
+      h.back();
+    };
+    expect(await probe(undefined, pushed)).toContain('account:1');
+    expect(await probe(undefined, (h) => {
+      syncLayers(h, startLayers(h, '/settings'), 1, '/settings', ['account']);
+      h.push('/inbox', h.location.state as never);
+    })).toContain('root:0');
   });
 
   it('/settings/delete opens the sheet on Delete account, with Back; /settings opens on the root', async () => {
