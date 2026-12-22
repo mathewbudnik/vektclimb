@@ -61,7 +61,7 @@
   /* The setting day board's own look (setter/day, approved on staging 2026-12-18): solid controls rather than glass, a
      50 px pink main button with near-black words. Fixed values, so the board stays pink under the beta accents. */
   --day-pink: #FF4FA3;
-  --on-day-pink: #121214;
+  --on-pink: #121214;
   --day-solid: #26262A;
   --day-solid-pressed: #36363B;
   --day-ink: #F2F2F3;

@@ -35,7 +35,7 @@ type Pt = [number, number];
 // The board's colors are tokens (styles/tokens.css, --day-*). The hexes are for what can't read a CSS variable: the
 // brackets' SVG, the map's outline, a tag's paint.
 const PINK = 'var(--day-pink)';
-const ON_PINK = 'var(--on-day-pink)';
+const ON_PINK = 'var(--on-pink)';
 const SOLID = 'var(--day-solid)';
 const INK = 'var(--day-ink)';
 const TAKEN = 'var(--taken)';
