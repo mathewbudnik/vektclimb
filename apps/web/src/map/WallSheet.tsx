@@ -387,7 +387,8 @@ export function LogResultLine({ result, gameOn }: { result: LogResult; gameOn: b
 }
 
 /** Why some of this log earned no territory, in plain words. */
-export function notices(r: LogResult): { code: string; text: string }[] {
+/** `short`: the dock's one-line form, for a send that saved but took no territory now. */
+export function notices(r: LogResult): { code: string; text: string; short?: string }[] {
   if (r.state === 'failed') {
     return [
       {
@@ -398,18 +399,18 @@ export function notices(r: LogResult): { code: string; text: string }[] {
   }
   if (r.outcome?.status !== 'synced') return [];
   const { accepted, rejected } = r.outcome;
-  const out: { code: string; text: string }[] = [];
+  const out: { code: string; text: string; short?: string }[] = [];
   if (accepted.some((a) => a.reason === 'unverified')) {
-    out.push({ code: 'unverified', text: `Unverified location. Saved, but no territory: your phone didn’t confirm you’re at the gym. ${LOCATION_FIX}` });
+    out.push({ code: 'unverified', text: `Unverified location. Saved, but no territory: your phone didn’t confirm you’re at the gym. ${LOCATION_FIX}`, short: 'No territory · location not confirmed' });
   }
   if (accepted.some((a) => a.reason === 'stale')) {
-    out.push({ code: 'stale', text: 'Earlier day. Saved, but no territory: a wall changes only for a same-day check-in.' });
+    out.push({ code: 'stale', text: 'Earlier day. Saved, but no territory: a wall changes only for a same-day check-in.', short: 'No territory · earlier day' });
   }
   if (accepted.some((a) => a.reason === 'outside_hours')) {
-    out.push({ code: 'outside-hours', text: 'Outside hours. Saved, but no territory: it only counts while the gym is open.' });
+    out.push({ code: 'outside-hours', text: 'Outside hours. Saved, but no territory: it only counts while the gym is open.', short: 'No territory · gym closed' });
   }
   if (accepted.some((a) => a.reason === 'held')) {
-    out.push({ code: 'held', text: 'Held for a day. Saved. A send this far above your tier waits 24 hours before it takes territory.' });
+    out.push({ code: 'held', text: 'Held for a day. Saved. A send this far above your tier waits 24 hours before it takes territory.', short: 'Territory in 24 h' });
   }
   if (rejected.some((x) => x.reason === 'bad_day')) {
     out.push({ code: 'bad-day', text: "That day isn't open for this climb" });

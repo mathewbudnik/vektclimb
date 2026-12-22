@@ -16,7 +16,7 @@ import { NOTICE_MS, RESULT_MS, UNDO_MS, clearHeld, readHeldAll, writeHeld, type 
 export type MapLogClimb = { id: string; wallId: string; wallName: string; grade: string; hold: string; hold2?: string | null };
 
 export type Bar =
-  | { kind: 'send'; climb: MapLogClimb; flash: boolean; phase: 'held' | 'posting' | 'saved' | 'queued' | 'failed'; xp: number | null; line: string | null; notice: string | null }
+  | { kind: 'send'; climb: MapLogClimb; flash: boolean; phase: 'held' | 'posting' | 'saved' | 'queued' | 'failed'; xp: number | null; line: string | null; notice: string | null; short?: string | null }
   | { kind: 'try'; climb: MapLogClimb; tries: number }
   | { kind: 'note'; climb: MapLogClimb | null; text: string; link?: { to: '/onboarding'; label: string } };
 
@@ -133,14 +133,16 @@ export function createMapLog(deps: MapLogDeps) {
       return outcome;
     }
     const result = { sends: 1, xp: 0, state: failed && outcome.status === 'failed' ? ('failed' as const) : ('saved' as const), outcome };
-    const notice = notices(result)[0]?.text ?? null;
+    const first = notices(result)[0];
+    const notice = first?.text ?? null;
     if (failed) {
       setBar({ ...shown, phase: 'failed', xp: null, line: null, notice: notice ?? 'Not saved. Try again.' }, NOTICE_MS);
     } else if (outcome.status === 'queued') {
       setBar({ ...shown, phase: 'queued', xp: null, line: QUEUED_LINE, notice: null }, RESULT_MS);
     } else {
       const r = deps.gameOn && deps.userId ? sendResult(outcome, { wallId: e.climb.wallId, wallName: e.climb.wallName, me: deps.userId, perSend: deps.perSend }) : null;
-      setBar({ ...shown, phase: 'saved', xp: r?.xp ?? null, line: r?.line ?? null, notice }, notice ? NOTICE_MS : RESULT_MS);
+      // `short` is the map-first dock's line; the climb sheet and the old bar keep the full sentence.
+      setBar({ ...shown, phase: 'saved', xp: r?.xp ?? null, line: r?.line ?? null, notice, short: first?.short ?? null }, notice ? NOTICE_MS : RESULT_MS);
     }
     return outcome;
   }
