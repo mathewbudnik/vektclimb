@@ -21,6 +21,7 @@ export const PRIVACY: LegalDoc = {
         'Your location, if you allow it: when you check in, mark a climb or log a send, VEKT asks your phone where it is, to confirm you are at the gym. That position (latitude, longitude and how accurate it was) is saved with the send. It is removed when you delete the send or your account.',
         'Your safety choices: who you blocked, what you reported, and your privacy setting.',
         'Notifications: if you turn push on, the address your browser or phone gives us to send pushes, plus your push settings.',
+        'Error reports: if the app breaks, it sends us the error message, the screen it happened on and the app version, so we can fix it. No climbs, names or anything you typed.',
         'Your agreement to these terms: which version you agreed to and when.',
       ],
     },
@@ -37,7 +38,7 @@ export const PRIVACY: LegalDoc = {
       head: 'Who can see what',
       body: [
         'Other players see your display name, the walls you hold and where you rank. Turn off “Show my name to everyone” in Settings, and strangers see “A climber” instead. Your crew still sees your name.',
-        'Other climbers can see which climbs you sent, when, and whether you flashed them, along with your climbing stats, who you follow and who follows you. Turn on “Private account” in Settings, and they see only your name. Mark a session private, and that day’s sends stay hidden.',
+        'Other climbers can see which climbs you sent, when, and whether you flashed them, along with your climbing stats, who you follow and who follows you. Turn on “Private account” in Settings, and only your crew and the people who already follow you see these. Everyone else sees only your name, and new followers can come only from your crew. Mark a session private, and that day’s sends stay hidden.',
         'People you block don’t see you on the social side of VEKT, and you don’t see them.',
         'Nobody sees your email, birth year, location or reports, except the VEKT operator when handling safety.',
       ],
