@@ -1,4 +1,6 @@
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { sprayListKey } from './api';
 import { ApiError } from '../session';
 import { createList, deleteList, fetchList, fetchProblemLists, fetchSaved, fetchWallLists, listKey, problemListsKey, putGymOrder, putOrder, savedKey, setBenchmark, setInList, setSaved, wallListsKey, patchList, sprayListPath, sprayListShareUrl, type ListError } from './listsApi';
 
@@ -29,6 +31,13 @@ describe('keys', () => {
     expect(listKey('l1')).toEqual(['spray', 'list', 'l1']);
     expect(savedKey('w1')).toEqual(['spray', 'saved', 'w1']);
     expect(problemListsKey('p1')).toEqual(['spray', 'problemLists', 'p1']);
+  });
+  it('a list page never shares a key with a gym’s wall list, so refreshing one leaves the other alone', () => {
+    const qc = new QueryClient();
+    qc.setQueryData(sprayListKey('sst'), { walls: [] });
+    qc.setQueryData(listKey('sst'), page);
+    expect(qc.getQueryData(listKey('sst'))).toBe(page);
+    expect(qc.getQueryCache().findAll({ queryKey: ['spray', 'list'] }).map((q) => q.queryKey)).toEqual([listKey('sst')]);
   });
 });
 

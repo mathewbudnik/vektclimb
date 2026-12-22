@@ -23,7 +23,7 @@ export function useSprayActions() {
     publish: (id: string, photoId: string) => publish.mutateAsync({ id, photoId }),
     retire: (id: string) => retire.mutateAsync(id),
     /** After the screen has left a retired wall: refresh the lists. The wall's own query is left alone, so nothing flashes "isn't available". */
-    retired: () => qc.invalidateQueries({ queryKey: ['spray', 'list'] }),
+    retired: () => qc.invalidateQueries({ queryKey: ['spray', 'walls'] }),
     /** Shrink, then send. `stage` hears "uploading" once the shrinking is done. */
     upload: async (id: string, file: File, stage: (s: 'uploading') => void, signal?: AbortSignal) => {
       const { blob } = await prepareSprayPhoto(file);

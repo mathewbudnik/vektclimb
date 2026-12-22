@@ -5,7 +5,7 @@ import { ApiError } from '../session';
 
 export { signedOut } from '../climber/api';
 
-export const sprayListKey = (slug: string) => ['spray', 'list', slug] as const;
+export const sprayListKey = (slug: string) => ['spray', 'walls', slug] as const;
 export const sprayWallKey = (id: string) => ['spray', 'wall', id] as const;
 export const sprayHoldsKey = (photoId: string) => ['spray', 'holds', photoId] as const;
 export const SPRAY_KEY = ['spray'] as const;
