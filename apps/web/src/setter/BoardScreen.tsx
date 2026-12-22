@@ -83,7 +83,7 @@ export function MapDay({ slug, date, today, shell, title = dayLabel(date, 'weekd
   }
   return (
     <SetterShell gym={shell} title={title} bare>
-      {floor.data ? <MapBoard slug={slug} day={day.data} floor={floor.data} ropes={ropes.data} today={today} onPickDay={onPickDay} onPlanDay={onPlanDay} /> : <Note>{floor.isError ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note>}
+      {floor.data ? <MapBoard slug={slug} day={day.data} floor={floor.data} ropes={ropes.data} today={today} role={shell.role} onPickDay={onPickDay} onPlanDay={onPlanDay} /> : <Note>{floor.isError ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note>}
     </SetterShell>
   );
 }

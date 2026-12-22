@@ -14,7 +14,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { useMemo, useRef, useState } from 'react';
 import { projector } from '@vekt/geometry';
-import { SETTER_STATUS, SetterDaySchema, type SetterClimb, type SetterDay, type SetterFloor, type SetterRopes } from '@vekt/shared';
+import { SETTER_STATUS, SetterDaySchema, type SetterClimb, type SetterDay, type SetterFloor, type SetterRole, type SetterRopes } from '@vekt/shared';
 import { GlassMenu, boxOf, type Box as MenuBox, type GlassMenuItem } from '../../design/GlassMenu';
 import { pressFeedback } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
@@ -43,7 +43,7 @@ import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { liftTarget, useLift } from './useLift';
 import { readyToPublish, todayWalls, wallState, whiteboard } from './whiteboard';
 import { dropsOn, groupOf, stripZones } from './zoneGroup';
-import { usePlasticAccess } from '../plastic/apiPlastic';
+import { usePlasticAccess, type PlasticAccess } from '../plastic/apiPlastic';
 
 /** A chip's height on screen at its largest, px; it is 1.55 times as wide, as the climber map's marks are. */
 const SPOT_H = 20;
@@ -413,7 +413,7 @@ export const pressPublish = (setId: string, h: { publish?: (id: string) => Promi
   );
 
 /** Send to Plastic, for the owner only (anyone else's access read is a 404) and only once the gym is run by VEKT. */
-export const plasticRows = (access: { enabled: boolean; runByVekt: boolean } | undefined): GlassMenuItem[] =>
+export const plasticRows = (access: PlasticAccess | null | undefined): GlassMenuItem[] =>
   access?.runByVekt ? [{ id: 'plastic', label: 'Send to Plastic', icon: 'arrowRightS' }] : [];
 
 /** The views of the open zone, in the stack under Publish: the map, then the wall page's Wall, Setters and Tags tabs. */
@@ -425,14 +425,14 @@ const VIEWS = [
 ] as const;
 type View = (typeof VIEWS)[number]['id'];
 
-/** `today`: the gym's own today, so another day reads as its date; `onPickDay` puts the date list in the wall chip's menu and `onPlanDay` Plan a day (Assignment). */
-type Props = { slug: string; day: SetterDay; floor: SetterFloor; ropes?: SetterRopes; today?: string; onPickDay?: () => void; onPlanDay?: () => void };
+/** `today`: the gym's own today, so another day reads as its date; `onPickDay` puts the date list in the wall chip's menu and `onPlanDay` Plan a day (Assignment). `role`: only an admin's board asks whether to offer Send to Plastic. */
+type Props = { slug: string; day: SetterDay; floor: SetterFloor; ropes?: SetterRopes; today?: string; role?: SetterRole; onPickDay?: () => void; onPlanDay?: () => void };
 
-export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay }: Props) {
+export function MapBoard({ slug, day, floor, ropes, today, role, onPickDay, onPlanDay }: Props) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const gymTags = useGymTags(slug).data ?? [];
-  const plastic = usePlasticAccess(slug).data;
+  const plastic = usePlasticAccess(slug, role === 'admin').data;
   /** The open zone's view (the stack under Publish), and the wall chip's menu. */
   const [view, setView] = useState<View>('map');
   const [tagGroup, setTagGroup] = useState('all');

@@ -7,7 +7,8 @@ import { WhoRuns, openAreasLine } from './GymSettingsScreen';
 
 const render = (access: { enabled: boolean; runByVekt: boolean } | null) => {
   const qc = new QueryClient();
-  if (access) qc.setQueryData(['setter', 'plastic-access', 'sst'], access);
+  qc.setQueryData(['setter', 'me'], { email: 'owner@example.com', gyms: [] });
+  if (access) qc.setQueryData(['setter', 'plastic-access', 'sst', 'owner@example.com'], access);
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <WhoRuns slug="sst" name="SST" />
