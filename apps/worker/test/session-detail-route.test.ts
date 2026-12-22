@@ -353,6 +353,18 @@ describe('session comments', () => {
     expect((await detail(c, a)).comments.map((k) => k.body).sort()).toEqual(['from Bo', 'from Cy']);
   });
 
+  it("DELETE takes the comment's reports and hold with it, so the owner's review page has no dead item", async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    const id = ((await (await comment(b, a)).json()) as { id: string }).id;
+    f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, note, created_at) values ('r1', '${a.id}', 'comment', '${id}', 'harassment', null, ${NOW})`);
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('comment', '${id}', ${NOW})`);
+    expect((await call('DELETE', `/api/comments/${id}`, undefined, b.cookie)).status).toBe(204);
+    expect(f.db.prepare("select count(*) n from reports where target_type = 'comment'").get()).toEqual({ n: 0 });
+    expect(f.db.prepare("select count(*) n from moderation_holds where target_type = 'comment'").get()).toEqual({ n: 0 });
+  });
+
   it('DELETE: a third party gets 404, the author and the session owner 204', async () => {
     const a = await player('Ada');
     const b = await player('Bo');

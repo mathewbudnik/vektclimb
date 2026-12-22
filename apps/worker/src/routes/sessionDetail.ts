@@ -250,6 +250,11 @@ commentRoutes.delete('/:id', async (c) => {
     .first<{ author_id: string; owner_id: string }>();
   // The author or the session's owner may delete; to anyone else it does not exist.
   if (!row || (row.author_id !== player.id && row.owner_id !== player.id)) return notFound();
-  await c.env.DB.prepare('DELETE FROM session_comments WHERE id = ?').bind(c.req.param('id')).run();
+  // Its reports and hold go with it, as a deleted clip's do: nothing is left for the owner to review.
+  const db = c.env.DB;
+  await db.batch([
+    db.prepare('DELETE FROM session_comments WHERE id = ?').bind(c.req.param('id')),
+    ...['reports', 'moderation_holds'].map((t) => db.prepare(`DELETE FROM ${t} WHERE target_type = 'comment' AND target_id = ?`).bind(c.req.param('id'))),
+  ]);
   return c.body(null, 204);
 });
