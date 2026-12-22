@@ -4,6 +4,7 @@
 // Every refusal is the same 404, so it reveals nothing.
 import { FeedReactionBodySchema, MilestoneKindSchema, parseSessionId, type FeedCard, type ReactionTally } from '@vekt/shared';
 import { Hono } from 'hono';
+import { takeAct } from '../act';
 import { requirePlayer } from '../auth';
 import { milestoneCards } from '../feed/milestones';
 import { reactionTallies } from '../feed/reactions';
@@ -36,6 +37,7 @@ feedReactionRoutes.post('/', async (c) => {
   const author = targetType === 'session' ? (session?.userId ?? null) : milestoneAuthor(targetId);
   if (!author || author === player.id) return notFound();
   const now = Date.now();
+  if (!(await takeAct(db, player.id, 'feed_reaction', now))) return c.json({ error: 'rate_limited' }, 429);
   const ctx = await feedContext(db, player.id, 'following');
   if (session) {
     // The session page's rule: missing, gone, blocked or hidden from them is null; private takes no reactions.
