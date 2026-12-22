@@ -986,6 +986,8 @@ export const AdminReportsSchema = z.object({
       reports: z.array(z.object({ reason: z.enum(ANY_REPORT_REASONS), note: z.string().nullable(), at: z.number() })),
     }),
   ),
+  /** Open items past the newest ones listed (only when there are any). */
+  more: z.number().int().optional(),
 });
 
 export type ReportReason = (typeof REPORT_REASONS)[number];
