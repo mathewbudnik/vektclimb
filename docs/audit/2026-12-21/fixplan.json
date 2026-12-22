@@ -1,0 +1,400 @@
+{
+ "worker": [
+  {
+   "name": "W1-setter-api-1",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "be-perf-6",
+    "sec-setter-18",
+    "sec-setter-25",
+    "sec-setter-14",
+    "sec-platform-2",
+    "sec-setter-24",
+    "sec-setter-3",
+    "sec-setter-1",
+    "sec-setter-11",
+    "sec-setter-17"
+   ]
+  },
+  {
+   "name": "W1-setter-api-2",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "sec-setter-22",
+    "sec-setter-15",
+    "be-perf-12",
+    "sec-setter-2",
+    "hygiene-17",
+    "sec-setter-6",
+    "sec-setter-7",
+    "sec-setter-20",
+    "sec-setter-13",
+    "sec-setter-10"
+   ]
+  },
+  {
+   "name": "W1-setter-api-3",
+   "n": 3,
+   "hard": true,
+   "ids": [
+    "sec-setter-5",
+    "sec-setter-12",
+    "sec-setter-4"
+   ]
+  },
+  {
+   "name": "W2-api-1",
+   "n": 11,
+   "hard": false,
+   "ids": [
+    "sec-routes-17",
+    "sec-platform-3",
+    "sec-platform-6",
+    "sec-platform-7",
+    "sec-platform-15",
+    "sec-platform-14",
+    "be-perf-20",
+    "be-data-9",
+    "be-data-3",
+    "sec-spray-feed-11",
+    "be-data-2"
+   ]
+  },
+  {
+   "name": "W2-api-2",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "be-perf-18",
+    "sec-routes-16",
+    "sec-spray-feed-7",
+    "sec-spray-feed-9",
+    "sec-spray-feed-12",
+    "sec-spray-feed-3",
+    "sec-routes-2",
+    "sec-routes-7",
+    "sec-routes-15",
+    "sec-spray-feed-10"
+   ]
+  },
+  {
+   "name": "W2-api-3",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "sec-routes-1",
+    "be-data-12",
+    "sec-routes-12",
+    "be-data-6",
+    "be-data-7",
+    "be-data-8",
+    "sec-routes-13",
+    "be-data-4",
+    "api-contract-10",
+    "native-ready-3"
+   ]
+  },
+  {
+   "name": "W2-api-4",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "api-contract-7",
+    "sec-routes-14",
+    "sec-spray-feed-2",
+    "sec-routes-10",
+    "sec-spray-feed-8",
+    "sec-spray-feed-14",
+    "be-data-1",
+    "be-data-13",
+    "be-perf-9",
+    "be-perf-19"
+   ]
+  },
+  {
+   "name": "W2-api-5",
+   "n": 4,
+   "hard": true,
+   "ids": [
+    "hygiene-14",
+    "sec-spray-feed-1",
+    "sec-spray-feed-4",
+    "fe-perf-3"
+   ]
+  },
+  {
+   "name": "W3-data-1",
+   "n": 12,
+   "hard": true,
+   "ids": [
+    "be-perf-1",
+    "be-data-14",
+    "sec-routes-5",
+    "be-data-5",
+    "be-perf-7",
+    "be-data-10",
+    "be-data-11",
+    "be-perf-8",
+    "native-ready-8",
+    "sec-routes-9",
+    "sec-platform-9",
+    "api-contract-11"
+   ]
+  }
+ ],
+ "climber": [
+  {
+   "name": "C1-climber-1",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "api-contract-8",
+    "fe-climber-4",
+    "fe-climber-8",
+    "style-20",
+    "style-8",
+    "style-10",
+    "style-6",
+    "motion-5",
+    "style-19",
+    "motion-11"
+   ]
+  },
+  {
+   "name": "C1-climber-2",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "fe-climber-12",
+    "be-perf-16",
+    "api-contract-4",
+    "responsive-a11y-5",
+    "responsive-a11y-1",
+    "responsive-a11y-2",
+    "responsive-a11y-12",
+    "responsive-a11y-13",
+    "api-contract-1",
+    "fe-climber-20"
+   ]
+  },
+  {
+   "name": "C1-climber-3",
+   "n": 17,
+   "hard": true,
+   "ids": [
+    "fe-climber-14",
+    "fe-climber-7",
+    "fe-perf-9",
+    "fe-climber-2",
+    "fe-climber-21",
+    "native-ready-10",
+    "native-ready-11",
+    "native-ready-23",
+    "style-22",
+    "sec-platform-13",
+    "fe-climber-17",
+    "fe-climber-18",
+    "fe-perf-13",
+    "style-23",
+    "motion-17",
+    "native-ready-24",
+    "hygiene-9"
+   ]
+  },
+  {
+   "name": "C1-climber-4",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "fe-climber-5",
+    "be-perf-10",
+    "fe-climber-19",
+    "fe-perf-5",
+    "fe-perf-8",
+    "fe-climber-15",
+    "fe-climber-3",
+    "fe-climber-11",
+    "hygiene-20",
+    "api-contract-9"
+   ]
+  },
+  {
+   "name": "C1-climber-5",
+   "n": 1,
+   "hard": false,
+   "ids": [
+    "style-2"
+   ]
+  },
+  {
+   "name": "C2-kit-1",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "responsive-a11y-8",
+    "responsive-a11y-9",
+    "motion-14",
+    "fe-perf-14",
+    "motion-1",
+    "responsive-a11y-3",
+    "style-1",
+    "motion-4",
+    "responsive-a11y-6",
+    "responsive-a11y-10"
+   ]
+  },
+  {
+   "name": "C2-kit-2",
+   "n": 4,
+   "hard": false,
+   "ids": [
+    "style-3",
+    "fe-perf-12",
+    "style-21",
+    "motion-12"
+   ]
+  }
+ ],
+ "setter-spray": [
+  {
+   "name": "S1-setter-web-1",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "fe-setter-6",
+    "fe-setter-1",
+    "fe-setter-5",
+    "hygiene-2",
+    "fe-setter-18",
+    "fe-setter-24",
+    "fe-setter-12",
+    "motion-2",
+    "responsive-a11y-4",
+    "style-12"
+   ]
+  },
+  {
+   "name": "S1-setter-web-2",
+   "n": 15,
+   "hard": true,
+   "ids": [
+    "fe-setter-15",
+    "fe-setter-16",
+    "api-contract-12",
+    "api-contract-2",
+    "motion-15",
+    "fe-setter-2",
+    "fe-setter-17",
+    "fe-setter-19",
+    "fe-setter-21",
+    "fe-perf-4",
+    "style-11",
+    "motion-7",
+    "responsive-a11y-7",
+    "hygiene-18",
+    "api-contract-15"
+   ]
+  },
+  {
+   "name": "S1-setter-web-3",
+   "n": 9,
+   "hard": true,
+   "ids": [
+    "fe-setter-9",
+    "api-contract-5",
+    "api-contract-6",
+    "style-18",
+    "native-ready-2",
+    "fe-setter-8",
+    "fe-setter-7",
+    "fe-setter-20",
+    "hygiene-15"
+   ]
+  },
+  {
+   "name": "S2-spray-web-1",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "fe-spray-11",
+    "fe-spray-14",
+    "fe-spray-1",
+    "fe-spray-3",
+    "fe-spray-6",
+    "fe-spray-8",
+    "fe-spray-2",
+    "fe-spray-5",
+    "fe-spray-10",
+    "style-7"
+   ]
+  },
+  {
+   "name": "S2-spray-web-2",
+   "n": 5,
+   "hard": true,
+   "ids": [
+    "motion-3",
+    "fe-spray-4",
+    "style-13",
+    "fe-spray-13",
+    "fe-spray-12"
+   ]
+  }
+ ],
+ "infra": [
+  {
+   "name": "infra-1",
+   "n": 10,
+   "hard": true,
+   "ids": [
+    "sec-platform-10",
+    "sec-platform-11",
+    "hygiene-12",
+    "native-ready-25",
+    "hygiene-10",
+    "style-25",
+    "sec-platform-12",
+    "native-ready-21",
+    "hygiene-6",
+    "hygiene-19"
+   ]
+  },
+  {
+   "name": "infra-2",
+   "n": 12,
+   "hard": true,
+   "ids": [
+    "hygiene-5",
+    "be-perf-15",
+    "fe-perf-2",
+    "fe-perf-10",
+    "responsive-a11y-11",
+    "native-ready-22",
+    "native-ready-18",
+    "fe-perf-11",
+    "be-perf-4",
+    "fe-perf-1",
+    "sec-platform-1",
+    "sec-platform-4"
+   ]
+  },
+  {
+   "name": "infra-3",
+   "n": 9,
+   "hard": true,
+   "ids": [
+    "hygiene-21",
+    "hygiene-22",
+    "native-ready-7",
+    "hygiene-11",
+    "hygiene-1",
+    "hygiene-3",
+    "hygiene-13",
+    "hygiene-16",
+    "hygiene-23"
+   ]
+  }
+ ]
+}

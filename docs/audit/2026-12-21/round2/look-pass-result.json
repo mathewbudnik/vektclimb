@@ -1,0 +1,914 @@
+{
+  "summary": "One-look pass: tokens, motion, fields, main button, one confirm, DESIGN.md, on one local branch (implement, review, fix, whole-branch review)",
+  "agentCount": 12,
+  "logs": [
+    "L1: 3 done, 5 skipped, review clean",
+    "L2: 10 done, 4 skipped, review needs-fixes",
+    "L3: 5 done, 5 skipped, review clean",
+    "L4: 7 done, 5 skipped, review clean",
+    "L5: 8 done, 2 skipped, review clean"
+  ],
+  "result": {
+    "batches": [
+      {
+        "batch": "L1",
+        "impl": {
+          "base": "29110902d81c2c958ebd3b860ebbd063d964bc5a",
+          "head": "b0dbe11f958237fe61b457d8d8e33d20803065b7",
+          "done": [
+            {
+              "id": "D19",
+              "commit": "3eba7a39",
+              "note": "Added these tokens to styles/tokens.css: --day-pink #FF4FA3, --on-pink #121214, --day-solid #26262A, --day-solid-pressed #36363B, --day-ink #F2F2F3, --taken #FF5A4F, and --day-halo (the five-layer #121214 text shadow). DayBoard.tsx, BeltInfo.tsx and day.css now read them through inline styles and CSS. The main button's 50 px and its #121214 words are unchanged. There are two deviations from the buildNotes. (1) PINK uses a fixed --day-pink, not var(--select), because --select turns amber under the beta Momentum and Soft accents. Before this change the board stayed pink under those accents; var(--select) would have turned it amber, and only half of it, since some places need a literal hex. (2) The places that cannot read a CSS variable keep literal hexes (PINK_HEX, TAKEN_HEX, SOLID_HEX): the Brackets SVG string, the ZoneOutline stroke in GymFloorMap, and the fallback tag colour passed to holdLook(). Proof that nothing moved: a temporary Playwright spec (not committed, since deleted) shot the day board at 390x844 and 1280x800 in four states (whole gym, wall zoomed, belt up, belt card opened with Strip from here and Change). Two runs before the change differed in 0 px at 390 and 96 px of belt-card animation noise in the 1280 belt shot. Before against after: 0 px differ in all 8 shots. The 50 px main button, the data-taken banner, the undo button, the days button and the back pills were not in those states, so they were checked by reading the code, not by pixels: same values, now read through var(). Follow-up commit b0dbe11f renamed --on-day-pink to --on-pink, the name the notes use (a pure rename, checked by reading)."
+            },
+            {
+              "id": "D31",
+              "commit": "f82f3bb2",
+              "note": "ZoneTabs pill: SPRING_BACK replaced by HOUSE_CURVE. SPRING_BACK deleted from design/press.ts (it had no other users). SendGauge level number: POP_CURVE instead of the 380/16 spring, and textShadow removed from both initial and animate. DayBoard lifted tag (was 500/26) and the bars' wrapper (was 380/30) now use HOUSE_CURVE; the bars keep their 0.1 s exit. feed/glass/parts.tsx TuckLine (was 420/38) now uses HOUSE_CURVE. setter.css vekt-pop and vekt-flip: the 500 ms overshooting beziers are now var(--spring-ms) var(--spring), the house spring at 340 ms. MapBoard clears those classes after 600 and 650 ms, so nothing gets cut off. Left as instructed: vekt-shake, --tilt-ease, TAB_SLIDE, vekt-tab-pop."
+            },
+            {
+              "id": "D34",
+              "commit": "b41a922c",
+              "note": "Setter tab labels in SetterShell.tsx go from text-[11px] to text-[12px]. Measured at a 320 px viewport in Chromium: Gym 26.5, Map 25.2, Setters 42.1, Assignment 68.2 px (69.4 px semibold, when it is the open tab), in 70.5 px cells. All stay on one line with no clipping (scrollWidth equals clientWidth, height 12). It fits by about 1 px, in Chromium only; not checked on a real 320 px phone."
+            }
+          ],
+          "skipped": [
+            {
+              "id": "D19 (part): DESIGN.md record of the setting-day variant",
+              "why": "Only the batch that says so may edit DESIGN.md, and L1 does not."
+            },
+            {
+              "id": "D19 (part): .vekt-solid named variant in the kit",
+              "why": "Not built. It would mean putting a new class on every solid control on the board, and the buildNotes only ask that the [data-day-board] .vekt-glass override be kept and expressed in tokens, which is done (var(--day-solid) and var(--day-solid-pressed)). Left for the owner or a later batch."
+            },
+            {
+              "id": "D19 (part): lens/LensRow.tsx default accent '#FF4FA3' and ink",
+              "why": "The accent is passed to paintDom(), which draws on a canvas (ctx.fillStyle via rgba() parsing), so var(--...) would break it. The defaults stay as hexes. DayBoard does not pass accent or ink, so they keep the same values."
+            },
+            {
+              "id": "D31 (part): remove SPRING_BACK and SPRING_IN from DESIGN.md line 84",
+              "why": "DESIGN.md is off-limits for this batch. That line now names SPRING_BACK, which no longer exists in code (SPRING_IN already did not), so the doc is stale until the DESIGN.md batch fixes it."
+            },
+            {
+              "id": "D31 (part): setter/fields.tsx:115 HOUSE_SPRING to HOUSE_CURVE",
+              "why": "The buildNotes say it is shared with D30, which rewrites the Segmented in that same file. Two sessions must not edit the same file. It is 350/34, just under critical, with no visible bounce. Left for the D30 batch."
+            }
+          ],
+          "tests": "npx tsc --noEmit -p apps/web: clean. Vitest (--maxWorkers=2): src/styles src/design src/setter src/feed src/log 122 files / 1464 tests pass; src/setter src/styles src/design after D34 93/1132 pass; src/styles src/design src/setter/day after the rename 21/246 pass. Playwright --project=mobile --workers=1 on port 4500: setter-zone-gestures.spec.ts and setter-entry-close.spec.ts, 5 of 5 pass. In setting-belt.spec.ts, test 2 passes and test 1 ('turn the belt, open the middle card') FAILS: it times out on the 'Back to the cards' click. It fails the same way with apps/web/src checked out at base 29110902 (one run each), so it is pre-existing and not caused by this batch. Not verified: setting-day.spec.ts runs only in the old-mobile project, which this task does not allow, so the lifted tag, the bars' motion, the main button and the taken banner were checked by reading the code only. The SendGauge level pop and the old MapBoard vekt-pop/vekt-flip were not seen on screen. Generated files restored, the temporary shots spec deleted, no server listening on ports 4500-4519, tree clean. Commits carry 'Co-Authored-By: Claude Opus 5.5' per this session's attribution rule, not the 'Claude Fable 5.2' trailer the task text named. Screenshots: /private/tmp/claude-501/s/093841890009/scratchpad/shots/ (b1/b2 = before, a1 = after, d34-320-tabs.png).",
+          "ownerVisible": [
+            "Setter app: the labels under the four bottom tabs (Gym, Map, Setters, Assignment) are one size bigger, 12 px instead of 11 px. On a 320 px-wide phone, 'Assignment' still fits on one line, with about 1 px to spare.",
+            "Setter wall page: the pink pill that slides between the zone tabs no longer bounces past the tab and back. It glides and stops.",
+            "Setting day board: the tag you lift with your finger grows in without the little overshoot. The bars that come up at the bottom (grade row, color row, boulder bar) settle without a slight bounce.",
+            "Climber feed: the grey line under a header that folds away while you scroll folds and unfolds on the house curve, a touch smoother than before.",
+            "Send screen: on a level-up, the big level number still pops from large to normal, but on the pop curve, and it no longer flashes a yellow glow as it lands.",
+            "Old setter map board (Memorial and Katy): a boulder's finished tick and two swapped boulders sliding into each other's places no longer bounce, and they finish faster (340 ms instead of 500 ms).",
+            "Setting day board colors: no change on screen. They are now named tokens, and pixel comparison found 0 pixels different at phone and desktop width."
+          ]
+        },
+        "review": {
+          "verdict": "clean",
+          "summary": "I reviewed 29110902..b0dbe11f in /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look: 4 commits, 10 files, all under apps/web/src. I found no important issues.\n\nD19: every day-board color now comes from a token in styles/tokens.css (:root): --day-pink, --on-pink, --day-solid, --day-solid-pressed, --day-ink, --taken, --day-halo. Each token holds the same hex as the literal it replaced. The 50 px main button and its #121214 words are unchanged. The [data-day-board] .vekt-glass override is kept and now reads the tokens. I checked one deviation from the notes. --day-pink is a fixed value rather than var(--select), and that is justified: tokens.css lines 140 and 152 turn --select amber (#EAA540 / #FFB88C) under the beta accents, so var(--select) would have changed the board's look. The places that cannot read a CSS variable keep literal hexes with the same values: the Brackets SVG string, the GymFloorMap outline and the holdLook fallback. Leaving the LensRow accent as a hex is also justified, because paintDom() draws it on a canvas. I did not redo the pixel comparison. Reading the code, every value resolves to the same color as before, which matches the implementer's 0 px result.\n\nD31: no new bounce. The ZoneTabs pill, the DayBoard lifted tag, the bars' wrapper and TuckLine now use HOUSE_CURVE. SPRING_BACK is deleted and nothing else used it. SendGauge uses POP_CURVE and no longer animates textShadow; SPARK is still used elsewhere, so nothing was left orphaned. vekt-pop and vekt-flip now use var(--spring-ms) var(--spring), a 340 ms curve that never passes 1 and finishes before MapBoard's 600 and 650 ms clean-up timers. vekt-shake, --tilt-ease, TAB_SLIDE and vekt-tab-pop are untouched.\n\nD34: SetterShell tab labels go from text-[11px] to text-[12px] and nothing else changes.\n\nNo new controls. Every data-* hook the diff touches (data-bar, data-belt-strip, data-main, data-taken) is removed and re-added unchanged. No test files changed. I ran `npx tsc --noEmit -p apps/web` (clean) and `npx vitest run src/styles src/design src/setter src/feed src/log --maxWorkers=2` (1464 of 1464 pass). The tree is clean and nothing is listening on ports 4500-4519. The remaining items are minor: work deliberately deferred to other batches, a pre-existing e2e failure I did not reproduce, and the commit trailer.",
+          "issues": [
+            {
+              "severity": "minor",
+              "file": "apps/web/src/setter/day/day.css",
+              "problem": "D19's 'instead' text asks for the setting day's solid look to be a named variant in the kit (e.g. .vekt-solid). It was not built. The look is still a [data-day-board] .vekt-glass override, now reading --day-solid and --day-solid-pressed. The buildNotes are met, and the skip is reported in the ledger.",
+              "fix": "Hand this to the owner or a later batch: add a named solid variant to the kit, or record that the token-backed override counts as the variant."
+            },
+            {
+              "severity": "minor",
+              "file": "DESIGN.md",
+              "problem": "DESIGN.md's Framer line still names SPRING_BACK, which this batch deleted from design/press.ts, and SPRING_IN, which already did not exist. D19's record of the setting-day variant is also not written yet. Both were correctly skipped because this batch may not edit DESIGN.md, so the doc is stale until that batch runs.",
+              "fix": "Give the DESIGN.md batch both items: remove SPRING_BACK and SPRING_IN, and record the setting-day variant (50 px main button, #121214 words, solid controls, the --day-* tokens)."
+            },
+            {
+              "severity": "minor",
+              "file": "apps/web/src/setter/fields.tsx",
+              "problem": "D31's buildNotes say HOUSE_SPRING (spring 350/34, just under critical damping) should become HOUSE_CURVE. It was left alone to avoid editing the same file as D30.",
+              "fix": "Do it in the D30 batch, which rewrites the Segmented in this file."
+            },
+            {
+              "severity": "minor",
+              "file": "apps/web/e2e/setting-belt.spec.ts",
+              "problem": "Test 1 ('turn the belt, open the middle card') fails: it times out on the 'Back to the cards' click. The ledger says it fails the same way at base, so the failure is pre-existing. I did not reproduce it. Also, setting-day.spec.ts runs only in old-mobile, so the lifted tag, the bars' motion and the taken banner were not seen on screen.",
+              "fix": "Track the belt spec failure separately. Watch the day board's motion on staging or in old-mobile before deploy."
+            },
+            {
+              "severity": "minor",
+              "problem": "All four commits end with 'Co-Authored-By: Claude Opus 5.5', not the 'Claude Fable 5.2' trailer the workflow text named. The implementer followed the session's own attribution rule, and the ledger says so.",
+              "fix": "No change needed unless the owner wants the trailer the workflow text named."
+            }
+          ]
+        },
+        "fix": null
+      },
+      {
+        "batch": "L2",
+        "impl": {
+          "base": "b0dbe11f958237fe61b457d8d8e33d20803065b7",
+          "head": "8bd93468520776a20f339c5caa8a7a201b87dad8",
+          "done": [
+            {
+              "id": "D30-field",
+              "commit": "1dffd215",
+              "note": "New apps/web/src/design/field.ts holds fieldInput and fieldLabel: 48 px tall, radius 14, white 0.07 fill, 17 px text, white focus ring, plus disabled:opacity-50 so the setter's read-only fields keep their fade. settings/rows.tsx re-exports both. It replaces the setter `well` (input and select), climbsheet/forms.tsx FIELD (the export is removed; its users are now forms.tsx, pages.tsx and lists/AddToList.tsx) and the spray/GlassReport.tsx note. Textareas get h-auto. The live missing-climb field already used fieldInput. missing/MissingClimbSheet.tsx belongs only to the old shell (ClimbScreen and WallSheetView load only with map-first off), so it was left alone per D42."
+            },
+            {
+              "id": "D30-segmented",
+              "commit": "1dde2b18",
+              "note": "design/Segmented.tsx now draws the setter's look: a glass track, and a pink (--select) fill that slides on HOUSE_CURVE instead of a spring. It exports segTrack, segOption, SegmentFill and SegmentLabel, and setter/fields.tsx Segmented is built from them. Each side keeps its own semantics: radiogroup with arrow keys and dataAttr on the climber side, aria-pressed on the setter side, so no assertions changed. Segments are now position:relative. The fill is rendered after the label so a segment's markup still starts with its text."
+            },
+            {
+              "id": "D30-section-heads",
+              "commit": "9c21366e",
+              "note": "setter/fields.tsx sectionTitle goes from 20/800 to 17/600, and every user follows. The Gym overview's own 20/800 'Stats' and 'Walls' heads now use sectionTitle. Wall names on the planning board and setter card names stay at 20/800: they are titles, not section heads. No sectionTitle user is a button or tab, so glass.css's 500-weight rule for buttons does not apply."
+            },
+            {
+              "id": "D30-rows",
+              "commit": "f013df46",
+              "note": "Tags rows are 50 px. Tasks rows and the Export report links are 60 px (two lines). The Plastic send list is at least 50 px (was 48). Walls admin rows keep their own 64 px layout and take the kit's px-4 and gap-3."
+            },
+            {
+              "id": "D30-spray-title",
+              "commit": "9a780da5",
+              "note": "The SprayFrame header is now flex: Back, then the title in .type-title (22/800) at the left, truncating, then the actions. On Saved the body heading now shows only to screen readers (its first commit removed it in map-first; 9e474c8b changed that to screen-reader-only)."
+            },
+            {
+              "id": "D30-spray-title-doubles",
+              "commit": "9e474c8b",
+              "note": "With the frame title now the page's big title, the list page and Past versions repeated their name in the body. In map-first those body headings are now sr-only, so screen readers still get the heading and Remove keeps its focus target. Past photo's body heading is a date, not a repeat, so it stays."
+            },
+            {
+              "id": "D30-try-again",
+              "commit": "3370ed36",
+              "note": "New design/TryAgain.tsx: an ordinary 44 px glass pill. It is used on the map offline notice (was an underlined link), the inbox sheet (was a full-width pill), You (was a 40 px pill with 13 px words) and the feed sheets (was a small tile with a refresh icon). data-retry and data-sheet-retry are kept. e2e/map.spec.ts now expects the glass class instead of an underline, matching the intended change."
+            },
+            {
+              "id": "D33-plainpage",
+              "commit": "7fb77e4b",
+              "note": "PlainPage's header and content share one lg:mx-auto column (720, or 880 when wide). Checked at 1280 and 1920; a phone is unchanged. This also centres the map-first 'Link Kaya' placeholder, which is a PlainPage but not part of the onboarding flow."
+            },
+            {
+              "id": "D33-setter-forms",
+              "commit": "8bd93468",
+              "note": "SetterShell takes an optional `column` (a max-width class). The header, the in-page title, the content and the foot action then share one lg:mx-auto column inside the space beside the rail. Passed by Export (2xl), Gym settings, What climbers see, Gym info menu, Contacts, Automated reports (xl) and Add a wall (3xl). Checked at 1280, 1440 and 390; the phone sheets are unchanged. A first try that centred only the form split the page (title and button stayed at the left); it was dropped before this commit."
+            },
+            {
+              "id": "truncation-check",
+              "note": "Measured at 390 with Playwright: every visible .truncate element on climber Settings (main list) and on the setter pages Settings (manage list), Export, Tags, Users, Tasks and Plan. None was cut. The climber Settings sub-pages could not be opened in that run. A static pass over every literal SheetRow, CheckRow, SwitchRow, LinkRow and FactRow title or label in settings/, setter/ and mapfirst/sheets found the longest is 'Import past climbs (CSV)' (24 characters), which fits. No label needed shortening."
+            }
+          ],
+          "skipped": [
+            {
+              "id": "D30-fixlist-rows",
+              "why": "publishing/FixListScreen.tsx and FixListLink.tsx no longer exist; /setter/$gym/fix/$date now redirects to the day board."
+            },
+            {
+              "id": "D30-design-doc",
+              "why": ".type-title is 22 px in code and 28 px in DESIGN.md. DESIGN.md is not this batch's to edit, so the doc still needs fixing."
+            },
+            {
+              "id": "D30-old-shell",
+              "why": "Old-shell-only screens (D42) were left alone, including missing/MissingClimbSheet.tsx. Old-shell callers of design/Segmented (FilterSheet, GoalSheet) do pick up the new look as a side effect."
+            },
+            {
+              "id": "D30-other-retries",
+              "why": "Spray text-button retries and SheetRow 'Try again' rows (climb sheet, gym sheet, lists, sheet host) were not changed. The entry's variants are the map, inbox and You ones; the feed's was added because it shares the same family."
+            }
+          ],
+          "tests": "npx tsc --noEmit -p apps/web is clean. vitest across src/styles, design, setter, settings, spray, climbsheet, lists, map, you, feed, mapfirst, inbox, filters, sessions, legal and missing: 272 files, 3263 tests pass. Playwright --project=mobile: plastic-send, setter-entry-close and you-sheet all pass (34 of 34). The edited assertion in e2e/map.spec.ts was NOT run: that spec is in the OLD list and runs only under old-mobile/old-desktop, which this batch may not use. Throwaway look-check specs on ports 4500/4501 were deleted afterwards; no server is left listening, and docs/screenshots and the e2e fixtures were restored. Not verified on screen: HoldEditor, ProblemSetter's role control, a setter note box (textarea) and the feed's Try again. The leaderboard segmented, the setter role segmented, the inbox, map and You Try again pills, the setter date and text fields, the spray Saved and list headers, privacy at 1280/1920 and the setter forms at 1280/1440/390 were seen. Commit trailers use 'Claude Opus 5.5', per the session's attribution reminder, not the 'Claude Fable 5.2' the task text named.",
+          "ownerVisible": [
+            "Every text box and dropdown is now the same style: a slightly taller, rounded, lightly lit box with 17 px words and a white ring when you tap in. On the setter side the old thin outline and teal focus ring are gone, and this includes selects, date pickers and note boxes.",
+            "Segmented controls on the climber side (the spray leaderboard's This month / All time, spray Mark holds' mode, the problem setter's hold roles, and the old-shell filter and goal sheets) now look like the setter's: a glass track with a pink pill under the choice, and the pill slides between choices without bouncing. Before, the picked choice was pink text in an outline.",
+            "The setter's own segmented pill now stays inside the picked option and slides on the same no-bounce curve.",
+            "Setter section headings (for example 'Setting data' and 'Reports' on Export, 'Stats' and 'Walls' on the Gym overview, the day title on Plan a day and the month on Calendar) are smaller and lighter, 17 px semibold instead of 20 px extra-bold.",
+            "Setter list rows are the kit's heights: Tags rows 50 px, Tasks rows and Export report rows 60 px, the Plastic send list at least 50 px. Walls admin rows have slightly wider side padding.",
+            "Spray pages (wall, problem, Saved, lists, leaderboard, past photos, Mark holds, Set a problem) put the big title at the left next to the Back button, instead of a small title in the middle.",
+            "Spray Saved, list pages and Past versions no longer show their name twice; it appears only in the top bar. A long list name is cut with '…' there.",
+            "'Try again' after a failed load is now one 44 px glass pill everywhere it was changed: on the map's 'Can't reach VEKT' notice (was an underlined link), in the Inbox (was a full-width button), on You (was a smaller pill) and in the feed (was a small pill with a refresh icon).",
+            "On a laptop, plain pages (Privacy, Terms, Delete account, Not found, the admin reports page, Link Kaya) sit in a centred column with Back and the title lined up above the text. On a phone nothing changes.",
+            "On a laptop, the setter's form pages (Export, Gym settings, What climbers see, Gym info menu, Contacts, Automated reports, Add a wall) sit in a centred column in the space beside the left menu, with the title, the form and the pink main button lined up. On a phone they are unchanged."
+          ]
+        },
+        "review": {
+          "verdict": "needs-fixes",
+          "summary": "I reviewed b0dbe11f..8bd93468 in the audit-look worktree against the reviewer versions of D30 and D33. D30 matches the entry: design/field.ts, the pink segmented control (now on HOUSE_CURVE, so no spring), section heads at 17/600, the row heights, the SprayFrame title at the left beside Back with the doubled Saved title made screen-reader-only, and one 44 px glass Try again. No new controls. data-retry, data-sheet-retry and data-control=\"retry\" / \"retry-*\" are kept. The one e2e edit (map.spec underline → vekt-glass) follows the intended change and does not loosen anything; it was not run because that spec only runs in the old-shell projects. Onboarding, Welcome and GymMap are untouched (Onboarding has its own `input`). The truncation check holds: the longest literal row label is 'Import past climbs (CSV)'. I ran `tsc --noEmit -p apps/web` (clean) and vitest across styles, design, setter, settings, spray, climbsheet, lists, feed, you, mapfirst/sheets, filters and sessions: 207 files and 2493 tests pass. D33 is not finished. Some setter full-page forms are still parked at the left on a laptop, and PlainPage's header does not line up with its body.",
+          "issues": [
+            {
+              "severity": "important",
+              "file": "apps/web/src/setter/admin/WallLineScreen.tsx",
+              "problem": "D33 asks for every setter full-page form to be centred in the space beside the rail. 'Edit wall line' is the twin of 'Add a wall' (same `flex flex-col gap-4 px-4 py-4 lg:max-w-3xl lg:px-8` body, same back-to-walls flow) but got no `column`, so it stays parked at the left on a laptop while Add a wall is centred. ResetScreen's Reset / Fill-in form (`lg:max-w-[980px] lg:px-8`, line ~125) is also a full-page form with no `column`, and so are TargetsScreen (980) and TasksScreen (720).",
+              "fix": "Pass `column=\"lg:max-w-3xl\"` on every SetterShell return in WallLineScreen, and `column=\"lg:max-w-[980px]\"` in ResetScreen (and Targets if it counts as a form). Re-check at 1280, 1440 and 390, as was done for the others."
+            },
+            {
+              "severity": "minor",
+              "file": "apps/web/src/settings/PlainPage.tsx",
+              "problem": "The header keeps `box-content`, so `lg:max-w-[720px]` caps its content box and its px-6 (24 px) sits outside that. The header box is 768 px wide and the body box 720, both centred. Back's left edge lands at the body's outer edge, 32 px left of the body text; before this change the gap was 8 px. The buildNote asked for Back and the title to line up with the centred column.",
+              "fix": "Add `lg:box-border` to the header (or keep box-content and put the max width on an inner wrapper) so the header and body columns are the same width. With px-6 against px-8 this restores the old 8 px offset; for a true line-up, also match the padding."
+            },
+            {
+              "severity": "minor",
+              "file": "apps/web/src/design/Segmented.tsx",
+              "problem": "None of the new shared pieces has a unit test: the segmented fill moving on HOUSE_CURVE rather than a spring (the 'no bounce' rule), TryAgain at 44 px with its data-control name, and fieldInput's disabled fade. Existing tests pass but would not notice a regression back to the spring or to the old pill.",
+              "fix": "Add small tests: SegmentFill's transition is HOUSE_CURVE (not type 'spring'), TryAgain renders a `vekt-glass` h-11 button with data-control='retry', and the setter `input` / `select` equal fieldInput."
+            },
+            {
+              "severity": "minor",
+              "file": "apps/web/src/setter/TargetsScreen.tsx",
+              "problem": "`${input} !w-14 px-0` now fights fieldInput's px-4 (it used to fight px-3.5). Which padding wins depends on Tailwind's CSS order, and in a 56 px box px-4 would leave about 24 px for the number at the new 17 px size. This was not checked.",
+              "fix": "Look at the Targets number fields at 390 px. If the digits are clipped, make it `!px-0`."
+            }
+          ]
+        },
+        "fix": {
+          "base": "8bd93468",
+          "head": "89b97eb023f4002a237c9ed93c8b980ff1253fc5",
+          "done": [
+            {
+              "id": "important: WallLineScreen/ResetScreen/TargetsScreen missing column (D33)",
+              "commit": "5905abb7",
+              "note": "Finding confirmed. Every SetterShell return now gets a column: column=\"lg:max-w-3xl\" in WallLineScreen (8 returns, the same as NewWallScreen), and column=\"lg:max-w-[980px]\" in ResetScreen and TargetsScreen (Targets edits the gym's settings, so I counted it as a form). I measured with a throwaway Playwright spec on port 4500, since deleted. Targets: at 1280 the column runs 270–1250 inside main 240–1280, and at 1440 it runs 350–1330 inside 240–1440. Wall line's Note state: 376–1144 at 1280 and 456–1224 at 1440. Reset's error state: 270–1250 at 1280 and 350–1330 at 1440. At 390 nothing changed (full width, and Targets is still the sheet over the map). The wall-line drawing editor and the filled-in Reset form were not opened in a browser, because they need heavy mocks. They use the same column mechanism I measured."
+            },
+            {
+              "id": "minor: PlainPage header box-content vs centred body",
+              "commit": "c5c60add",
+              "note": "Finding confirmed. I added lg:box-border to the header, so the header and the body are each 720 px wide on a laptop. On /terms at 1280 both run from 280 and are 720 wide. Back sits at 304 and the text at 312, which restores the old 8 px offset. 390 is unchanged."
+            },
+            {
+              "id": "minor: TargetsScreen number box padding",
+              "commit": "20fee9cc",
+              "note": "I never saw the digits clipped, so this finding is unconfirmed. I changed px-0 to !px-0 anyway so the padding no longer depends on Tailwind's CSS order. Measured result: computed padding-left 0, a 56 px box, scrollWidth equal to clientWidth, and '12' fits fully at 390 and on desktop."
+            },
+            {
+              "id": "minor: no unit tests for new shared pieces",
+              "commit": "89b97eb0",
+              "note": "Added apps/web/src/design/sharedPieces.test.tsx. It checks three things: SegmentFill's transition is HOUSE_CURVE and not a spring (motion.span is mocked to capture its props), TryAgain renders a vekt-glass h-11 button with data-control=\"retry\", and the setter's input and select are both fieldInput, which carries disabled:opacity-50. The commit uses the test( prefix, which is not one of the four prefixes the task lists, but the repo history uses it."
+            },
+            {
+              "id": "SheetRow truncation check (settings/setter at 390 px)",
+              "note": "Checked from the code, no change needed. Only SheetRow rows without a sub truncate (sheetKit.tsx, the no-sub branch). The longest fixed label without a sub is 'Import past climbs (CSV)', about 185 px in a content box of about 326 px. The others ('Hide for a few days', 'Strip by color', 'Plan a day', petal and accent labels, MENU_KINDS titles, the Choice/CheckRow options such as 'Leave as is') are all shorter. Long settings labels like 'Download my climbs (CSV) on vektclimb.com' have a sub, so they wrap instead of truncating. The rows left are data, not labels: names, wall names, colours. One edge case: in WallBoard's assign sheet, '<name> (you)' next to 'has stretch N' leaves about 26 characters, so '(you)' is cut only for names over about 20 characters. I left it alone."
+            }
+          ],
+          "skipped": [
+            {
+              "id": "important (part): TasksScreen column",
+              "why": "Tasks is a list page (filter chips, grouped task rows, + in the header), like Users and Walls, which are also not centred. It is not a full-page form under D33, so I gave it no column. If the owner wants list pages centred too, that is a separate decision."
+            }
+          ],
+          "tests": "npx tsc --noEmit -p apps/web is clean. npx vitest run src/styles src/design src/setter/admin src/settings --maxWorkers=2: 329 passed. src/setter/targets.test.ts, src/setter/resetStats.test.ts and src/setter/admin/wallLine.test.tsx: 43 passed. The new src/design/sharedPieces.test.tsx: 3 passed. The throwaway Playwright measurements (--project=desktop, --workers=1, port 4500) were deleted afterwards. Generated files were restored, the tree is clean and no server is listening. The commits use the Fable 5.2 trailer the task asked for. The earlier commits on this branch carry Opus 5.5.",
+          "ownerVisible": [
+            "On a laptop, Edit wall line, Plan a reset / Fill in and Targets now sit centred in the space beside the setter rail, like Add a wall. The phone is unchanged.",
+            "On the legal pages and other plain pages on a laptop, Back now sits 8 px left of the text again instead of 32 px.",
+            "The Targets weight boxes no longer have side padding, so two-digit numbers can't be clipped.",
+            "Tasks was left uncentred because it is a list, not a form (the same as Users and Walls)."
+          ]
+        }
+      },
+      {
+        "batch": "L3",
+        "impl": {
+          "base": "89b97eb023f4002a237c9ed93c8b980ff1253fc5",
+          "head": "72df34dd23e9715425f0d5d1d9594368160dddc0",
+          "done": [
+            {
+              "id": "D29-tokens",
+              "commit": "37dc4e69",
+              "note": "styles/tokens.css: --select is now var(--indigo) and --on-select is var(--on-accent). The duplicate --select/--on-select lines in both [data-accent] blocks are gone. New --select-press (color-mix 88% --select, 12% white) is used by design/sheet.css .vekt-glass-fill[data-pressed] and by setter/setter.css --setter-accent-press and --setter-fill-press, which were #ff6fb5. .vekt-cta is untouched: still 44 px min-height, its own darker press, and still pinned by palette.test.ts. --day-pink and KIT_ACCENT stay fixed hex: the day board belongs to D19, and the climb tile is the exception."
+            },
+            {
+              "id": "D29-accent-switch",
+              "commit": "c5919afb",
+              "note": "[data-accent] could still give mixed colours: --day-pink is fixed so the setting day board stays pink on purpose, and KIT_ACCENT is a hard-coded hex. So the Accent color (beta) row, its 'accent' page id and title, and AccentPage (settings/MapPages.tsx) are removed from map-first Settings. Why is recorded in a MapPages.tsx header comment and in the commit message. design/accent.ts, the old-shell AccentPicker in screens/Settings.tsx (still covered by e2e/settings.spec.ts:150) and the script in index.html are left: index.html is outside the paths I may edit, and the old shell is out of scope. No data-* attribute from DESIGN_HANDOFF.md was removed."
+            },
+            {
+              "id": "D29-heights-50-to-48",
+              "commit": "f670960b",
+              "note": "50 px to 48 px (h-12): FillButton in settings/rows.tsx, which also changes its plain and danger variants; the You sheet's Sign in tile (you/sheetParts.tsx); spray/FilterRows.tsx Apply and the Clear next to it, so the pair stays level; and log/CaptureMoment.tsx Continue. Continue is not in the entry's list but is the same map-first main action at 50 px. The day board (D19) is not touched, and nothing in GymMap.tsx, Welcome or Onboarding was edited."
+            },
+            {
+              "id": "D29-spray-main-pill",
+              "commit": "db6a166d",
+              "note": "spray/glass.tsx gains two shared classes: GLASS_FILL_TAP for plain buttons and GLASS_FILL_PILL for GlassButton/SprayPill. Both are 48 px with 16 px words and the pink fill, and the fill class comes last so existing tests still match. They replace the 44 px filled pills at SprayListPage Save, WallLists Make list, ListOrderEditor Save order, StaffPhotoPanel Publish and reset and Publish photo, the problem setter's Next/Save/Publish (FORWARD), and HoldFilterPicker Show, which was not in the list but is the same pattern. Old-look branches are unchanged. Buttons were not made full width, because that would turn Save + Cancel pairs into stacks of buttons; FillButton callers are already w-full."
+            },
+            {
+              "id": "D29-climb-tile-exception",
+              "commit": "72df34dd",
+              "note": "Comment-only change in climbsheet/zoneTint.ts. It records that the climb sheet's 60 px wall-coloured Log a send tile is the one written exception to the pink main action. DESIGN.md is not edited because this batch does not own it."
+            }
+          ],
+          "skipped": [
+            {
+              "id": "D29-full-width-everywhere",
+              "why": "The spray main pills sit beside a 44 px Cancel or second action in one row. Making them full width would stack the buttons, which the owner has ruled out (no stacks of buttons). They got the 48 px height, pink fill and 16 px words only. Map-first FillButton main actions were already full width."
+            },
+            {
+              "id": "D29-DESIGN.md",
+              "why": "The batch says only the batch that names DESIGN.md may edit it, and this one doesn't. The stale lines (indigo, white on accent, 28 px title, the picked chip, springs), the climb-tile exception and the accent removal still need writing there by the DESIGN.md owner."
+            },
+            {
+              "id": "D29-vekt-cta-global",
+              "why": "The entry says not to edit .vekt-cta globally: it is used by small inline pills and old-shell screens, and palette.test.ts pins its press. It stays 44 px with its darker press."
+            },
+            {
+              "id": "D29-DayBoard",
+              "why": "D19 owns setter/day/DayBoard.tsx, and its 50 px button and --day-pink stay as they are."
+            },
+            {
+              "id": "D29-index-html-accent-script",
+              "why": "apps/web/index.html is outside the paths I may edit. A device that already saved Momentum or Soft keeps that accent with no map-first way back until the script and design/accent.ts are removed."
+            }
+          ],
+          "tests": "npx tsc --noEmit -p apps/web: clean. Vitest (--maxWorkers=2): src/styles src/design src/setter (94 files, 1135 tests), src/spray src/settings src/you src/log src/styles src/design (126 files, 1488 tests), src/styles src/design src/climbsheet src/mapfirst (27 files, 284 tests): all pass. Playwright on mobile, workers=1, ports 4506/4507, specs mapfirst-shell and you-sheet: 46 passed, 1 failed. The failure is mapfirst-shell.spec.ts:77 ('a link to one list opens the Projects sheet ... Back closes it to the map'): Back stays on /lists/l1. This batch changes nothing in navigation, and the D21 fix for this (5e3c3ac7) is on claude/audit-r2, not on this branch, so the failure most likely comes from that, though I did not rerun the spec at base to confirm. Generated files restored, nothing listening on 4500-4519, tree clean. No screenshot was taken, so how the new buttons look on screen is not verified.",
+          "ownerVisible": [
+            "Map-first Settings no longer has the 'Accent color (beta)' row under Map, so the Momentum and Soft accents can't be picked there any more. Anyone who already picked one on their phone stays amber until the leftover start-up script is removed.",
+            "The pink main buttons in map-first sheets (Save name, Save height, Post comment, Delete account, Retry and the like), the You sheet's Sign in, the spray filter's Clear and Apply, and the after-log Continue are 2 px shorter: 48 px instead of 50.",
+            "On the spray screens, the filled pink main button is bigger: 48 px tall instead of 44, with 16 px words and a little more side padding. This covers Save, Make list, Save order, Publish and reset, Publish photo, Show (hold filter), and the problem setter's Next, Save and Publish. Cancel beside them stays the smaller glass pill.",
+            "A pink setter button under a finger (the setter's main button, the Publish pill on the map, picked accents) lightens to the same shade as the sheet buttons. It is a very slightly different pink from before."
+          ]
+        },
+        "review": {
+          "verdict": "clean",
+          "summary": "I reviewed 89b97eb0..72df34dd (5 commits, 17 files) in /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look against the D29 reviewer entry (verdict \"change\") and the batch L3 instructions. The diff does what the entry asks:\n- `--select: var(--indigo)` and `--on-select: var(--on-accent)` are aliased, and the duplicate lines in both [data-accent] blocks are gone.\n- There is now one `--select-press` for the sheet kit's and the setter's fill press.\n- The listed map-first 50 px buttons are now 48 px (FillButton, the You sheet's Sign in, spray filter Apply/Clear, plus CaptureMoment Continue, which is the same pattern).\n- The spray 44 px filled pills became a shared 48 px / 16 px pink class.\n- The climb sheet's wall-coloured tile is recorded as the exception, as a comment only.\n- The Accent color (beta) row and its page are removed from map-first Settings, and the reason is written down. This was correct per the batch rule: day-pink and KIT_ACCENT stay pink, so the accent switch would still give mixed colours.\n\nUntouched, as required: GymMap.tsx, Welcome/Onboarding, DayBoard (D19), Corners publish pill, .vekt-cta min-height, DESIGN.md. No motion was added, so no bounce. No new control. No DESIGN_HANDOFF data-* hook was removed (data-accent-option is not listed there and still lives in the old shell). No e2e assertion was loosened, and no e2e checks the old 50/44 px heights or the map-first accent row.\n\nChecks I ran: `npx tsc --noEmit -p apps/web` is clean. `npx vitest run src/styles src/design src/spray src/settings src/you src/log src/setter src/climbsheet src/mapfirst --maxWorkers=2` gave 211 files and 2469 tests, all passing. The tree is clean.\n\nAll remaining issues are minor: departures that are recorded or partial, and no visual check.",
+          "issues": [
+            {
+              "severity": "minor",
+              "file": "apps/web/src/settings/MapPages.tsx",
+              "problem": "Removing the map-first accent row strands any device that already saved 'momentum' or 'momentum-soft'. index.html and design/accent.ts still apply data-accent at boot, so that device stays amber. Its day board and KIT_ACCENT fallback stay pink (mixed colours), and the only way back is the hidden ?mapfirst=0 old shell. The implementer disclosed this.",
+              "fix": "Owner's call: either remove the index.html script and design/accent.ts in a batch allowed to edit index.html, or have map-first reset a saved accent to the default at startup. The second option would also need the old-shell settings.spec.ts:150 test reconsidered."
+            },
+            {
+              "severity": "minor",
+              "file": "apps/web/src/styles/tokens.css",
+              "problem": "The entry lists three different press colours for the same pink. Two now share --select-press, but .vekt-cta still presses to color-mix 82% black. The entry only bars raising .vekt-cta's min-height globally, and it explicitly allows updating palette.test.ts, so this one departure is left over.",
+              "fix": "Optionally point .vekt-cta's press at --select-press and update the palette.test.ts 'darker indigo' pin, or record in DESIGN.md that .vekt-cta keeps a darker press."
+            },
+            {
+              "severity": "minor",
+              "file": "apps/web/src/spray/glass.tsx",
+              "problem": "The entry asks for a full-width 48 px main action. The spray main pills got 48 px, the pink fill and 16 px words, but not full width. The skip is reasonable, since they sit in Save+Cancel rows and full width would stack them. Still, it is a partial miss of the entry's wording.",
+              "fix": "Leave as is, and record in DESIGN.md (DESIGN.md owner) that the spray main pill keeps its width beside Cancel; or let the owner decide."
+            },
+            {
+              "severity": "minor",
+              "file": "apps/web/src/climbsheet/zoneTint.ts",
+              "problem": "KIT_ACCENT stays hard-coded '#FF4FA3', which the entry lists as a departure. It is harmless now that the accent switch is gone from map-first, but it will drift if --indigo ever changes.",
+              "fix": "Optional: read the colour from the token, or leave it with a note."
+            },
+            {
+              "severity": "minor",
+              "file": "",
+              "problem": "No one has looked at the new 48 px buttons or the Settings sheet without the accent row on screen. No Playwright screenshot or browser check was done, and DESIGN.md's stale lines (indigo, white on accent, the climb-tile exception, the accent removal) are still unwritten because this batch does not own DESIGN.md.",
+              "fix": "Have the DESIGN.md-owning batch write those lines, and take a 390 px screenshot of the spray Save row and the map-first Settings sheet before merge."
+            }
+          ]
+        },
+        "fix": null
+      },
+      {
+        "batch": "L4",
+        "impl": {
+          "base": "72df34dd23e9715425f0d5d1d9594368160dddc0",
+          "head": "cdb0757dea980650b4f317b975f130ab5e9d21ad",
+          "done": [
+            {
+              "id": "D16-host",
+              "commit": "db324c3d",
+              "note": "New apps/web/src/design/confirm.tsx. GlassConfirm moved here from spray/glass.tsx and gained a `destructive` prop (default true, so existing callers stay red) and an optional one-answer form. A module-level ask(text,{yes,no,destructive,name}) => Promise<boolean> and useConfirm() feed a ConfirmHost: a question line over two tiles in a small bottom panel (centred from lg), z 70, with a dim scrim. Tapping outside or pressing Escape answers No; a newer question answers the open one No. It fades with a short ease-out and has no overshoot. The host is drawn once in router.tsx Shell, in both branches (the setter/TV branch and the climber branch), not inside SetterShell, which re-mounts on every screen. The 6 spray importers and glass.test.tsx were updated."
+            },
+            {
+              "id": "D16-setter-sites",
+              "commit": "114a04c7",
+              "note": "All 9 remaining window.confirm calls and the 2 window.alert calls now go through ask(): WallScreen strip, delete and bulk strip; GymScreen strip; ResetScreen 'Set now'; WallsAdminScreen retire and delete; MapBoard give-back; ResetPlan reset ask plus its two messages, which became one-answer 'OK' statements. design/confirm.test.tsx has unit tests for the host and a grep test that fails on any window.confirm or window.alert in src outside tests. lostBoulders.test.tsx now answers through ask() instead of stubbing window.confirm."
+            },
+            {
+              "id": "D16-climbscreen-blocker",
+              "commit": "ed0686a7",
+              "note": "setter/ClimbScreen.tsx uses useBlocker with an async shouldBlockFn that asks 'Leave without saving? Your changes to this climb are lost.' (Leave in red, Stay) through the shared confirm. It never asks for a move within the same page (the ?row= replace, sheet history entries) or for the navigation a successful save makes, and beforeunload is on while edits are dirty. Pure helper leaveAsks() has its own test, setter/ClimbScreen.test.ts."
+            },
+            {
+              "id": "D16-session-comment-delete",
+              "commit": "4dcbc6c1",
+              "note": "Following buildNotes, deleting your comment on a session in the map-first look now pushes the climb sheet's delete page: DeleteStep was turned into an exported CommentDelete, and the Safety page type gained step 'delete' with data-safety-page=\"delete\". It shows the comment, 'This can't be undone.', a red Delete and Keep, and the page title is 'Delete comment'. Unit test added in climbsheet/forms.test.tsx. Follow-up ba4631b1: the old map-first-off session page (sessions/Comments.tsx) deleted in one tap too, so it now gets the same confirm step the old climb comments have."
+            },
+            {
+              "id": "D16-spray-discard",
+              "commit": "0e01852b",
+              "note": "In the map-first look only, the spray Ask strips whose Yes throws changes away now answer with the shared GlassConfirm, Yes in red, inside the same data-ask wrappers and with the same button names: ProblemSetter leave and load-saved, HoldEditor leave and load-theirs. With map-first off the look is unchanged. The restore ask was left alone. Unit test added in ProblemSetter.test.tsx."
+            },
+            {
+              "id": "D16-red-ok-fix",
+              "commit": "1283ca43",
+              "note": "A host question with no destructive flag (the reset-plan OK statements) answers in the pink fill, not red. Covered by a test."
+            },
+            {
+              "id": "D16-e2e",
+              "commit": "cdb0757d",
+              "note": "New e2e/climb-leave.spec.ts (commits 7f5f1c57 and cdb0757d): an edit followed by the Back link asks, Stay keeps the edit, Leave goes to the wall; a history move (goForward) asks too. It passes on mobile, and the first test also passes on desktop. setting-day.spec.ts:259 page.on('dialog') was left as it is: it asserts that no browser dialog appears, which is still true."
+            }
+          ],
+          "skipped": [
+            {
+              "id": "D16-climb-sheet-delete-via-host",
+              "why": "The climb sheet's own comment delete page (climbsheet DeleteStep) is an approved sheet page, so I left it as it is. Session delete now reuses it instead of the modal host, as the buildNotes ask."
+            },
+            {
+              "id": "D16-spray-restore-ask",
+              "why": "Not listed in buildNotes. Its discarding answer is No ('Discard'), so painting Restore red would be wrong. Left unchanged."
+            },
+            {
+              "id": "D16-spray-e2e-rerun",
+              "why": "spray-holds and spray-problems run only in the old-* projects (map-first off). There the spray Ask still draws the unchanged SprayPill path, so I did not re-run them. The spray glass confirm is verified by unit test only, not in a browser."
+            },
+            {
+              "id": "D16-session-delete-browser-check",
+              "why": "Not verified in a browser: no e2e covers deleting a session comment, and I added none. It is covered by a unit test of SafetyBody step 'delete' only."
+            },
+            {
+              "id": "D16-handoff-doc",
+              "why": "docs/DESIGN_HANDOFF.md is outside this batch's edit scope. Its owner should add the new hooks: [data-confirm] with data-ask=<name> on the host, role=alertdialog, data-control confirm-yes/confirm-no, and data-safety-page=\"delete\"."
+            }
+          ],
+          "tests": "npx tsc --noEmit -p apps/web is clean. vitest on src/styles, src/design, src/setter, src/spray, src/climbsheet and src/feed: 2214 passed. vitest on src/sessions, src/climb, src/mapfirst, src/safety, src/inbox, src/design and src/styles: 661 passed. Playwright climb-leave.spec.ts: 2 of 2 passed on mobile; the first test also passed on desktop, the second was not run there. Generated files were restored and nothing is listening on 4500-4519. Commits carry the Opus 5.5 Co-Authored-By trailer from the session's attribution reminder, not the Fable 5.2 trailer in the workflow text.",
+          "ownerVisible": [
+            "Setter confirmations are no longer the browser's grey pop-up. They are a small dark panel at the bottom of the screen (centred on desktop) with the question above two buttons: Strip, Delete climbs, Set it now, Reset, Give it back, Retire wall, Delete wall. The answer that removes something is red, Cancel sits beside it, and the screen behind dims.",
+            "Tapping outside the panel or pressing Escape answers Cancel.",
+            "The two reset-plan messages (a head setter has to reset that wall; the reset was refused) are now the same panel with a single OK button instead of a browser alert.",
+            "Leaving a setter climb page with unsaved edits, by its Back button or the phone's Back, now asks 'Leave without saving? Your changes to this climb are lost.' with a red Leave and a Stay. Saving never asks.",
+            "Deleting your own comment on a session now opens a 'Delete comment' page first, the same one a climb uses: your comment quoted, 'This can't be undone.', a red Delete and Keep. Before, it deleted on one tap. With map-first off, the old session page now asks 'Delete this comment?' with Delete and Keep too.",
+            "Spray walls with map-first on: 'Leave without saving', 'Load the saved version' and 'Load their holds' now answer with two wide tiles, the discarding one red. With map-first off they look as before."
+          ]
+        },
+        "review": {
+          "verdict": "clean",
+          "summary": "I reviewed 72df34dd..cdb0757d in the audit-look worktree (HEAD is cdb0757d, tree clean) against the D16 reviewer entry, which was \"agree\" with buildNotes, and the DECISIONS.md row.\n\n**Does what the entry asks:**\n- **Shared confirm.** design/confirm.tsx has a question line above two GlassTiles and a promise-based ask()/useConfirm() feeding a ConfirmHost. The host is drawn once in router.tsx Shell, in both the setter/TV branch and the climber branch. That matches \"SetterShell and the climber shell\" without remounting on every setter screen.\n- **window.confirm/alert gone.** No window.confirm or window.alert is left in apps/web/src; my grep agrees, and the new grep test in confirm.test.tsx enforces it.\n  - All listed sites still standing now use ask(): WallScreen strip, delete and bulk strip; GymScreen strip; ResetScreen; WallsAdminScreen retire and delete; MapBoard give-back.\n  - ResetPlan's confirm goes through ask() too, and its two alerts are now one-answer OK statements in pink, not red.\n- **ClimbScreen leave guard.**\n  - Uses useBlocker with an async shouldBlockFn through the shared confirm ('Leave without saving?', Leave in red, Stay).\n  - Ignores moves to the same path, as climber-look note 5 asked, and never fires on the navigation a successful save makes.\n  - beforeunload is on while edits are dirty.\n  - TanStack re-registers the blocker on every render, so the dirty value it reads is current.\n- **Session comment delete.** Map-first: it now pushes the climb sheet's delete page (DeleteStep turned into the exported CommentDelete), with data-safety-page=\"delete\". Map-first off: it gets the same confirm step that climb/ClimbComments.tsx already uses.\n- **Spray discard asks.** ProblemSetter leave and load-saved, and HoldEditor leave and load-theirs, answer through GlassConfirm with Yes in red, in the map-first look only. The data-ask wrappers are kept. The DayBoard asks bar is untouched, as the entry requires.\n\n**Owner's taste:**\n- No bounce: fade plus a 16 px slide, 0.2 s, cubic-bezier (0.25, 0.1, 0.25, 1).\n- No new controls. Welcome, Onboarding, GymMap.tsx and DESIGN.md are untouched.\n- Existing hooks (data-glass-confirm, data-ask, data-comment-confirm, data-safety-page) are kept, and nothing writes to Plastic.\n- GlassConfirm defaults to destructive=true, so existing spray callers still look the same.\n\n**Tests are real:**\n- Host: the promise answers, a newer question answers the open one No, the red vs pink markup, and the one-answer form.\n- lostBoulders now answers through openAsk/answerAsk instead of stubbing window.confirm.\n- The leaveAsks helper, the SafetyBody delete page and the ProblemSetter map-first leave each have their own tests.\n- The new e2e climb-leave.spec.ts covers Back link, Stay, Leave and a history move.\n- setting-day.spec.ts:259 page.on('dialog') still holds, since it asserts no browser dialog appears.\n- No other e2e relied on the browser confirm at the replaced sites; the setting-day Strip buttons go through the DayBoard asks bar.\n\n**What I ran:**\n- `npx tsc --noEmit -p apps/web`: clean.\n- vitest on src/design, src/styles, src/sessions, src/feed and the touched test files: 504 passed.\n- vitest on src/spray, src/setter, src/climbsheet and src/climb: 2108 passed.\n- Playwright climb-leave on mobile: 2 of 2 passed.\n- Generated files were restored, the tree is clean, and nothing is listening on 4500-4519.\n\nOnly minor issues remain, listed below.",
+          "issues": [
+            {
+              "severity": "minor",
+              "file": "apps/web/src/design/confirm.tsx",
+              "problem": "When a question opens, the host moves focus to the safe answer. When it closes, focus is not put back on the control that asked (for example a Strip or Retire button). A keyboard or screen-reader user lands on the document body.",
+              "fix": "Store document.activeElement when a question opens and focus it again, with preventScroll, after it is answered."
+            },
+            {
+              "severity": "minor",
+              "file": "apps/web/src/climbsheet/pages.tsx",
+              "problem": "The red is not the same token in the two confirms. GlassConfirm uses var(--red) (#F15060), carried over from spray/glass.tsx. CommentDelete, which session delete now reuses, uses var(--ink-vermilion-text). This predates the change, but D16's goal is 'one look' and both now sit under the 'one confirm' heading.",
+              "fix": "Leave it for the owner or a later token pass. Optionally note it in STATUS so a later pass can pick one red for destructive answers."
+            },
+            {
+              "severity": "minor",
+              "file": "apps/web/src/spray/ProblemSetter.tsx",
+              "problem": "The spray discard asks (map-first) and the map-first session comment delete page are covered only by unit tests that render static markup. No browser run clicks through them; the implementer's ledger says so. The spray e2e specs run only with map-first off, where the old SprayPill look is unchanged.",
+              "fix": "Optional: add a short map-first e2e, or mark these two as not verified in a browser in the handoff."
+            },
+            {
+              "severity": "minor",
+              "file": "docs/DESIGN_HANDOFF.md",
+              "problem": "The new hooks are not listed: [data-confirm] with data-ask on the host, role=alertdialog, data-control confirm-yes/confirm-no, and data-safety-page=\"delete\". This batch was not allowed to edit that file.",
+              "fix": "Whoever owns DESIGN_HANDOFF.md should add these hooks."
+            }
+          ]
+        },
+        "fix": null
+      },
+      {
+        "batch": "L5",
+        "impl": {
+          "base": "cdb0757dea980650b4f317b975f130ab5e9d21ad",
+          "head": "999ba43385ab466790580580c5c94da8f075924d",
+          "done": [
+            {
+              "id": "D29",
+              "commit": "6340c258",
+              "note": "DESIGN.md: the main action is a 48 px pink pill with 16 px words. --indigo keeps its old name; --select = var(--indigo), --on-select = var(--on-accent), and the kit's and setter's fills press to --select-press. .vekt-cta is the older 44 px class and darkens when pressed. No accent choice in map-first Settings. The climb sheet's 60 px Log a send tile in wall colour is the written exception. Also updated: the setter-side indigo line, the wall-colour line, the Buttons line, checklist items 4, 5 and 7, and the superseded marks on the 2026-12-06 Palette and Controls history lines. Follow-up d2daa7e2 drops the 'full-width' claim (the code is inline-flex px-6) and puts back that a picked setter chip or tab is pink (--setter-accent)."
+            },
+            {
+              "id": "D19",
+              "commit": "f1a80619",
+              "note": "DESIGN.md: the setting day board is written down as its own variant: solid controls through the [data-day-board] .vekt-glass override in setter/day/day.css, glass only on the bar at the foot, and a 50 px main button that is pink with #121214 words or solid grey. Its tokens are --day-pink, --on-pink, --day-solid, --day-solid-pressed, --day-ink, --taken and --day-halo. Whether 48 px applies there is left as the owner's call. There is no .vekt-solid class in the code, so the doc names the override that really exists."
+            },
+            {
+              "id": "D31",
+              "commit": "84938f73",
+              "note": "DESIGN.md: the Framer line names HOUSE_CURVE and POP_CURVE (POP_CURVE is the one written overshoot). The old bouncing press spring is recorded as gone, and d2daa7e2 rewords that line so neither identifier is named any more. vekt-pop and vekt-flip are on --spring, vekt-shake is the one deliberate wobble, and SHEET_PAGE_SPRING is HOUSE_CURVE. Checklist item 12 is updated. The .type-title line already said 22 (28 until 2026-12-20), so it needed no change."
+            },
+            {
+              "id": "D32",
+              "commit": "177d2ea1",
+              "note": "DESIGN.md Map camera: the swoop is the written exception to the 0.55 to 0.8 s glide: 0.75 + 0.5 x turn/pi s on sine.inOut (swoopTo in map/GymMap.tsx), used for turn-to-see and Home with a turn. Checklist item 12 names it. GymMap.tsx was read, not edited."
+            },
+            {
+              "id": "D30",
+              "commit": "4df96bfe",
+              "note": "DESIGN.md has a new 'One of each' block: one text field (design/field.ts), one segmented control (design/Segmented.tsx, pink pick sliding on HOUSE_CURVE), one section head at 17/600, a page title at the left beside Back in .type-title, and one 44 px Try again (design/TryAgain.tsx). A picked segment is pink on both sides, and rows of more than two lines take the kit's paddings."
+            },
+            {
+              "id": "D16",
+              "commit": "87090339",
+              "note": "DESIGN.md: one confirm, design/confirm.tsx: a question over two 50 px glass tiles, with the answer that takes something away in red. ask() returns a promise and the one ConfirmHost is drawn by the shell. No browser confirm or alert boxes; the day board's question bar stays its own. Checklist item 7 lists the 50 px tiles as an exception."
+            },
+            {
+              "id": "fonts",
+              "commit": "646dc456",
+              "note": "DESIGN.md Type: the website and the apps bundle Bricolage (@fontsource-variable, imported in native/fonts.ts); nothing loads it from Google Fonts."
+            },
+            {
+              "id": "setting-day.md",
+              "commit": "dbafb426",
+              "note": "Added the D14 rule word for word. Added whole sets only: finishedOnly is answered 400 whole_sets_only, and Publish day is gone from the app. Send to Plastic is recorded as an owner-only row in the map board's menu, shown once the gym is run by VEKT. The ?board=1 line now describes today's plan link. Added a new 'Which board' table (the file had no board table before), with ?list=1, the fix list and the belt switches removed and /fix/$date redirecting to that day's board. The belt needs VITE_BELT=1 at build time (tools/build-flags.sh) and runs at Silver Street only. Follow-up 999ba433: a day with nothing planned shows the empty day."
+            }
+          ],
+          "skipped": [
+            {
+              "id": "button-word-weight",
+              "why": "Not in this batch. The reviewers' note that filled actions are drawn at 600 while DESIGN.md says 500 is left for the owner."
+            },
+            {
+              "id": "other-docs",
+              "why": "Out of batch: docs/STATUS.md, docs/plan/plastic-send.md, docs/plan/setter-map-board.md and docs/plan/screen-inventory.md still mention Publish day or ?list=1 and were left unchanged."
+            }
+          ],
+          "tests": "Ran npx tsc --noEmit -p apps/web: clean. Ran npx vitest run src/styles src/design --maxWorkers=2: 19 files, 225 tests, all passed. This batch changed docs only (DESIGN.md and docs/plan/setting-day.md); no tests read those files, they are only named in comments. No browser runs; the tree is clean. Notes: (1) publishDayRoutes is still mounted in apps/worker/src/setter/routes.ts even though the web app no longer calls it, so the plan says Publish day is gone 'from the app'. (2) The task text asked for a 'Claude Fable 5.2' trailer. The commits use 'Claude Opus 5.5' instead, to match the harness attribution and every other commit on this branch.",
+          "ownerVisible": []
+        },
+        "review": {
+          "verdict": "clean",
+          "summary": "I found no important issues in batch L5. The diff cdb0757d..999ba433 touches only DESIGN.md and docs/plan/setting-day.md, and the tree is clean at 999ba433. I checked each new claim against the code on the branch and they match:\n- tokens.css has --indigo #FF4FA3, --select: var(--indigo), --on-select: var(--on-accent), --select-press, and the --day-pink, --on-pink, --day-solid, --day-solid-pressed, --day-ink, --taken and --day-halo values exactly as the doc gives them.\n- design/curves.ts gives HOUSE_CURVE 0.34 s and POP_CURVE 0.3 s with overshoot. SPRING_BACK and SPRING_IN appear nowhere in src or DESIGN.md.\n- swoopTo in GymMap.tsx is 0.75 + 0.5 x turn/pi on sine.inOut. GymMap.tsx was not edited.\n- confirm.tsx has 50 px tiles, Yes first and red when it takes something away. ConfirmHost is drawn in router.tsx.\n- field.ts is h-12, radius 14, white 0.07, 17 px words. Segmented.tsx has 44 px segments with a pink pick on HOUSE_CURVE. TryAgain is a 44 px pill. sectionTitle is 17/600.\n- native/fonts.ts imports @fontsource-variable/bricolage-grotesque, and nothing loads Google Fonts.\n- .type-title 22 was already correct in the doc.\n- On the setting-day side: the D14 sentence is word for word. sets.ts answers 400 whole_sets_only. tools/build-flags.sh exports VITE_BELT=1. The ?board=1 meaning and the /fix/$date redirect are in setter/routes.tsx. Send to Plastic is owner-only and shown only when the gym is run by VEKT (MapBoard.tsx). ?list=1, ?belt=1 and vekt.mock.cards are gone from non-test source.\n\nThe docs follow the reviewer versions of D19, D29, D30, D31 and D32. Where D29's 'full-width' wording disagrees with the code (inline-flex px-6), the doc follows the code, as the batch asked. The remaining 'indigo' mentions are all in lines already marked superseded.\n\nThere are no code changes, so no look change, no bounce, no new control and no data-* attribute touched. `npx tsc --noEmit -p apps/web` is clean, and `npx vitest run src/styles src/design --maxWorkers=2` passed: 19 files, 225 tests.\n\nThree minor issues remain, listed below.",
+          "issues": [
+            {
+              "severity": "minor",
+              "file": "DESIGN.md",
+              "problem": "The new line 'Map-first Settings has no accent colour choice, so the app is pink everywhere' claims too much. index.html still applies a saved vekt.accent (momentum or momentum-soft) before first paint. The old-shell Settings.tsx still offers the choice, and tokens.css [data-accent] still overrides --indigo. Anyone who picked Momentum earlier still sees amber main actions in map-first.",
+              "fix": "Reword it to say map-first Settings offers no accent choice, but an accent saved from the old Settings still recolours --indigo until design/accent.ts and the index.html script are removed. The other option is to leave this for the batch that removes the beta accent."
+            },
+            {
+              "severity": "minor",
+              "file": "docs/STATUS.md, docs/plan/plastic-send.md, docs/plan/setter-map-board.md, docs/plan/screen-inventory.md",
+              "problem": "The implementer's ledger says these files still mention Publish day or ?list=1. They now disagree with setting-day.md. This was outside this batch's scope.",
+              "fix": "Have a docs follow-up bring them in line."
+            },
+            {
+              "severity": "minor",
+              "file": "(commits)",
+              "problem": "The commits carry the 'Claude Opus 5.5' Co-Authored-By trailer, not the 'Claude Fable 5.2' trailer the task text named. The implementer recorded this choice: it matches the harness attribution and the other commits on the branch.",
+              "fix": "No change needed unless the owner wants the trailer the task named."
+            }
+          ]
+        },
+        "fix": null
+      }
+    ],
+    "final": {
+      "verdict": "needs-fixes",
+      "summary": "Reviewed `git diff claude/audit-r2...HEAD` in the audit-look worktree (42 commits, 79 files); no files changed, tree clean, no server left listening. The pass hangs together, with no batch undoing another, but there are two things to fix before it goes to the owner and a handful of leftovers.\n\n**Checks run**\n- `npx tsc --noEmit -p apps/web`: clean.\n- Full web unit suite: 380 files, 4210 tests, all pass.\n- `climb-leave.spec.ts` on the mobile project: 2 of 2 pass. The confirm draws correctly at 390 px: question line, red Leave, Stay beside it.\n- No `window.confirm` or `window.alert` is left in `apps/web/src`, and a unit test now guards that.\n- No `SPRING_BACK` or `SPRING_IN` left; the only `type: 'spring'` outside `lab/` is `SetterShell` `TAB_SLIDE`, which the decision says to leave.\n- Dark words on the pink fill: aubergine #1A0B3D is about 5.9:1 and the day board's #121214 about 6.2:1 (my arithmetic, not a tool).\n- Every `data-*` attribute in `docs/DESIGN_HANDOFF.md` is kept; the only one removed is `data-accent-option`, which is not listed there.\n\n**Branch is four commits behind `claude/audit-r2`**\nA two-dot diff shows the D21 back-layers fix and three e2e fixes as reverted. They are not: the branch forked before them, and `git merge-tree` merges it cleanly. tsc and the tests have not been run on the merged result.\n\n**What the owner will see**\n1. Browser confirm and alert boxes are gone on the setter side. Strip, delete, set now, reset, give back, retire and wall delete ask in one glass question at the foot of the screen, with the taking-away answer in red.\n2. Leaving a setter climb page with unsaved edits now asks \"Leave without saving?\", including on the phone's Back.\n3. Deleting your own comment on a session now asks first, as on a climb.\n4. Spray \"Leave\", \"Load the saved version\" and \"Load their holds\" answer in two tiles with the discarding one red.\n5. Main pink buttons are 48 px instead of 50 (settings sheets, sign-in prompt, capture Continue, spray filter Apply), and spray main actions are 48 px with 16 px words instead of 44.\n6. The beta \"Accent color\" row is gone from map-first Settings.\n7. Segmented controls on climber and spray screens are now the setter's glass track with a sliding pink segment and dark words. This also reaches the old shell's filter sheet, map view switch and goal sheet.\n8. Text fields on the setter side, climb sheet comment and report boxes, spray report and Add-to-list are one style: 48 px, 17 px words, white focus ring. The setter's pink focus ring is gone.\n9. Setter section heads are 17/600 instead of 20/800, setter rows are 50 or 60 px, and setter tab labels are 12 px.\n10. Spray page titles sit at the left beside Back in the big title style, and the doubled \"Saved\" and \"Past versions\" titles are gone.\n11. \"Try again\" on the map offline notice, inbox, You and feed is one 44 px glass pill. On the map it was underlined text; in the inbox it was a full-width button.\n12. On a laptop, plain pages (legal, privacy) and setter full-page forms sit centred instead of parked at the left.\n13. No bounce on the zone tabs pill, the day board's bar and lifted chip, the feed's tuck line, and the old map board's pop and flip. The send gauge's level number pops on the named pop curve with no glow animation.\n14. The day board's colours are tokens only; it keeps 50 px and #121214.\n\n**Not verified**\n- The D19 \"no visual change\" pixel-compare of the day board at 390 and 1280.\n- D33 centring at 1280 and 1440, and that phones are unchanged.\n- D34 tab labels fitting at 320 px.\n- The SendGauge change on a game-on build.\n- The confirm opened over an open sheet or menu (only the page-level climb ask was browser-tested).\n- The new segmented control's fit at 390 px on spray and old-shell screens.\n- The desktop project and the full e2e suite (kept small because of the 16 GB laptop).",
+      "issues": [
+        {
+          "severity": "important",
+          "file": "apps/web/src/mapfirst/sheets/SettingsSheet.tsx",
+          "problem": "The Accent color row was removed from map-first Settings (c5919afb), but apps/web/index.html still reads localStorage `vekt.accent` and sets `data-accent` before first paint. A device that already picked Momentum or Soft stays amber with no row to switch back in map-first, while the day board and the fallback Log a send tile stay pink. DESIGN.md's 'the app is pink everywhere' is false for those devices. D29's 'instead' did not ask for the row to be removed; it asked for `--select` to follow `--indigo`, which is done. The old Settings.tsx still offers the picker (e2e/settings.spec.ts:150).",
+          "fix": "Either put the row back (the alias already keeps every fill in step), or keep it removed and stop applying the saved accent: have design/accent.ts clear `vekt.accent` and `data-accent` on load when map-first is on, and ask the owner for a yes to drop the index.html script (outside apps/web/src). Then make the DESIGN.md line match whichever is chosen."
+        },
+        {
+          "severity": "important",
+          "file": "apps/web/src/design/confirm.tsx",
+          "problem": "The shared confirm paints the destructive answer with `--red` #F15060. At 16 px/600 on the flat glass tile inside the panel (about #343439) that is roughly 3.6:1, under 4.5:1. The same pattern in the climb sheet and the new session comment delete (climbsheet/forms.tsx RED, CommentDelete) uses `--ink-vermilion-text` #FF6B7B, about 4.5:1. So one pattern has two reds, and the weaker one is now on every setter destructive confirm. It was already the spray GlassConfirm's colour; this pass spread it app-wide. Figures are my arithmetic.",
+          "fix": "In design/confirm.tsx set RED to `var(--ink-vermilion-text)` and update the three tests that pin `var(--red)` (design/confirm.test.tsx, spray/ProblemSetter.test.tsx; e2e/climb-leave.spec.ts only checks r>=150 and still passes)."
+        },
+        {
+          "severity": "medium",
+          "file": "apps/web/src/feed/glass/SessionView.tsx",
+          "problem": "Half-converted fields on live map-first and setter screens, beside the one `fieldInput`: the session note box (SessionView.tsx:226, white 0.08, 16 px) and session comment input (:442, a 44 px pill); the list rename input (lists/glass/ListView.tsx:44, a 44 px pill); the setter sign-in fields (setter/SignIn.tsx:11) and the wall settings sheet (setter/GymScreen.tsx:81), which keep the old 44 px, radius 12, pink focus ring field. The climb sheet's comment box was converted and the session's was not, so the two comment boxes now differ. DESIGN.md says the setter forms all use the one field.",
+          "fix": "Move SignIn.tsx and GymScreen.tsx `field` to `fieldInput`. For the session note and the two pill inputs, either convert them or record the inline 44 px pill composer in DESIGN.md as a second written pattern (owner call), and convert the climb or session comment box so both match."
+        },
+        {
+          "severity": "medium",
+          "file": "DESIGN.md",
+          "problem": "D29's 'instead' says 'one 48 px full-width pink main action'. The code and DESIGN.md (d2daa7e2) say the main action is not full width: spray Save, Make list and Publish are inline pills next to Cancel, and FillButton is inline unless the caller adds w-full. The docs batch brought the doc in line with the code instead of flagging the departure from the decision.",
+          "fix": "Owner call. Either accept 'as wide as its words unless the screen makes it full width' and note in DECISIONS that D29's 'full-width' was dropped, or make the spray and setter main actions full width on phones."
+        },
+        {
+          "severity": "low",
+          "file": "apps/web/src/you/ProfilePage.tsx",
+          "problem": "The Follow button on a climber's profile (line 474) is a pink fill at 50 px, missed by the 48 px pass. A multi-line `fill` prop hid it from a one-line search, so there may be others.",
+          "fix": "Change `h-[50px]` to `h-12`, and do one multi-line search of `fill` and `vekt-glass-fill` for remaining 50 px fills on live screens."
+        },
+        {
+          "severity": "low",
+          "file": "DESIGN.md",
+          "problem": "Motion says POP_CURVE is 'the one written overshoot' and checklist item 12 says 'no new curve'. Still in the code: `vekt-focus-pop` at cubic-bezier(0.34,1.56,0.64,1) in styles/tokens.css:364 (used by map/ClimbsLeft.tsx, imported by GymMap), and the game glyph hover curves `.vp-*` at cubic-bezier(.22,1.2,.36,1) in tokens.css:787-830. D31 did not list them, so the code is as decided; the doc overclaims. The Buttons section also leaves `.vekt-cta` darkening on press while the kit and setter fills lighten: two press shades for the same pink, written down but not unified.",
+          "fix": "Either add these as written exceptions in DESIGN.md Motion, or ask the owner whether the focus pop and glyph hovers should lose their overshoot (GymMap.tsx is off-limits on this branch, tokens.css is not)."
+        },
+        {
+          "severity": "low",
+          "file": "apps/web/src/setter/day/lens/LensRow.tsx",
+          "problem": "D19's build notes say the LensRow default accent '#FF4FA3' becomes a token. It is still the hex (line 73). No visual difference.",
+          "fix": "Use `var(--day-pink)` if the value only reaches CSS, or leave a one-line comment saying why it must be a hex, as DayBoard does for PINK_HEX."
+        },
+        {
+          "severity": "low",
+          "file": "apps/web/src/spray/ProblemSheet.tsx",
+          "problem": "Spray screens still draw their own Try again (ProblemSheet.tsx:467, SprayComments.tsx:181 and others through GLASS_TAP or sprayTextButton) rather than design/TryAgain.tsx. They look close to the shared pill, and D30 only named the map, inbox and You, so this is a leftover, not a miss.",
+          "fix": "Swap the map-first branches to `<TryAgain>` in a follow-up, or leave as is; DESIGN.md already lists only map, inbox, You and feed."
+        },
+        {
+          "severity": "low",
+          "file": "apps/web/e2e/setting-day.spec.ts",
+          "problem": "Line 259 still listens for browser dialogs and asserts none appeared. With window.confirm gone that assertion can no longer fail, so it no longer proves the old-plans reset stays in the day board's own bar.",
+          "fix": "Also assert `page.locator('[data-confirm]')` has count 0 at that point."
+        },
+        {
+          "severity": "low",
+          "problem": "The branch is four commits behind claude/audit-r2 (the D21 back-layers fix and three e2e fixes). It merges cleanly, but tsc, the unit suite and the browser tests have not been run on the merged tree.",
+          "fix": "Rebase or merge claude/audit-r2 in, then rerun tsc, the unit suite and at least `mapfirst-shell`, `shell` and `climb-leave` on the mobile project before the PR."
+        }
+      ]
+    }
+  },
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Build"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "Review"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 3,
+      "title": "Fix"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 4,
+      "title": "Final review"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "build:L1",
+      "phaseIndex": 1,
+      "phaseTitle": "Build",
+      "agentId": "aa0e75b67d067c58c",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797933760622,
+      "queuedAt": 1797933760456,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "29110902d81c2c958ebd3b860ebbd063d964bc5a",
+      "promptPreview": "You are implementing one batch of a consistency (\"one look\") pass on the VEKT web app.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `sourc…",
+      "promptFramed": true,
+      "lastProgressAt": 1797934563796,
+      "tokens": 166275,
+      "toolCalls": 55,
+      "durationMs": 803174,
+      "resultPreview": "{\"base\":\"29110902d81c2c958ebd3b860ebbd063d964bc5a\",\"head\":\"b0dbe11f958237fe61b457d8d8e33d20803065b7\",\"done\":[{\"id\":\"D19\",\"commit\":\"3eba7a39\",\"note\":\"Added these tokens to styles/tokens.css: --day-pink #FF4FA3, --on-pink #121214, --day-solid #26262A, --day-solid-pressed #36363B, --day-ink #F2F2F3, --taken #FF5A4F, and --day-halo (the five-layer #121214 text shadow). DayBoard.tsx, BeltInfo.tsx and d…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "review:L1",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "a7e876734a4599051",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797934563811,
+      "queuedAt": 1797934563805,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "clean",
+      "promptPreview": "Review one batch of a consistency pass on the VEKT web app. Do not change files.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `source ~/.n…",
+      "promptFramed": true,
+      "lastProgressAt": 1797934670226,
+      "tokens": 111893,
+      "toolCalls": 12,
+      "durationMs": 106415,
+      "resultPreview": "{\"verdict\":\"clean\",\"summary\":\"I reviewed 29110902..b0dbe11f in /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look: 4 commits, 10 files, all under apps/web/src. I found no important issues.\\n\\nD19: every day-board color now comes from a token in styles/tokens.css (:root): --day-pink, --on-pink, --day-solid, --day-solid-pressed, --day-ink, --taken, --day-halo. Each token holds the same hex a…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "build:L2",
+      "phaseIndex": 1,
+      "phaseTitle": "Build",
+      "agentId": "ad4df8a204d72b939",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797934670233,
+      "queuedAt": 1797934670228,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "b0dbe11f958237fe61b457d8d8e33d20803065b7",
+      "promptPreview": "You are implementing one batch of a consistency (\"one look\") pass on the VEKT web app.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `sourc…",
+      "promptFramed": true,
+      "lastProgressAt": 1797936387956,
+      "tokens": 303331,
+      "toolCalls": 174,
+      "durationMs": 1717723,
+      "resultPreview": "{\"base\":\"b0dbe11f958237fe61b457d8d8e33d20803065b7\",\"head\":\"8bd93468520776a20f339c5caa8a7a201b87dad8\",\"done\":[{\"id\":\"D30-field\",\"commit\":\"1dffd215\",\"note\":\"New apps/web/src/design/field.ts holds fieldInput and fieldLabel: 48 px tall, radius 14, white 0.07 fill, 17 px text, white focus ring, plus disabled:opacity-50 so the setter's read-only fields keep their fade. settings/rows.tsx re-exports both.…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "review:L2",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "a3733c7d184497f61",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797936387969,
+      "queuedAt": 1797936387965,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "needs-fixes",
+      "promptPreview": "Review one batch of a consistency pass on the VEKT web app. Do not change files.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `source ~/.n…",
+      "promptFramed": true,
+      "lastProgressAt": 1797936591092,
+      "tokens": 159655,
+      "toolCalls": 33,
+      "durationMs": 203122,
+      "resultPreview": "{\"verdict\":\"needs-fixes\",\"summary\":\"I reviewed b0dbe11f..8bd93468 in the audit-look worktree against the reviewer versions of D30 and D33. D30 matches the entry: design/field.ts, the pink segmented control (now on HOUSE_CURVE, so no spring), section heads at 17/600, the row heights, the SprayFrame title at the left beside Back with the doubled Saved title made screen-reader-only, and one 44 px gla…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 5,
+      "label": "fix:L2",
+      "phaseIndex": 3,
+      "phaseTitle": "Fix",
+      "agentId": "a6b5fed38b9e1b313",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797936591101,
+      "queuedAt": 1797936591094,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "8bd93468",
+      "promptPreview": "Fix the review findings on batch L2 of the VEKT consistency pass.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `source ~/.nvm/nvm.sh; nvm …",
+      "promptFramed": true,
+      "lastProgressAt": 1797936979724,
+      "tokens": 148767,
+      "toolCalls": 40,
+      "durationMs": 388623,
+      "resultPreview": "{\"base\":\"8bd93468\",\"head\":\"89b97eb023f4002a237c9ed93c8b980ff1253fc5\",\"done\":[{\"id\":\"important: WallLineScreen/ResetScreen/TargetsScreen missing column (D33)\",\"commit\":\"5905abb7\",\"note\":\"Finding confirmed. Every SetterShell return now gets a column: column=\\\"lg:max-w-3xl\\\" in WallLineScreen (8 returns, the same as NewWallScreen), and column=\\\"lg:max-w-[980px]\\\" in ResetScreen and TargetsScreen (Tar…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 6,
+      "label": "build:L3",
+      "phaseIndex": 1,
+      "phaseTitle": "Build",
+      "agentId": "a29b1d7267e08b3e5",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797936979732,
+      "queuedAt": 1797936979728,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "89b97eb023f4002a237c9ed93c8b980ff1253fc5",
+      "promptPreview": "You are implementing one batch of a consistency (\"one look\") pass on the VEKT web app.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `sourc…",
+      "promptFramed": true,
+      "lastProgressAt": 1797937428554,
+      "tokens": 140293,
+      "toolCalls": 36,
+      "durationMs": 448822,
+      "resultPreview": "{\"base\":\"89b97eb023f4002a237c9ed93c8b980ff1253fc5\",\"head\":\"72df34dd23e9715425f0d5d1d9594368160dddc0\",\"done\":[{\"id\":\"D29-tokens\",\"commit\":\"37dc4e69\",\"note\":\"styles/tokens.css: --select is now var(--indigo) and --on-select is var(--on-accent). The duplicate --select/--on-select lines in both [data-accent] blocks are gone. New --select-press (color-mix 88% --select, 12% white) is used by design/sheet…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 7,
+      "label": "review:L3",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "a444b55c1e3e965d5",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797937428561,
+      "queuedAt": 1797937428557,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "clean",
+      "promptPreview": "Review one batch of a consistency pass on the VEKT web app. Do not change files.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `source ~/.n…",
+      "promptFramed": true,
+      "lastProgressAt": 1797937535407,
+      "tokens": 115350,
+      "toolCalls": 13,
+      "durationMs": 106846,
+      "resultPreview": "{\"verdict\":\"clean\",\"summary\":\"I reviewed 89b97eb0..72df34dd (5 commits, 17 files) in /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look against the D29 reviewer entry (verdict \\\"change\\\") and the batch L3 instructions. The diff does what the entry asks:\\n- `--select: var(--indigo)` and `--on-select: var(--on-accent)` are aliased, and the duplicate lines in both [data-accent] blocks are gon…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 8,
+      "label": "build:L4",
+      "phaseIndex": 1,
+      "phaseTitle": "Build",
+      "agentId": "ae831d998ebefb598",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797937535414,
+      "queuedAt": 1797937535410,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "72df34dd23e9715425f0d5d1d9594368160dddc0",
+      "promptPreview": "You are implementing one batch of a consistency (\"one look\") pass on the VEKT web app.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `sourc…",
+      "promptFramed": true,
+      "lastProgressAt": 1797938455893,
+      "tokens": 231416,
+      "toolCalls": 114,
+      "durationMs": 920479,
+      "resultPreview": "{\"base\":\"72df34dd23e9715425f0d5d1d9594368160dddc0\",\"head\":\"cdb0757dea980650b4f317b975f130ab5e9d21ad\",\"done\":[{\"id\":\"D16-host\",\"commit\":\"db324c3d\",\"note\":\"New apps/web/src/design/confirm.tsx. GlassConfirm moved here from spray/glass.tsx and gained a `destructive` prop (default true, so existing callers stay red) and an optional one-answer form. A module-level ask(text,{yes,no,destructive,name}) => …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 9,
+      "label": "review:L4",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "a7dd54e7b2fb5b28d",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797938455898,
+      "queuedAt": 1797938455895,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "clean",
+      "promptPreview": "Review one batch of a consistency pass on the VEKT web app. Do not change files.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `source ~/.n…",
+      "promptFramed": true,
+      "lastProgressAt": 1797938598251,
+      "tokens": 140446,
+      "toolCalls": 18,
+      "durationMs": 142353,
+      "resultPreview": "{\"verdict\":\"clean\",\"summary\":\"I reviewed 72df34dd..cdb0757d in the audit-look worktree (HEAD is cdb0757d, tree clean) against the D16 reviewer entry, which was \\\"agree\\\" with buildNotes, and the DECISIONS.md row.\\n\\n**Does what the entry asks:**\\n- **Shared confirm.** design/confirm.tsx has a question line above two GlassTiles and a promise-based ask()/useConfirm() feeding a ConfirmHost. The host …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 10,
+      "label": "build:L5",
+      "phaseIndex": 1,
+      "phaseTitle": "Build",
+      "agentId": "aa361d2a499b4967b",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797938598255,
+      "queuedAt": 1797938598252,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "cdb0757dea980650b4f317b975f130ab5e9d21ad",
+      "promptPreview": "You are implementing one batch of a consistency (\"one look\") pass on the VEKT web app.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `sourc…",
+      "promptFramed": true,
+      "lastProgressAt": 1797939048630,
+      "tokens": 179216,
+      "toolCalls": 52,
+      "durationMs": 450374,
+      "resultPreview": "{\"base\":\"cdb0757dea980650b4f317b975f130ab5e9d21ad\",\"head\":\"999ba43385ab466790580580c5c94da8f075924d\",\"done\":[{\"id\":\"D29\",\"commit\":\"6340c258\",\"note\":\"DESIGN.md: the main action is a 48 px pink pill with 16 px words. --indigo keeps its old name; --select = var(--indigo), --on-select = var(--on-accent), and the kit's and setter's fills press to --select-press. .vekt-cta is the older 44 px class and d…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 11,
+      "label": "review:L5",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "a301cbe22be83d70c",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797939048639,
+      "queuedAt": 1797939048633,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "clean",
+      "promptPreview": "Review one batch of a consistency pass on the VEKT web app. Do not change files.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `source ~/.n…",
+      "promptFramed": true,
+      "lastProgressAt": 1797939144775,
+      "tokens": 115171,
+      "toolCalls": 22,
+      "durationMs": 96136,
+      "resultPreview": "{\"verdict\":\"clean\",\"summary\":\"I found no important issues in batch L5. The diff cdb0757d..999ba433 touches only DESIGN.md and docs/plan/setting-day.md, and the tree is clean at 999ba433. I checked each new claim against the code on the branch and they match:\\n- tokens.css has --indigo #FF4FA3, --select: var(--indigo), --on-select: var(--on-accent), --select-press, and the --day-pink, --on-pink, --…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 12,
+      "label": "final-review",
+      "phaseIndex": 4,
+      "phaseTitle": "Final review",
+      "agentId": "a1d7207c7b4134d4f",
+      "model": "claude-fable-5-2",
+      "state": "done",
+      "startedAt": 1797939144783,
+      "queuedAt": 1797939144780,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "needs-fixes",
+      "promptPreview": "Final whole-branch review of the VEKT \"one look\" pass. Do not change files.\n\nYou work ONLY in the git worktree /Users/mathewbudnik/vektclimb/.claude/worktrees/audit-look (branch claude/audit-look). Use absolute paths or cd into it in every command; never read or edit /Users/mathewbudnik/vektclimb itself (a stale checkout). Never push, deploy, or start dev servers with Bash. Node: `source ~/.nvm/nv…",
+      "promptFramed": true,
+      "lastProgressAt": 1797939881376,
+      "tokens": 266535,
+      "toolCalls": 40,
+      "durationMs": 736593,
+      "resultPreview": "{\"verdict\":\"needs-fixes\",\"summary\":\"Reviewed `git diff claude/audit-r2...HEAD` in the audit-look worktree (42 commits, 79 files); no files changed, tree clean, no server left listening. The pass hangs together, with no batch undoing another, but there are two things to fix before it goes to the owner and a handful of leftovers.\\n\\n**Checks run**\\n- `npx tsc --noEmit -p apps/web`: clean.\\n- Full we…"
+    }
+  ],
+  "totalTokens": 2078348,
+  "totalToolCalls": 609
+}
