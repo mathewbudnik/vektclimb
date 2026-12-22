@@ -27,7 +27,9 @@ const schemas = () => import('@vekt/shared');
 
 /**
  * POST /api/log. Throws on network errors, a connection that stalls past 15 s, and non-2xx answers (LogPostError),
- * so the sends stay queued and a stalled POST doesn't hold every later LOG behind it.
+ * so the sends stay queued and a stalled POST doesn't hold every later LOG behind it. A JSON answer this build can't
+ * fully read (a newer server's kind or reason) is read loosely (looseLogResponse); anything else that isn't the API's
+ * answer (a Wi-Fi login page, the app's own HTML) throws, and the sends stay queued.
  */
 export async function postLog(req: LogRequest): Promise<LogResponse> {
   const res = await fetch('/api/log', {
@@ -39,7 +41,27 @@ export async function postLog(req: LogRequest): Promise<LogResponse> {
   });
   if (!res.ok) throw new LogPostError(res.status);
   const [body, api] = await Promise.all([res.json(), schemas()]);
-  return api.LogResponseSchema.parse(body);
+  const strict = api.LogResponseSchema.safeParse(body);
+  if (strict.success) return strict.data;
+  const loose = res.headers.get('content-type')?.includes('application/json') ? looseLogResponse(body, api.LOG_REJECT_REASONS) : null;
+  if (!loose) throw strict.error;
+  return loose;
+}
+
+const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
+
+/**
+ * A LOG answer read for its ids alone, for one that names a value this build doesn't know. An accepted send leaves
+ * the queue, with no XP to show; a refusal for a reason this build doesn't know is left out, so that send stays queued
+ * (as rate_limited does). Null when it isn't a LOG answer at all.
+ */
+export function looseLogResponse(body: unknown, knownReasons: readonly string[]): LogResponse | null {
+  if (!isRecord(body) || !Array.isArray(body.accepted) || !Array.isArray(body.rejected)) return null;
+  if (!body.accepted.every((a) => isRecord(a) && typeof a.clientId === 'string')) return null;
+  if (!body.rejected.every((r) => isRecord(r) && typeof r.clientId === 'string' && typeof r.reason === 'string')) return null;
+  const accepted = (body.accepted as Record<string, unknown>[]).map(({ xp: _xp, ...a }) => a);
+  const rejected = (body.rejected as { clientId: string; reason: string }[]).filter((r) => knownReasons.includes(r.reason));
+  return { accepted, rejected, tier: body.tier } as LogResponse;
 }
 
 /**
