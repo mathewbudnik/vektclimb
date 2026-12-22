@@ -177,10 +177,6 @@ select,
   outline: 2px solid var(--fg);
   outline-offset: 3px;
 }
-/* A sheet's title takes the focus when the sheet opens (design/sheetKit.tsx), for screen readers: no ring on a heading. */
-.vekt-glass-sheet [data-sheet-handle] [tabindex='-1']:focus-visible {
-  outline: none;
-}
 /* Content sits over the lens layer and the sheen. */
 .vekt-glass > :not([data-glass-lens]),
 .vekt-glass-m > :not([data-glass-lens]) {

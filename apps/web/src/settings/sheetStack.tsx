@@ -78,9 +78,6 @@ export function StackPage({ id, dir, scrollTo = 0, children }: { id: string; dir
     if (shown.current === id) return;
     shown.current = id;
     box.current!.parentElement?.scrollTo({ top: scrollTo });
-    // The focused row leaves with the old page: the sheet's title takes the focus, so the new page is announced.
-    const had = document.activeElement;
-    if (!had || had === document.body || box.current!.contains(had)) box.current!.closest('[data-sheet]')?.querySelector<HTMLElement>('[data-sheet-title]')?.focus({ preventScroll: true });
     const lift = before - top();
     for (const page of box.current!.children as HTMLCollectionOf<HTMLElement>) {
       if (page.dataset.sheetPage === id) page.style.position = page.style.top = '';

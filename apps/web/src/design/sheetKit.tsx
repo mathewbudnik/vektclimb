@@ -72,7 +72,7 @@
 //   .type-label    13/1.25, 600             tile and button labels
 //   .type-caption  12/1.3, 400              stat keys, small notes
 import { useMotionValue, usePresence, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { FootContext } from './foot';
 import { haptics } from './haptics';
 import { pressedAttr, usePress } from './press';
@@ -142,9 +142,6 @@ const onResize = (then: () => void) => {
   return () => window.removeEventListener('resize', then);
 };
 const windowHeight = () => window.innerHeight;
-
-/** The sheet's title: its header's data-sheet-title, else the header's h2. */
-const sheetTitle = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-sheet-handle] [data-sheet-title], [data-sheet-handle] h2');
 
 export type GlassSheetProps = {
   name: string;
@@ -247,36 +244,6 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
       settle(snapDetent(at, v, window.innerHeight), e.type === 'pointerup' && flingCloses(at, v, window.innerHeight), v);
     },
   };
-  // A screen reader hears a dialog named by its title; focus moves to the title on open and goes back to what had it once
-  // the sheet goes. Not where the owner is already the dialog and moves focus itself (setter/Sheet.tsx, spray/SpraySheet.tsx).
-  // No aria-modal: on a wide screen the sheet is a side panel beside the map.
-  const titleId = useId();
-  useLayoutEffect(() => {
-    const el = root.current;
-    if (!el || el.parentElement?.closest('[role="dialog"]')) return;
-    el.setAttribute('role', 'dialog');
-    const t = sheetTitle(el);
-    if (!t) return;
-    t.id ||= titleId;
-    t.tabIndex = -1;
-    el.setAttribute('aria-labelledby', t.id);
-  });
-  const giveBack = useRef<(() => void) | null>(null);
-  useLayoutEffect(() => {
-    const el = root.current;
-    if (!el || el.parentElement?.closest('[role="dialog"]')) return;
-    const had = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!had || !el.contains(had)) sheetTitle(el)?.focus({ preventScroll: true });
-    const back = () => {
-      const now = document.activeElement;
-      if ((!now || now === document.body || el.contains(now)) && had?.isConnected) had.focus({ preventScroll: true });
-    };
-    giveBack.current = back;
-    return back;
-  }, []);
-  useEffect(() => {
-    if (!present) giveBack.current?.();
-  }, [present]);
   const ctx = useMemo(() => ({ inSheet: true, close: onClose }), [onClose]);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   return (
