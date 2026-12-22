@@ -54,4 +54,4 @@ export const usePushSettings = (enabled = true) =>
 export const savePushOff = async (off: NoticeKind[]) => SetterPushSettingsSchema.parse(await call('PUT', '/push/settings', { off }));
 export const saveSubscription = async (endpoint: string, keys: { p256dh: string; auth: string }) => SetterPushSettingsSchema.parse(await call('POST', '/push/subscribe', { endpoint, keys }));
 export const saveNativeToken = async (token: string) => SetterPushSettingsSchema.parse(await call('POST', '/push/native', { token }));
-export const dropSubscription = async (body: { endpoint?: string; token?: string }) => SetterPushSettingsSchema.parse(await call('POST', '/push/unsubscribe', body));
+export const dropSubscription = async (body: { endpoint?: string; token?: string; all?: true }) => SetterPushSettingsSchema.parse(await call('POST', '/push/unsubscribe', body));

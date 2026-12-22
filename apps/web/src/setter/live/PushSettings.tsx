@@ -80,9 +80,11 @@ export async function turnOnNative(): Promise<SetterPushSettings | null> {
   return next;
 }
 
-/** In the iOS app: takes this phone's token off this setter's list. The APNs registration stays, for climber push. */
+/** In the iOS app: takes this phone's token off this setter's list. The APNs registration stays, for climber push. With no token kept
+ *  and iOS no longer giving one (notifications turned off in Settings), every phone of this setter's comes off the list instead. */
 export async function turnOffNative(): Promise<SetterPushSettings> {
-  const next = await dropSubscription({ token: savedToken() ?? (await registerToken()) });
+  const token = savedToken() ?? (await registerToken().catch(() => null));
+  const next = await dropSubscription(token ? { token } : { all: true });
   saveToken(null);
   return next;
 }

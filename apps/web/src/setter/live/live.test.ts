@@ -11,13 +11,14 @@ vi.mock('../api', async (orig) => {
 
 // The iOS push plugin: registering answers with a token, and the test sees which listeners are still on.
 const listening = new Set<string>();
+let apnsFails = false;
 vi.mock('@capacitor/push-notifications', () => {
   const handlers = new Map<string, (x: unknown) => void>();
   return {
     PushNotifications: {
       requestPermissions: async () => ({ receive: 'granted' }),
       addListener: async (name: string, fn: (x: unknown) => void) => (handlers.set(name, fn), listening.add(name), { remove: async () => void listening.delete(name) }),
-      register: async () => handlers.get('registration')?.({ value: 'abc123' }),
+      register: async () => (apnsFails ? handlers.get('registrationError')?.({ error: 'not allowed' }) : handlers.get('registration')?.({ value: 'abc123' })),
     },
   };
 });
@@ -300,6 +301,17 @@ describe('setter push in the iOS app', () => {
     answer = async () => ({ off: [], devices: 0, webKey: null });
     await turnOffNative();
     expect(calls.at(-1)).toEqual({ method: 'POST', path: '/push/unsubscribe', body: { token: 'abc123' } });
+    vi.unstubAllGlobals();
+    answer = async () => ({});
+  });
+
+  it('with no token kept and iOS refusing to register, turning off still asks the server to drop this account’s phones', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    apnsFails = true;
+    answer = async () => ({ off: [], devices: 0, webKey: null });
+    await expect(turnOffNative()).resolves.toEqual({ off: [], devices: 0, webKey: null });
+    expect(calls.at(-1)).toEqual({ method: 'POST', path: '/push/unsubscribe', body: { all: true } });
+    apnsFails = false;
     vi.unstubAllGlobals();
     answer = async () => ({});
   });
