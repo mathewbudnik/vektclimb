@@ -37,7 +37,9 @@ The one look every screen is built to, climber and setter, signed in and signed 
 - Page `--bg` `#121214`. Surface `--tile` `#1C1C1F` (sections, the 8 px band). Lines `--hair` `#2A2A2E`, `--hair-strong` `#3A3A40`.
 - Text has two levels: `--fg` `#F2F2F3` and `--fg-muted` `#9A99A1`. No third grey.
 - The one main action is a full-width 48 px pink pill with 16 px words (pink since 2026-12-17; 48 px everywhere since 2026-12-22, D29). The token keeps its old name: `--indigo` `#FF4FA3`, with `--on-accent` aubergine `#1A0B3D` words. Every pink fill follows that one token, so none can drift from the main button: `--select` is `var(--indigo)`, `--on-select` is `var(--on-accent)`, and each fill presses to `--select-press` (the pink with 12 % white). In code that is `.vekt-glass-fill` (`FillButton` in `settings/rows.tsx`; `GLASS_FILL_PILL` and `GLASS_FILL_TAP` on the spray screens) and, on the setter side, `.setter-fill` (`--setter-fill`). The older `.vekt-cta` is the same pink at a 44 px minimum. One per screen. No glow; the setter's fill has a short dark shadow only. Map-first Settings has no accent colour choice, so the app is pink everywhere.
-- The one written exception (D29, owner 2026-12-14): the climb sheet's **Log a send** is a 60 px tile in a row of two or three tiles, filled in the wall's colour (`climbsheet/zoneTint.ts`; the kit's pink where a gym has given no colours). The tile row is its own pattern, not the main button.
+- Two written exceptions to the 48 px pink pill:
+  - The climb sheet's **Log a send** (D29, owner 2026-12-14) is a 60 px tile in a row of two or three tiles, filled in the wall's colour (`climbsheet/zoneTint.ts`; the kit's pink where a gym has given no colours). The tile row is its own pattern, not the main button.
+  - The **setting day board** (`setter/day`, approved on staging 2026-12-18; D19) keeps its own look. Its controls on the map are solid fills, not glass (the `[data-day-board] .vekt-glass` override in `setter/day/day.css`); only the bar at the foot is glass. Its main button is 50 px, pink with near-black words, or solid grey when it is not the step to take. Its colours are named tokens in `styles/tokens.css`: `--day-pink` `#FF4FA3` (fixed, so it stays pink whatever `--indigo` is), `--on-pink` `#121214` (words on the pink), `--day-solid` `#26262A` and `--day-solid-pressed` `#36363B` (the solid fill), `--day-ink` `#F2F2F3` (words on the solid), `--taken` `#FF5A4F` (a section someone else has) and `--day-halo` (the dark halo under words on the map). Whether 48 px and aubergine words apply here too is the owner's call.
 - Wall colour (`--wall-accent-turquoise`, `-sky`, `-pearl`, via `design/wallAccent.ts`) goes on ticks, checkmarks, stars, the grabber and icons only. Never on a rim, a fill behind words (except the Log a send tile above), a heading or a chart.
 - Hold colours show only on `GradeChip` (`design/sheetKit.tsx`), the climb marks on the map, and the dot of the quick log (`map/hold/LogDock.tsx`; owner, 2026-12-19).
 - Red `--red` is for rivals and errors.
@@ -95,10 +97,10 @@ Answer yes or no for each screen, at 390 px wide. Any "no" is a bug to fix or a 
 1. Is the page `--bg` and every surface `--tile`, with no other background colour?
 2. Is all text `--fg` or `--fg-muted`, in Bricolage Grotesque?
 3. Are only titles and big numbers at 800, and button words at 500?
-4. Is there at most one pink main action (`--indigo` `#FF4FA3`, aubergine words, 48 px), with no glow? (Exceptions: the climb sheet's Log a send tile and the setting day board, under Colours.)
+4. Is there at most one pink main action (`--indigo` `#FF4FA3`, aubergine words, 48 px), with no glow? (Exceptions, under Colours: the climb sheet's Log a send tile and the setting day board.)
 5. Does wall colour appear only on ticks, stars, checks, the grabber and icons (and the climb sheet's Log a send tile)?
 6. Is every button, chip, tab and icon button from the kit (`GlassButton`, `GlassTile`, `.vekt-cta`, `SheetHeadButton`), not drawn on the screen?
-7. Are button heights 48 (main), 44 (ordinary) or 40 (chip), and shapes round or pill only?
+7. Are button heights 48 (main), 44 (ordinary) or 40 (chip), and shapes round or pill only? (The setting day board's 50 px main button is a written exception.)
 8. Does glass sit on controls only, and is it a plain fill (white 0.1, no blur, no rim, no lift) inside sheets, menus and setter pages?
 9. Does each control tip toward the finger on press and spring back, and does reduced motion drop the lean?
 10. Are lists `SheetRows`, with no wall of pills and no card inside a card?
