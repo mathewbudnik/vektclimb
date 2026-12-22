@@ -233,7 +233,8 @@ function WallCards({ g, wallId, kind, filter, ctx }: { g: SetterGym; wallId: str
   const fits = (c: SetterClimb) => passesMapFilter({ ...c, wallId, dateSet: c.dateSet ?? set?.setDate ?? null }, filter, ctx);
   const cards = set ? cardOrder(set.climbs.filter(fits), sort, asc, hide, (id) => (id ? colors.get(id)?.name ?? '' : '')) : [];
   const name = wallLabel(g.slug, g.walls.find((w) => w.id === wallId)?.name ?? wall.data?.name ?? '');
-  const open = (id: string) => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: g.slug, climb: id } });
+  // A gym Plastic still runs is read only: its cards' buttons do nothing, as on the wall page.
+  const open = (id: string) => (g.runByVekt ? void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: g.slug, climb: id } }) : undefined);
   return (
     <section aria-label={`${name} climbs`}>
       <CardBar

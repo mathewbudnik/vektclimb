@@ -558,7 +558,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
                   selectedId={swiping && !picking ? walkAt : undefined}
                   // While picking, the finished checks step aside so pink means picked and nothing else.
                   swipe={swiping ? { done: picking ? new Set() : new Set(climbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).map((c) => c.id)), spots, picked: picking ? pickedSet : undefined } : undefined}
-                  onSelect={picking ? pickOne : swiping ? setSwipeAt : tagMode ? showCard : selecting ? (id) => setPicked(toggleId(picked, id)) : open}
+                  onSelect={picking ? pickOne : swiping ? setSwipeAt : tagMode ? showCard : selecting ? (id) => setPicked(toggleId(picked, id)) : g.runByVekt ? open : undefined}
                 />
                 {swiping && walkAt && (
                   <WallSwipe
