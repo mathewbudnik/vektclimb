@@ -70,6 +70,15 @@ describe('settings sheet', () => {
     })).toContain('root:0');
   });
 
+  it('a stack its address opened on a page comes back on it, and on the page pushed over it', async () => {
+    expect(await probe('delete', (h) => {
+      h.push('/settings/delete');
+      syncLayers(h, startLayers(h, '/settings/delete'), 1, '/settings/delete', ['delete', 'export'], 1);
+      h.push('/climb/c1');
+      h.back();
+    })).toContain('export:2');
+  });
+
   it('/settings/delete opens the sheet on Delete account, with Back; /settings opens on the root', async () => {
     expect(settingsStart('/settings/delete')).toBe('delete');
     expect(settingsStart('/settings/delete/')).toBe('delete');

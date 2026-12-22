@@ -30,6 +30,53 @@ describe('back layers', () => {
     expect(h.location.pathname).toBe('/');
   });
 
+  it('a link that opens a sheet on a page (/lists/l1) gives that page no entry: one Back closes it to the map', () => {
+    const h = createMemoryHistory({ initialEntries: ['/'] });
+    h.push('/lists/l1');
+    const stack = startLayers(h, '/lists/l1');
+    syncLayers(h, stack, 0, '/lists/l1', ['l1'], 1);
+    expect(idx(h)).toBe(1);
+    h.back();
+    expect(h.location.pathname).toBe('/');
+  });
+
+  it('a page pushed over the page a link opened gets one entry, which keeps both pages; drawn again there, one Back a page', () => {
+    const h = createMemoryHistory({ initialEntries: ['/'] });
+    h.push('/lists/l1');
+    const stack = startLayers(h, '/lists/l1');
+    syncLayers(h, stack, 1, '/lists/l1', ['l1', 'report'], 1);
+    expect(idx(h)).toBe(2);
+    expect(keptPages(h.location.state, '/lists/l1')).toEqual(['l1', 'report']);
+    // A climb opened off the report, then Back: the sheet comes back on both pages.
+    h.push('/climb/c1');
+    h.back();
+    const again = startLayers(h, '/lists/l1');
+    expect(again).toEqual([2]);
+    expect(keptPages(h.location.state, '/lists/l1')).toEqual(['l1', 'report']);
+    syncLayers(h, again, 1, '/lists/l1', ['l1', 'report'], 1);
+    expect(idx(h)).toBe(2);
+    h.back();
+    expect(layersMoved(again, idx(h), '/lists/l1', h.location.pathname)).toBe(1);
+    expect(h.location.pathname).toBe('/lists/l1');
+    h.back();
+    expect(h.location.pathname).toBe('/');
+  });
+
+  it('after the sheet goes back off the page a link opened, a page pushed gets its own entry', () => {
+    const h = createMemoryHistory({ initialEntries: ['/'] });
+    h.push('/settings/delete');
+    const stack = startLayers(h, '/settings/delete');
+    syncLayers(h, stack, 0, '/settings/delete', ['delete'], 1);
+    // The sheet's Back to the root (no pages, nothing opened by the address now), then a push.
+    syncLayers(h, stack, 0, '/settings/delete', [], 0);
+    syncLayers(h, stack, 1, '/settings/delete', ['account'], 0);
+    expect(idx(h)).toBe(2);
+    h.back();
+    expect(layersMoved(stack, idx(h), '/settings/delete', h.location.pathname)).toBe(1);
+    h.back();
+    expect(h.location.pathname).toBe('/');
+  });
+
   it('the in-sheet Back takes its own entry off', () => {
     const h = sheet();
     const stack = startLayers(h, '/you');

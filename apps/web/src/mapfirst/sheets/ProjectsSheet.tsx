@@ -57,9 +57,9 @@ export function ProjectsSheet({ onClose, list: startList }: { onClose: () => voi
   };
   const back = () => backBy(1);
   // The list and the report each have their own history entry: the phone's or browser's Back goes one page back, then
-  // closes the sheet.
+  // closes the sheet. A list the address opened (/lists/$id) is the sheet's first page: its entry is the address's.
   const pages = list ? (safety ? [list, safety] : [list]) : [];
-  useBackLayers(pages.length, backBy, pages);
+  useBackLayers(pages.length, backBy, pages, startList ? 1 : 0);
   const reportList = (name: string) => {
     if (!list) return;
     setDir(1);
