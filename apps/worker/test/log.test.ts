@@ -234,6 +234,14 @@ describe('POST /api/log: scoring a send', () => {
     expect(ascent(s.clientId)).toMatchObject({ effective_at: NOW - 20 * 24 * HOUR });
   });
 
+  it('a live tap from a phone whose clock is 100 days behind lands at the set start, inside the set, not out of sight', async () => {
+    const { cookie } = await player();
+    const s = send('v1', { tappedAt: NOW - 100 * 24 * HOUR });
+    const body = await log(cookie, [s]);
+    expect(body.accepted).toHaveLength(1);
+    expect(ascent(s.clientId)).toMatchObject({ effective_at: NOW - 20 * 24 * HOUR, set_id: 's1' });
+  });
+
   it('an outlier send ≥ 2 tiers above placement is held for 24 h (nominal stretch points)', async () => {
     const { cookie } = await player();
     const s = send('v5');
