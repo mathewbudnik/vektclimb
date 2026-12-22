@@ -321,7 +321,7 @@ test('the week result stays quiet for a drop and fits a small phone', async ({ p
   await expect(dialog.locator('[data-week-rays]')).toHaveCount(0);
   await page.waitForTimeout(600);
   if (process.env.SHOTS) await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/week-result-down-${info.project.name}.png` });
-  if (info.project.name !== 'mobile') return;
+  if (info.project.name.replace('old-', '') !== 'mobile') return;
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/stack');
   await expect(dialog.getByRole('button', { name: 'Continue' })).toBeInViewport();

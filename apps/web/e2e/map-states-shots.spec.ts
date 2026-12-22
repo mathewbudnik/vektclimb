@@ -20,7 +20,12 @@ const shot = async (page: Page, name: string) => {
 const phoneOnly = (info: TestInfo) => test.skip(info.project.name !== 'mobile', 'phone only');
 
 const walls = '[data-layer="base"] [data-wall-id]';
-const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+/** Tell react-query the tab is back a minute later, so the gym query (60 s staleTime) is stale and refetches. */
+const comeBack = (page: Page) => page.evaluate(() => {
+  const real = Date.now.bind(Date);
+  Date.now = () => real() + 61_000;
+  window.dispatchEvent(new Event('visibilitychange'));
+});
 
 test('shot loading and still loading', async ({ page }, info) => {
   phoneOnly(info);

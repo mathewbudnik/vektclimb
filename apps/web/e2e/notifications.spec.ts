@@ -572,7 +572,7 @@ test.describe('shots', () => {
     await section.evaluate((e) => e.scrollIntoView({ block: 'start' }));
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300);
-    const size = testInfo.project.name === 'mobile' ? '390' : 'desktop';
+    const size = testInfo.project.name.replace('old-', '') === 'mobile' ? '390' : 'desktop';
     await page.screenshot({ path: `docs/screenshots/c2/settings-notifications-on-${size}.png` });
   });
 
@@ -580,7 +580,7 @@ test.describe('shots', () => {
     test.use({ geolocation: SST, permissions: ['geolocation'] });
 
     test('shot the ask after Continue', async ({ page }, testInfo) => {
-      const mobile = testInfo.project.name === 'mobile';
+      const mobile = testInfo.project.name.replace('old-', '') === 'mobile';
       if (!mobile) await page.setViewportSize({ width: 1280, height: 800 });
       await fakePushBrowser(page);
       await serveLog(page);
@@ -597,7 +597,7 @@ test.describe('shots', () => {
     test.use({ geolocation: SST, permissions: ['geolocation'], userAgent: IPHONE_SAFARI });
 
     test('shot the Home Screen ask', async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name !== 'mobile', 'phone only');
+      test.skip(testInfo.project.name.replace('old-', '') !== 'mobile', 'phone only');
       await fakePushBrowser(page);
       await serveLog(page);
       await page.goto('/');

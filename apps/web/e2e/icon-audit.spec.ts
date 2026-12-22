@@ -95,7 +95,7 @@ export const fails = (r: IconReading) => r.best < 3 || r.lost > 0;
 test.describe('icons on their backgrounds', () => {
   for (const scheme of ['dark'] as const) {
     test(`every icon reads on what it sits on, ${scheme}`, async ({ page }, info) => {
-      test.skip(info.project.name !== 'mobile', 'the icons and their backgrounds are the same on desktop');
+      test.skip(info.project.name.replace('old-', '') !== 'mobile', 'the icons and their backgrounds are the same on desktop');
       test.setTimeout(90_000);
       if (process.env.SHOTS) mkdirSync(OUT, { recursive: true });
       await page.emulateMedia({ colorScheme: scheme });
@@ -206,7 +206,7 @@ async function readCrests(page: Page, where: string): Promise<CrestReading[]> {
 test.describe('division crests on their backgrounds', () => {
   for (const scheme of ['dark'] as const) {
     test(`every crest reads on what it sits on, ${scheme}`, async ({ page }, info) => {
-      test.skip(info.project.name !== 'mobile', 'the crests and their backgrounds are the same on desktop');
+      test.skip(info.project.name.replace('old-', '') !== 'mobile', 'the crests and their backgrounds are the same on desktop');
       test.setTimeout(120_000);
       if (process.env.SHOTS) mkdirSync(OUT, { recursive: true });
       // Reduced motion holds the crest's sheen and sparks still, so both screenshots show the same frame.
