@@ -160,6 +160,11 @@ meRoutes.post('/profile', async (c) => {
     .bind(u.id, displayName, birthYear)
     .run();
   if (acceptTerms === true) await recordTerms(c.env.DB, u.id);
+  try {
+    await forgetEverywhere(c.env, [u.id]); // live maps re-read the name; the save is already committed
+  } catch (err) {
+    console.error('forgetEverywhere failed after profile save', err);
+  }
   return c.json({ ok: true });
 });
 

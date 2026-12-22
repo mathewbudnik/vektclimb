@@ -141,6 +141,23 @@ describe('POST /api/me/home-gym', () => {
   });
 });
 
+describe('POST /api/me/profile rename', () => {
+  it('tells every live map to re-read the name', async () => {
+    const me = await player('Mat');
+    const forgot: [string[], string][] = [];
+    (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = {
+      idFromName: (n: string) => n,
+      get: () => ({ forgetNames: async (ids: string[], slug: string) => void forgot.push([ids, slug]) }),
+    };
+    const res = await app.request(`${ORIGIN}/api/me/profile`, {
+      method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', cookie: me.cookie, 'cf-connecting-ip': `10.7.3.${++ip}` },
+      body: JSON.stringify({ displayName: 'Matty', birthYear: 1990 }),
+    }, f.env);
+    expect(res.status).toBe(200);
+    expect(forgot.map(([ids, slug]) => [ids, slug]).sort()).toEqual([[[me.id], 'memorial'], [[me.id], 'sst']]);
+  });
+});
+
 describe('personal ink', () => {
   const postInk = (cookie: string, ink: unknown) =>
     app.request(`${ORIGIN}/api/me/ink`, {
