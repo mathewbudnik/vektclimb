@@ -73,6 +73,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   db = migratedDb();
   seed();
+  pending = [];
   applied = [];
   roomDiffs = [];
   roomLayers = [];
@@ -100,10 +101,11 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
+/** Work the routes handed to waitUntil, for log() to await. */
+let pending: Promise<unknown>[] = [];
 const post = (path: string, body: unknown, cookie?: string) =>
-  app.request(
-    `${ORIGIN}${path}`,
-    {
+  app.fetch(
+    new Request(`${ORIGIN}${path}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -112,8 +114,9 @@ const post = (path: string, body: unknown, cookie?: string) =>
         ...(cookie ? { cookie } : {}),
       },
       body: JSON.stringify(body),
-    },
+    }),
     env,
+    { waitUntil: (p: Promise<unknown>) => void pending.push(p), passThroughOnException: () => {} } as unknown as ExecutionContext,
   );
 
 /** A signed-in player who has passed the 18+ gate; returns the cookie header and user id. */
@@ -139,7 +142,9 @@ const send = (climbId: string, over: Partial<LogSend> = {}): LogSend => ({
 async function log(cookie: string, sends: LogSend[]): Promise<LogResponse> {
   const res = await post('/api/log', { gym: 'sst', sends }, cookie);
   expect(res.status).toBe(200);
-  return LogResponseSchema.parse(await res.json());
+  const body = LogResponseSchema.parse(await res.json());
+  await Promise.all(pending.splice(0)); // the work after the answer, done before the test looks
+  return body;
 }
 
 const count = (sql: string, ...args: (string | number)[]) =>
@@ -844,8 +849,7 @@ describe('a taken wall nudges the loser\'s push', () => {
     env.GYM_ROOM = { idFromName: (n: string) => n, get: () => room } as unknown as Env['GYM_ROOM'];
 
     const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
-    expect(waitUntil).toHaveBeenCalledOnce();
-    await waitUntil.mock.calls[0]![0];
+    await Promise.all(waitUntil.mock.calls.map(([p]) => p));
     expect(sendPush.mock.calls.map(([, sub, payload]) => [sub.endpoint, payload.body])).toEqual([
       ['https://push.example.invalid/ana', 'Mat took the Arch'],
     ]);
@@ -868,8 +872,7 @@ describe('a taken wall nudges the loser\'s push', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
-    expect(waitUntil).toHaveBeenCalledOnce();
-    await expect(waitUntil.mock.calls[0]![0]).resolves.toBeUndefined();
+    for (const [p] of waitUntil.mock.calls) await expect(p).resolves.toBeUndefined();
     expect(error).toHaveBeenCalledWith('take nudge failed', expect.any(Error));
     spy.mockRestore();
     error.mockRestore();
@@ -1422,12 +1425,46 @@ describe('logging a send: the same answer from fewer reads (D37b)', () => {
     expect(ran.filter(lost)).toHaveLength(1);
   });
 
-  it('reads the database 47 times before answering (53 before D37b), counting each batched statement', async () => {
+  it('answers without waiting for the fresh-set bar to be checked, which runs after', async () => {
     const { cookie, id } = await player();
     addTries(id, 'v1', 3);
     addTries(id, 'v3a', 2);
+    const freshSet = (q: string) => q.includes("status = 'fresh' AND ended_at IS NULL LIMIT 1");
+    const release = hold(freshSet);
     const r = await logAs({ cookie }, batch());
-    expect(r.pathReads).toBe(47);
+    expect(withoutIds(r.body)).toEqual(golden);
+    release();
+    await r.settle();
+    expect(db.prepare("select status, fresh_progress from sets where id = 's3'").get()).toEqual({ status: 'fresh', fresh_progress: 1 });
+  });
+
+  it('the fresh-set bar is saved with the send: work after the answer that never runs loses no progress', async () => {
+    db.exec("update sets set fresh_target = 2 where id = 's3'");
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values
+      ('f1', 's3', 1, 0, 0, 'V1', 1, '#000'), ('f2', 's3', 2, 0, 0, 'V1', 1, '#000')`);
+    const { cookie } = await player();
+    // The work after the answer never finishes (held for good, as a lost waitUntil would be): the bar is still right.
+    const db0 = env.DB;
+    hold((q) => q.includes("status = 'fresh' AND ended_at IS NULL LIMIT 1"));
+    expect((await logAs({ cookie }, [send('f0'), send('f1')])).status).toBe(200);
+    expect(db.prepare("select status, fresh_progress from sets where id = 's3'").get()).toEqual({ status: 'fresh', fresh_progress: 2 });
+    env.DB = db0;
+    // The next send on the wall checks the bar again, so a missed flip happens then.
+    await (await logAs({ cookie }, [send('f2')])).settle();
+    expect(db.prepare("select status, fresh_progress, turf_started_at from sets where id = 's3'").get()).toEqual({ status: 'turf', fresh_progress: 3, turf_started_at: NOW });
+  });
+
+  it('the answer waits on 42 statements, down from 53 (each batched statement counted)', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    // Hold the first read of each piece of work after the answer, so only what the answer waits on is counted.
+    const after = (q: string) => q.includes("type = 'lost'") || q.includes("status = 'fresh' AND ended_at IS NULL LIMIT 1");
+    const release = hold(after);
+    const r = await logAs({ cookie }, batch());
+    expect(withoutIds(r.body)).toEqual(golden);
+    expect(r.pathReads - r.pathSql.filter(after).length).toBe(42);
+    release();
     await r.settle();
   });
 });

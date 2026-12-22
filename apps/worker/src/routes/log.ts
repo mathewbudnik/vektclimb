@@ -482,6 +482,21 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
         )
         .bind(userId, gym.id, next.tier, next.provisional ? 1 : 0, next.promotedAt),
     );
+    // 6. Fresh-set bar (spec §5.5: every send on the wall from anyone fills it), saved with the sends so it is never
+    // lost or counted twice. New, non-repeat sends that count for territory (verified, in hours; held ones count)
+    // advance it, read back from the rows just written: one the INSERT filed as a repeat after all doesn't.
+    if (ledger.length > 0) {
+      statements.push(
+        db
+          .prepare(
+            `UPDATE sets SET fresh_progress = fresh_progress + (
+               SELECT count(*) FROM ascents a WHERE a.set_id = sets.id AND a.id IN (SELECT value FROM json_each(?1))
+                 AND a.is_repeat = 0 AND a.counts_for_territory = 1)
+             WHERE status = 'fresh' AND ended_at IS NULL AND id IN (SELECT set_id FROM ascents WHERE id IN (SELECT value FROM json_each(?1)))`,
+          )
+          .bind(JSON.stringify(ledger.map((l) => l.id))),
+      );
+    }
   }
   // The hourly cap, settled again in the batch: a parallel request may have saved sends since the count above. Over it,
   // the guard's CHECK rolls the whole batch back (no ascent, XP or placement), and this request's sends are rate_limited.
@@ -576,16 +591,21 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     })().catch((e) => console.error('take nudge failed', e)),
   );
 
-  // 6. Fresh-set bar (spec §5.5: every send on the wall from anyone fills it). New, non-repeat sends that
-  // count for territory (verified, in hours; held ones count) advance it; replays never reach here.
-  const byWall = new Map<string, number>();
-  for (const l of ledger) if (l.countsForTerritory && !l.isRepeat) byWall.set(l.wallId, (byWall.get(l.wallId) ?? 0) + 1);
-  for (const [wallId, delta] of byWall) {
-    try {
-      await applyFreshProgress(x.env, wallId, delta, now);
-    } catch (e) {
-      console.error('applyFreshProgress failed', e);
-    }
+  // 6b. A fresh set whose bar the batch filled flips to turf, after the answer. Checking again changes nothing, and a
+  // check that never runs is made by the wall's next send; replays never reach here.
+  const filled = [...new Set(ledger.filter((l) => l.countsForTerritory && !l.isRepeat).map((l) => l.wallId))];
+  if (filled.length > 0) {
+    x.waitUntil(
+      (async () => {
+        for (const wallId of filled) {
+          try {
+            await applyFreshProgress(x.env, wallId, 0, now);
+          } catch (e) {
+            console.error('applyFreshProgress failed', e);
+          }
+        }
+      })(),
+    );
   }
 
   // 7. Climb bounties: counting first sends that aren't held (a held send claims when its hold clears).

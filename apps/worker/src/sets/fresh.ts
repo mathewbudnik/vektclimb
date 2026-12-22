@@ -144,10 +144,12 @@ export async function applyFreshProgress(env: Env, wallId: string, delta: number
     .first<{ id: string }>();
   if (!set) return { flipped: false };
   const x = await loadWall(db, wallId);
-  await db
-    .prepare("UPDATE sets SET fresh_progress = fresh_progress + ? WHERE id = ? AND status = 'fresh'")
-    .bind(Math.max(0, Math.floor(delta)), set.id)
-    .run();
+  if (delta > 0) {
+    await db
+      .prepare("UPDATE sets SET fresh_progress = fresh_progress + ? WHERE id = ? AND status = 'fresh'")
+      .bind(Math.floor(delta), set.id)
+      .run();
+  }
   const s = (await db
     .prepare('SELECT fresh_progress, fresh_target, started_at FROM sets WHERE id = ?')
     .bind(set.id)
