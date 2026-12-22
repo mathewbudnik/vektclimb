@@ -34,6 +34,7 @@ import { applyFreshProgress } from '../sets/fresh';
 import { gameOn } from '../game';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
 import { backdatedAt, hasVisit, isOpenAt, localDay, visitStatement, type OpenHours } from '../visits';
+import { NOT_VOID } from '../voids';
 
 export { isOpenAt, type OpenHours } from '../visits';
 
@@ -67,6 +68,13 @@ type StoredRow = {
   tries_before: number | null;
   /** The XP this send was paid, 0 when none (a repeat, or its climb was paid before). */
   xp: number;
+  gym_id: string;
+  climb_id: string;
+  logged_at: number;
+  effective_at: number;
+  hold_until: number | null;
+  /** 1 while the send is not deleted. */
+  live: number;
 };
 
 /** What GymRoom.applyAscents receives: the engine's ascent plus its hold. */
@@ -211,7 +219,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const { results: stored } = await db
     .prepare(
       `SELECT a.id, a.set_id, a.client_id, a.user_id, a.is_flash, a.is_repeat, a.tier_at_send, a.counts_for_territory,
-              a.reason, a.tries_before, c.grade_numeric,
+              a.reason, a.tries_before, c.grade_numeric, a.gym_id, a.climb_id, a.logged_at, a.effective_at, a.hold_until, ${NOT_VOID} AS live,
               COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind IN ('send', 'capture', 'capture_wall') AND x.ref_id = a.id), 0) AS xp
        FROM ascents a JOIN climbs c ON c.id = a.climb_id WHERE a.client_id IN (${placeholders(sends.length)})`,
     )
@@ -227,8 +235,25 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     else rejected.push({ clientId: s.clientId, reason: 'duplicate_client_id' });
   }
 
+  // A replay can't redo what ran after its first commit, but a climb bounty can be claimed again safely (once per ledger
+  // id): one missed when the first request was cut off after the save is paid now, stamped as it would have been then.
+  const repaired: NonNullable<LogResponse['bounties']> = [];
+  if (game) {
+    for (const r of stored) {
+      if (r.user_id !== userId || r.gym_id !== gym.id || r.live !== 1 || r.counts_for_territory !== 1 || r.is_repeat !== 0 || r.hold_until !== null) continue;
+      try {
+        const send = { ascentId: r.id, clientId: r.client_id, userId, climbId: r.climb_id, tierAtSend: r.tier_at_send, effectiveAt: r.effective_at };
+        repaired.push(...(await claimClimbBounties(db, gym.id, [send], r.logged_at, cfg)));
+      } catch (e) {
+        console.error('claimClimbBounties on replay failed', e);
+      }
+    }
+  }
+
   const before = await currentPlacement(db, userId, gym.id);
-  if (fresh.length === 0) return { accepted, rejected, tier: { tier: before.tier, provisional: before.provisional } };
+  if (fresh.length === 0) {
+    return { accepted, rejected, tier: { tier: before.tier, provisional: before.provisional }, ...(repaired.length > 0 && { bounties: repaired }) };
+  }
 
   // 2. The climbs, scoped to this gym.
   const climbIds = [...new Set(fresh.map((s) => s.climbId))];
@@ -420,7 +445,9 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     );
   }
 
-  if (statements.length === 0) return { accepted, rejected, tier: { tier: before.tier, provisional: before.provisional } };
+  if (statements.length === 0) {
+    return { accepted, rejected, tier: { tier: before.tier, provisional: before.provisional }, ...(repaired.length > 0 && { bounties: repaired }) };
+  }
 
   // 4. One D1 batch: the ascents, their XP and the new placement land together or not at all.
   const next = nextPlacement(window, before, now, cfg);
@@ -504,7 +531,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   // The send is already saved, so a failure here is logged, not returned.
   const clientIds = new Map(accepted.map((a) => [a.ascentId, a.clientId]));
   const claimable = ledger.filter((l) => l.countsForTerritory && !l.isRepeat && l.holdUntil === null);
-  let bounties: LogResponse['bounties'];
+  let bounties: LogResponse['bounties'] = repaired.length > 0 ? repaired : undefined;
   try {
     const paid = await claimClimbBounties(
       db,
@@ -513,7 +540,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
       now,
       cfg,
     );
-    if (paid.length) bounties = paid;
+    if (paid.length) bounties = [...(bounties ?? []), ...paid];
   } catch (e) {
     console.error('claimClimbBounties failed', e);
   }

@@ -710,6 +710,40 @@ describe('climb bounties pay at the send', () => {
     expect(bountyRows()).toEqual([]);
   });
 
+  it('a replay pays a climb bounty the first request saved the send but never paid (cut off after the commit), once, stamped as then', async () => {
+    const id = addBounty('v1');
+    const { cookie, id: me } = await player();
+    const s = send('v1');
+    // The claim fails after the send is saved (the bounties table is out of reach for the first request).
+    db.exec('alter table bounties rename to bounties_away');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await log(cookie, [s])).bounties).toBeUndefined();
+    err.mockRestore();
+    db.exec('alter table bounties_away rename to bounties');
+    expect(bountyRows()).toEqual([]);
+    const paidAt = (db.prepare(`select created_at from xp_ledger where kind = 'send'`).get() as { created_at: number }).created_at;
+    vi.setSystemTime(NOW + HOUR);
+    const replay = await log(cookie, [s]);
+    expect(replay.bounties).toEqual([{ bountyId: id, clientId: s.clientId, kind: 'full', xp: 50, sealed: false }]);
+    expect(bountyRows()).toEqual([{ id: `bounty:${id}`, user_id: me, xp: 50, created_at: paidAt }]);
+    expect((await log(cookie, [s])).bounties).toBeUndefined(); // already paid: nothing more
+    expect(bountyRows()).toHaveLength(1);
+  });
+
+  it('a replay of a deleted send pays no bounty', async () => {
+    addBounty('v1');
+    const { cookie } = await player();
+    const s = send('v1');
+    db.exec('alter table bounties rename to bounties_away');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await log(cookie, [s]);
+    err.mockRestore();
+    db.exec('alter table bounties_away rename to bounties');
+    db.prepare(`insert into ascent_voids (ascent_id, user_id, client_id, voided_at) select id, user_id, client_id, ? from ascents where client_id = ?`).run(NOW, s.clientId);
+    expect((await log(cookie, [s])).bounties).toBeUndefined();
+    expect(bountyRows()).toEqual([]);
+  });
+
   it('a held send pays nothing at log time', async () => {
     addBounty('v5');
     const { cookie } = await player();
