@@ -174,7 +174,7 @@ function DayPicker({ value, onChange, min, max }: { value: LogWhen; onChange: (w
       {/* The pill shows the day in words (a native date input has no placeholder on Android and clips its value); the
           input sits over it, transparent, so the whole pill taps. */}
       <span className="relative inline-flex shrink-0">
-        <span aria-hidden="true" className="vekt-glass type-label flex h-8 items-center gap-1.5 rounded-full px-3 tabular-nums" style={picked ? { color: ACCENT } : undefined}>
+        <span aria-hidden="true" className="vekt-glass type-label flex h-10 items-center gap-1.5 rounded-full px-3 tabular-nums" style={picked ? { color: ACCENT } : undefined}>
           <RemixIcon name={picked ? 'check' : 'calendar'} className="size-[17px]" />
           {picked ? whenLabel(value) : 'Another day'}
         </span>
@@ -229,7 +229,7 @@ function EditPanel({ c, sessionDay, busy, error, onSave, onCancel }: { c: Climb;
         <span data-note-count className="mr-auto text-[13px] text-fg-muted tabular-nums">
           {note.length}/{NOTE_MAX}
         </span>
-        <GlassTile name="send-edit-save" label="Save the send" onTap={() => save()} className={`type-label flex h-8 items-center rounded-full px-4 ${ready ? '' : 'opacity-40'}`}>
+        <GlassTile name="send-edit-save" label="Save the send" onTap={() => save()} className={`type-label flex h-10 items-center rounded-full px-4 ${ready ? '' : 'opacity-40'}`}>
           Save
         </GlassTile>
         <SmallTile name="send-edit-cancel" icon="close" onTap={onCancel}>
@@ -263,7 +263,7 @@ function DeletePanel({ c, busy, error, onDelete, onCancel }: { c: Climb; busy: b
         </p>
       )}
       <div className="flex items-center gap-2">
-        <GlassTile name="send-delete" label="Delete the send" onTap={() => !busy && onDelete()} className={`type-label flex h-8 items-center rounded-full px-4 ${busy ? 'opacity-40' : ''}`} style={{ color: 'var(--ink-vermilion-text)' }}>
+        <GlassTile name="send-delete" label="Delete the send" onTap={() => !busy && onDelete()} className={`type-label flex h-10 items-center rounded-full px-4 ${busy ? 'opacity-40' : ''}`} style={{ color: 'var(--ink-vermilion-text)' }}>
           Delete
         </GlassTile>
         <SmallTile name="send-delete-cancel" icon="close" onTap={onCancel}>

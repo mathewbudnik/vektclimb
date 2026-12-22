@@ -129,7 +129,7 @@ export function SmallTile({
 }) {
   return (
     <span className="contents" {...dataAttr}>
-      <GlassTile name={name} label={label} onTap={() => onTap()} className="type-label flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 tabular-nums">
+      <GlassTile name={name} label={label} onTap={() => onTap()} className="type-label flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 tabular-nums">
         <span className="flex items-center gap-1.5" style={colour ? { color: colour } : undefined}>
           <RemixIcon name={icon} filled={filled} className="size-[17px]" />
           {children}

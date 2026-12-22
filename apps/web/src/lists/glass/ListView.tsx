@@ -143,7 +143,7 @@ export function ListBody({ id, mode, setMode, onClimb, onDeleted }: { id: string
         <div role="group" aria-label="Delete this list" data-list-delete className="mx-4 mt-4 flex flex-col gap-3 rounded-[14px] bg-white/[0.06] px-4 py-3.5">
           <p className="text-[16px] font-semibold">Delete this list? This can't be undone.</p>
           <div className="flex items-center gap-2">
-            <GlassTile name="list-delete" label="Delete the list" onTap={() => void run(() => actions.remove(list.id), onDeleted)} className="type-label flex h-8 items-center rounded-full px-4" style={{ color: 'var(--ink-vermilion-text)' }}>
+            <GlassTile name="list-delete" label="Delete the list" onTap={() => void run(() => actions.remove(list.id), onDeleted)} className="type-label flex h-10 items-center rounded-full px-4" style={{ color: 'var(--ink-vermilion-text)' }}>
               Delete
             </GlassTile>
             <SmallTile name="list-delete-cancel" icon="close" onTap={() => setMode('idle')}>
