@@ -638,6 +638,29 @@ describe('rate limits (counted in D1, per user)', () => {
     const again = await log(cookie, sends.slice(0, 30));
     expect(again.accepted).toEqual(body.accepted);
   });
+
+  it('the hourly cap holds against a parallel request: sends it fills the hour with first leave nothing behind', async () => {
+    const { cookie, id } = await player();
+    const s = send('v1');
+    // A parallel request saves 30 sends between this one's count and its batch.
+    const batch = env.DB.batch.bind(env.DB);
+    env.DB.batch = (async (list: D1PreparedStatement[]) => {
+      for (let i = 0; i < 30; i++) {
+        db.prepare(
+          `insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at,
+             effective_at, geo_status, counts_for_territory, is_repeat) values (?, ?, ?, 'v1b', 's1', 'w1', 'sst', 'vekt', 'BASE', ?, ?, 'none', 0, 1)`,
+        ).run(`par${i}`, `par${i}`, id, NOW, NOW);
+      }
+      env.DB.batch = batch;
+      return batch(list);
+    }) as typeof env.DB.batch;
+    const body = await log(cookie, [s]);
+    expect(body.accepted).toEqual([]);
+    expect(body.rejected).toEqual([{ clientId: s.clientId, reason: 'rate_limited' }]);
+    expect(count('ascents where client_id = ?', s.clientId)).toBe(0);
+    expect(count('xp_ledger where user_id = ?', id)).toBe(0);
+    expect(applied).toEqual([]);
+  });
 });
 
 describe('fresh-set bar (spec §5.5)', () => {

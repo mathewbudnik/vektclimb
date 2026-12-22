@@ -470,7 +470,29 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
         .bind(userId, gym.id, next.tier, next.provisional ? 1 : 0, next.promotedAt),
     );
   }
-  await db.batch(statements);
+  // The hourly cap, settled again in the batch: a parallel request may have saved sends since the count above. Over it,
+  // the guard's CHECK rolls the whole batch back (no ascent, XP or placement), and this request's sends are rate_limited.
+  if (ledger.length > 0) {
+    statements.unshift(
+      db
+        .prepare('INSERT INTO setter_guard (n) SELECT (SELECT count(*) FROM ascents WHERE user_id = ? AND logged_at > ?) + ? > ?')
+        .bind(userId, now - HOUR_MS, ledger.length, cfg.limits.sendsPerHour),
+      db.prepare('DELETE FROM setter_guard'),
+    );
+  }
+  try {
+    await db.batch(statements);
+  } catch (e) {
+    if (!(e instanceof Error && /CHECK constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`))) throw e;
+    const dropped = new Set(ledger.map((l) => l.id));
+    for (const a of accepted) if (dropped.has(a.ascentId)) rejected.push({ clientId: a.clientId, reason: 'rate_limited' });
+    return {
+      accepted: accepted.filter((a) => !dropped.has(a.ascentId)),
+      rejected,
+      tier: { tier: before.tier, provisional: before.provisional },
+      ...(repaired.length > 0 && { bounties: repaired }),
+    };
+  }
   const tier = { tier: next.tier, provisional: next.provisional };
 
   // The first sends the INSERT filed as repeats after all: what follows (live state, fresh bar, bounties) and the answer agree.
