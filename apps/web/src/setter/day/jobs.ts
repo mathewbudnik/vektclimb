@@ -145,7 +145,19 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
       const c = queue.current[0]!;
       try {
         await qc.cancelQueries({ queryKey: key }); // a read already out would put the old state back
-        const fresh = JobsReadSchema.parse(await send(slug, c));
+        const answer = JobsReadSchema.safeParse(await send(slug, c));
+        if (!answer.success) {
+          // The server took it, but its answer can't be read (an app older or newer than the server): it went, so it is not
+          // reported as refused, and the jobs are read again.
+          console.error(answer.error);
+          drop((x) => x === c);
+          await qc.refetchQueries({ queryKey: key }).catch(() => {});
+          if (c.do === 'climb' || c.do === 'swap') readGym();
+          setOffline(false);
+          tries = 0;
+          continue;
+        }
+        const fresh = answer.data;
         await qc.cancelQueries({ queryKey: key });
         qc.setQueryData(key, fresh);
         const onMap = c.do === 'climb' || (c.do === 'swap' && !!(c.live.a ?? c.live.b));
