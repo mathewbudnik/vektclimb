@@ -51,7 +51,7 @@ type Sel = { job: string; i: number };
 type Ask = { job: string; kind: 'back' } | { job: string; kind: 'give'; i: number };
 type Mode = 'grade' | 'color';
 /** Something done, and the one change that takes it back: undo never touches anyone else's work. */
-type Act = { text: string; back: () => void; sel?: Sel | null; mode?: Mode; /** The job this act made: undoing it would take the whole job off. */ made?: string };
+type Act = { text: string; back: () => void; sel?: Sel | null; mode?: Mode; /** The job this act made: undoing it would take the whole job off. */ made?: string; /** What it sent. */ does?: Change[] };
 
 const REFUSED: Record<string, string> = {
   already_down: 'Someone already stripped part of that.',
@@ -134,6 +134,11 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const refused = (c: Change, code: string) => {
+    // What was refused never happened: there is nothing to undo.
+    setActs((l) => {
+      const k = l.map((a) => !!a.does?.includes(c)).lastIndexOf(true);
+      return k < 0 ? l : l.filter((_, i) => i !== k);
+    });
     if (code === 'taken' && c.do === 'edit' && c.edit.op === 'claim') {
       navigator.vibrate?.([20, 40, 20]);
       setSel(null);
@@ -243,7 +248,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   // ----- doing and undoing -----
   const act = (text: string, does: Change[], back: () => void, undoSel?: Sel | null, was?: Mode, made?: string) => {
     if (does.length) change(...does);
-    setActs((l) => [...l.slice(-9), { text, back, sel: undoSel, mode: was, made }]);
+    setActs((l) => [...l.slice(-9), { text, back, sel: undoSel, mode: was, made, does }]);
   };
   /** Everyone else with a section of it, or a boulder to their name. */
   const others = (j: SetterJob) => [...new Set(j.who.filter((w): w is string => !!w && w !== me))];
