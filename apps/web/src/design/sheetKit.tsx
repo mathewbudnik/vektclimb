@@ -178,8 +178,14 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   /** Let go after a drag (the grabber's or the content's): spring to `to` at the finger's speed (px per ms), and close
    * too when `close`. Rule 2: the speed carries into the spring, so a flick keeps moving as the finger left it. */
   const settle = useRef((to: Detent, close: boolean, v: number) => {
-    if (to !== live.current.detent) haptics.selectionChanged();
     const h = window.innerHeight;
+    // Closed from elsewhere while the finger held it: the release finishes the exit (this spring replaces the exit's
+    // onDone), so the sheet is still removed.
+    if (!live.current.present) {
+      springTo(y, h * DETENT_FRACTION.full, { spring: SHEET, reduced: live.current.reduced, velocity: v * 1000, onDone: () => removed.current?.() });
+      return;
+    }
+    if (to !== live.current.detent) haptics.selectionChanged();
     // After a pull that closes: if the owner keeps the sheet (a question first), it springs back to the height it had
     // once this settle has ended. A closing sheet's exit retargets the spring, which drops this onDone; so does any
     // other move of the sheet.
@@ -206,6 +212,7 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   // The grabber and header: the sheet follows the finger; the release speed (its last 100 ms, not the drag's average)
   // picks the height and closes the sheet on a fling down past the smallest one (design/release.ts).
   const start = useRef<{ y0: number; p0: number; id: number; samples: { t: number; y: number }[] } | null>(null);
+  if (!present) start.current = null; // closing: a finger still on the grabber no longer moves it
   const drag = {
     onPointerDown: (e: React.PointerEvent) => {
       e.stopPropagation();
