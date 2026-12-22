@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountFlow, howto, onboardingHref, profileLede, returnTo, signInLede } from './Onboarding';
+import { accountFlow, closeOnboarding, howto, onboardingHref, profileLede, returnTo, signInLede } from './Onboarding';
 
 const TERRITORY = /wall|take|hold|division|crew|bount|XP|score|swords/i;
 
@@ -59,5 +59,22 @@ describe('"I have an account" goes straight to signing in', () => {
     expect(accountFlow({ account: 1 })).toBe(true);
     expect(accountFlow({ account: '1' })).toBe(true);
     for (const no of [{}, { account: 0 }, { account: 'yes' }, { next: '/x' }]) expect(accountFlow(no)).toBe(false);
+  });
+});
+
+describe('Close', () => {
+  // Replacing onboarding's entry left [map, map]: the first Back (Android's too) did nothing you could see (fe-climber-15).
+  it('goes back to the entry behind onboarding when there is one', () => {
+    const calls: string[] = [];
+    const history = { canGoBack: () => true, back: () => void calls.push('back') };
+    closeOnboarding(history, (href) => void calls.push(`replace ${href}`), '/?sheet=climb');
+    expect(calls).toEqual(['back']);
+  });
+
+  it('opened directly, it goes to `back` in place of onboarding', () => {
+    const calls: string[] = [];
+    const history = { canGoBack: () => false, back: () => void calls.push('back') };
+    closeOnboarding(history, (href) => void calls.push(`replace ${href}`), '/');
+    expect(calls).toEqual(['replace /']);
   });
 });
