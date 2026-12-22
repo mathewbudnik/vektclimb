@@ -614,7 +614,7 @@ export function MapScreen() {
   const offline = (gym.isError && !missing) || (gameOn && live.failed);
   // Map-first's Offline pill: only a dropped connection (not a server error), and only over a map already drawn.
   const online = useOnline();
-  const netDown = Boolean(payload) && networkDown(online, gym.isError ? gym.error : null);
+  const netDown = Boolean(payload) && (networkDown(online, gym.isError ? gym.error : null) || (gameOn && live.unreachable));
   // Losing the connection puts the sheet up: the offline notice and its retry live there.
   useEffect(() => {
     // Map-first has no offline notice yet: the old gym sheet must not open on it (it also takes the controls away).
