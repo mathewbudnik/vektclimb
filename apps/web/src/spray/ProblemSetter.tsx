@@ -68,6 +68,14 @@ const STEPS = { holds: 'Step 1 of 3: Holds', details: 'Step 2 of 3: Details', ch
 type Step = keyof typeof STEPS;
 /** The step the header Back goes to; none from the first, where Back leaves the screen. */
 export const stepBefore = (s: Step): Step | null => (s === 'check' ? 'details' : s === 'details' ? 'holds' : null);
+
+/** The header Back's first try (SprayBack `first`): steps back one and answers true, doing nothing mid-save; false from the first step, so Back leaves. */
+export function stepBackFirst(step: Step, saving: boolean, goStep: (s: Step) => void): boolean {
+  const s = stepBefore(step);
+  if (!s) return false;
+  if (!saving) goStep(s);
+  return true;
+}
 const noStep = () => false;
 /** The header Back's first try: the steps' body steps back one and answers true, else Back leaves (SprayBack `first`). */
 const StepBack = createContext<RefObject<() => boolean> | null>(null);
@@ -557,12 +565,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const stepBack = useContext(StepBack);
   useEffect(() => {
     if (!stepBack) return;
-    stepBack.current = () => {
-      const s = stepBefore(step);
-      if (!s) return false;
-      if (!saving) goStep(s);
-      return true;
-    };
+    stepBack.current = () => stepBackFirst(step, saving, goStep);
     return () => {
       stepBack.current = noStep;
     };
