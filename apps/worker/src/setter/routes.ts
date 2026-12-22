@@ -31,9 +31,15 @@ import { gymMenuRoutes } from './gymMenu';
 import { contactsRoutes } from './contacts';
 import { autoReportsRoutes } from './autoReports';
 import { plasticSendRoutes } from './plasticSend';
+import { forgetGymMaps } from '../gymMapCache';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
 
+// A publish (a set, a day, a job or one climb) changes the climber map: the setter sees it at once in this data centre.
+setterRoutes.use('*', async (c, next) => {
+  await next();
+  if (c.req.method === 'POST' && c.req.path.endsWith('/publish') && c.res.ok) await forgetGymMaps(c.env);
+});
 setterRoutes.route('/', staffRoutes);
 setterRoutes.route('/', gymRoutes);
 setterRoutes.route('/', floorRoutes);

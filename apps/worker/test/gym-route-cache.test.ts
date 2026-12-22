@@ -6,12 +6,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DatabaseSync } from 'node:sqlite';
 import { weekOf } from '@vekt/engine';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app, type Env } from '../src/index';
 import { buildSeedSql, type Snapshot } from '../src/db/snapshot';
 import mini from './fixtures/mini-snapshot.json';
 import { d1, migratedDb } from './d1';
 import { fixture } from './sets-fixture';
+import { installCaches } from './cache-stub';
+import { fixtureSource } from '../src/sync/source';
+import { runSync } from '../src/sync/apply';
 
 const GOLDEN = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/gym-payload-golden.json');
 const NATIVE = 'capacitor://localhost';
@@ -142,12 +145,91 @@ describe('GET /api/gyms/:slug payload', () => {
     expect(want.signedOut).not.toContain('150');
   });
 
-  it('reads D1 this many times per map open', async () => {
+  it('reads D1 this many times per map open with no cache: 8 signed out, 13 signed in (was 12 and 17 before D37a)', async () => {
     reads = 0;
     await send('GET', '/api/gyms/sst');
-    const signedOut = reads;
+    expect(reads).toBe(8);
     reads = 0;
     await send('GET', '/api/gyms/sst', { authorization: namer.authorization });
-    console.log(`D1 statements per map open: signed out ${signedOut}, signed in ${reads}`);
+    expect(reads).toBe(13);
+  });
+});
+
+describe('GET /api/gyms/:slug with the shared part cached 30 s', () => {
+  let store: ReturnType<typeof installCaches>;
+  beforeEach(() => {
+    store = installCaches();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const want = () => JSON.parse(readFileSync(GOLDEN, 'utf8')) as Awaited<ReturnType<typeof bodies>>;
+  const read = async (headers: Record<string, string> = {}) => (await send('GET', '/api/gyms/sst', headers)).text();
+
+  it('every viewer still gets the golden body, whoever filled the cache: the namer first', async () => {
+    expect(await read({ authorization: namer.authorization })).toBe(want().namerBearer);
+    expect(store.size).toBe(1);
+    expect(await bodies()).toEqual(want());
+  });
+
+  it('every viewer still gets the golden body, whoever filled the cache: a signed-out viewer first', async () => {
+    expect(await read()).toBe(want().signedOut);
+    expect(await read({ cookie: namer.cookie })).toBe(want().namerCookie);
+    expect(await bodies()).toEqual(want());
+  });
+
+  it('no body carries the held-name side table or anyone\'s id', async () => {
+    for (const body of Object.values(await bodies())) {
+      for (const leak of ['fa_user_id', 'fa_held', '"held"', 'userId', namer.id, other.id]) expect(body).not.toContain(leak);
+    }
+  });
+
+  it('a cached open reads D1 3 times signed out (was 12) and 8 signed in (was 17)', async () => {
+    await read();
+    reads = 0;
+    await read();
+    expect(reads).toBe(3);
+    reads = 0;
+    await read({ authorization: namer.authorization });
+    expect(reads).toBe(8);
+  });
+
+  it('the shared part is at most 30 s old; the viewer\'s own part is never cached', async () => {
+    const t0 = Date.now();
+    await read();
+    const [, sent, scouted] = climbs;
+    db.prepare('update sets set fresh_progress = 7 where id = ?').run(sent!.set_id);
+    // The namer's scout and bounty claim show at once.
+    db.prepare(`insert into climb_scouts (id, climb_id, user_id, ascent_id, grade_offset, at) values ('cs2', ?, ?, 'a-sent', 0, 2)`).run(sent!.id, namer.id);
+    db.prepare(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('bounty:b-open', ?, 'sst', 50, 'bounty', 'b-open', 2)`).run(namer.id);
+    const mine = JSON.parse(await read({ authorization: namer.authorization })) as { climbs: { id: string; scout: { youScouted: boolean; canScout: boolean } }[]; bounties: { id: string; youClaimed: string | null }[] };
+    expect(mine.climbs.find((c) => c.id === sent!.id)!.scout).toMatchObject({ youScouted: true, canScout: false });
+    expect(mine.climbs.find((c) => c.id === scouted!.id)!.scout.youScouted).toBe(true);
+    expect(mine.bounties.find((b) => b.id === 'b-open')!.youClaimed).toBe('full');
+    // Another viewer within 30 s gets the cached walls; after it, the fresh ones.
+    const progress = async () => (JSON.parse(await read()) as { walls: { setId: string; freshProgress: number }[] }).walls.find((w) => w.setId === sent!.set_id)!.freshProgress;
+    vi.spyOn(Date, 'now').mockReturnValue(t0 + 29_000);
+    expect(await progress()).not.toBe(7);
+    vi.spyOn(Date, 'now').mockReturnValue(t0 + 31_000);
+    expect(await progress()).toBe(7);
+  });
+
+  it('naming an FA drops this data centre\'s copy: the namer and everyone here see the name at once', async () => {
+    const [, sent] = climbs;
+    db.prepare('update climbs set is_feature = 1 where id = ?').run(sent!.id);
+    await read();
+    const res = await send('POST', '/api/fa-name', { authorization: namer.authorization }, { climbId: sent!.id, name: 'Sky Line' });
+    expect(res.status).toBe(200);
+    expect(await read()).toContain('Sky Line');
+  });
+
+  it('a sync that changes the gym drops this data centre\'s copy', async () => {
+    await read();
+    const snap = structuredClone(mini) as unknown as Snapshot;
+    snap.climbs[0]!.holdColor = '#123456';
+    expect(await read()).not.toContain('#123456');
+    await runSync(env, fixtureSource(snap), Date.now());
+    expect(await read()).toContain('"holdColor":"#123456"');
   });
 });

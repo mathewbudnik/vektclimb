@@ -3,6 +3,7 @@ import type { Env } from '../index';
 import { applyFreshProgress, endSetAndBank, startNewSet } from '../sets/lifecycle';
 import { parseSnapshot, planSync, type LiveClimb, type SyncPlan, type SyncState, type WallPlan, type WallState } from './plan';
 import type { SyncSource } from './source';
+import { forgetGymMap } from '../gymMapCache';
 
 export type SyncSummary =
   | { frozen: true; reason: string }
@@ -156,6 +157,7 @@ export async function runSync(env: Env, source: SyncSource, at: number): Promise
       ? await env.DB.prepare('SELECT 1 AS x FROM setter_gyms sg JOIN gyms g ON g.id = sg.gym_id WHERE g.slug = ? AND sg.run_by_vekt = 1').bind(snap.gym.slug).first()
       : null;
     if (adopted || !(await applySync(env, plan, at))) return { frozen: true, reason: RUN_IN_VEKT };
+    if (snap && !plan.frozen) await forgetGymMap(env, snap.gym.slug);
     if (snap && !plan.frozen) {
       const next = plan.walls.filter((w) => w.pendingStrip).map((w) => w.wallId);
       if (next.length > 0) await env.BLOBS.put(PENDING_STRIPS_KEY(snap.gym.slug), JSON.stringify(next));

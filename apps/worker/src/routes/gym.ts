@@ -14,6 +14,7 @@ import { validFloorLines, validParts, validZone } from '../db/snapshot';
 import { hiddenGradeSets, wallsBeingSet } from '../setter/climberView';
 import { gymNoonMs, localDay } from '../visits';
 import { REAL_SEND, viewerId } from './climb';
+import { keepGymMap, readGymMap } from '../gymMapCache';
 
 /** Wall height in plan units; matches the height the iso pins were built at (seed). */
 export const WALL_HEIGHT = 40;
@@ -45,6 +46,8 @@ type ClimbRow = {
   spatial_index: number;
   is_feature: number;
   fa_name: string | null;
+  fa_user_id: string | null;
+  fa_held: number;
   pin_x: number;
   pin_y: number;
   scouts: number;
@@ -76,16 +79,15 @@ const kindOf = (k: string): WallKind => (k === 'rope' ? 'rope' : 'boulder');
 const CLIMBS_SQL = `
   SELECT c.id, s.wall_id, c.set_id, c.grade_label, c.grade_numeric, c.hold_color, c.hold_color2,
          c.spatial_index, c.is_feature, c.pin_x, c.pin_y,
-         -- A held FA name reads as no name until the owner reviews it, except to its namer (?2), who is never told.
-         CASE WHEN (?2 IS NULL OR c.fa_user_id IS NOT ?2)
-                   AND EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL)
-              THEN NULL ELSE c.fa_name END AS fa_name,
+         -- A held FA name reads as no name until the owner reviews it, except to its namer, who is never told (forViewer).
+         c.fa_name, c.fa_user_id,
+         EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL) AS fa_held,
          (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) AS scouts,
          c.consensus_grade, c.consensus_styles_json, c.set_at, c.style_tags_json, c.scout_locked_at, s.started_at AS set_started_at,
          -- The wall's kind as the setter app has it (ropes.ts): a hidden grade follows the boulder or the rope setting.
          coalesce(sw.kind, w.kind) AS wall_kind
   FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id LEFT JOIN setter_walls sw ON sw.wall_id = w.id
-  WHERE w.gym_id = ?1 AND s.status != 'archived' AND c.removed_at IS NULL
+  WHERE w.gym_id = ? AND s.status != 'archived' AND c.removed_at IS NULL
   ORDER BY s.wall_id, c.spatial_index`;
 
 /** The slice of the gym config the client uses. Anti-abuse thresholds stay server-side. */
@@ -228,18 +230,25 @@ function strings(json: string | null): string[] {
   }
 }
 
-function scoutOf(c: ClimbRow, viewer: Awaited<ReturnType<typeof viewerScouting>> | null): ClimbScoutDTO {
+type Scouting = Awaited<ReturnType<typeof viewerScouting>>;
+
+/** A climb's scout state as a signed-out viewer sees it; viewerScout fills in a signed-in one's own part. */
+function scoutOf(c: ClimbRow): ClimbScoutDTO {
   const locked = c.scout_locked_at !== null;
-  const youScouted = viewer?.scouted.has(c.id) ?? false;
   return {
     scouts: c.scouts,
     cap: SCOUT_CAP,
     lockedAt: c.scout_locked_at,
     consensusGrade: c.consensus_grade,
     consensusStyles: locked ? strings(c.consensus_styles_json) : [],
-    youScouted,
-    canScout: !!viewer && !locked && !youScouted && c.scouts < SCOUT_CAP && viewer.sent.has(c.id),
+    youScouted: false,
+    canScout: false,
   };
+}
+
+function viewerScout(s: ClimbScoutDTO, climbId: string, viewer: Scouting): ClimbScoutDTO {
+  const youScouted = viewer.scouted.has(climbId);
+  return { ...s, youScouted, canScout: s.lockedAt === null && !youScouted && s.scouts < SCOUT_CAP && viewer.sent.has(climbId) };
 }
 
 type Geometry = { joined: Pt[][]; prisms: ReturnType<typeof buildIsoPrism>[] };
@@ -260,18 +269,16 @@ function wallGeometry(rows: { w: WallRow; polyline: Pt[] }[]): Geometry {
   return built;
 }
 
-/** `viewerId` (a signed-in player) fills each climb's `youScouted` and `canScout`. */
-export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: string | null = null, env: { GAME_OFF_GYMS?: string } = {}): Promise<GymPayload> {
-  const now = Date.now();
-  const [wallRows, climbRows, viewer, bounties, gradeHidden, beingSet] = await Promise.all([
+/**
+ * The map as a signed-out viewer sees it (no bounties), plus each held FA name with its namer, to show that one
+ * person (forViewer). The same for everyone, so it may be cached; `held` never leaves the server.
+ */
+type SharedGym = { payload: Omit<GymPayload, 'bounties'>; held: { climbId: string; userId: string; name: string }[] };
+
+async function loadSharedGym(db: D1Database, gym: GymRow, env: { GAME_OFF_GYMS?: string }, now: number): Promise<SharedGym> {
+  const [wallRows, climbRows, gradeHidden, beingSet] = await Promise.all([
     db.prepare(WALLS_SQL).bind(gym.id).all<WallRow>(),
-    // viewerId is only set for signed-in requests, which are served private and no-store, never from the public cache.
-    db.prepare(CLIMBS_SQL).bind(gym.id, viewerId).all<ClimbRow>(),
-    viewerId ? viewerScouting(db, gym.id, viewerId, now) : null,
-    loadBounties(db, gym, viewerId, now).catch((err) => {
-      console.error(`bounties unreadable for gym ${gym.id}`, err); // serve the map without them (migration 0018 not applied?)
-      return [] as Bounty[];
-    }),
+    db.prepare(CLIMBS_SQL).bind(gym.id).all<ClimbRow>(),
     // A gym may hide grades on new sets (setter app, "What climbers see"): such a climb reads as ungraded.
     hiddenGradeSets(db, gym.id, now),
     wallsBeingSet(db, gym.id, now),
@@ -311,11 +318,11 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
     });
   }
   const kept = new Set(walls.map((w) => w.id));
-  return {
+  const live = climbRows.results.filter((c) => kept.has(c.wall_id));
+  const payload: SharedGym['payload'] = {
     gym: { slug: gym.slug, name: gym.name, game: gameOn(env, gym.slug), config: publicConfig(gym.config_json), floorLines: parseFloorLines(gym), pads: parsePads(gym) },
     walls,
-    climbs: climbRows.results
-      .filter((c) => kept.has(c.wall_id))
+    climbs: live
       .map(
         (c): GymClimb => ({
           id: c.id,
@@ -328,15 +335,47 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
           holdColor2: c.hold_color2,
           spatialIndex: c.spatial_index,
           isFeature: c.is_feature === 1,
-          faName: c.fa_name,
+          faName: c.fa_held ? null : c.fa_name,
           setAt: c.set_at ?? c.set_started_at,
           // The crowd's styles stay hidden until the scout locks, as in scoutOf.
           tags: [...new Set([...strings(c.style_tags_json), ...(c.scout_locked_at !== null ? strings(c.consensus_styles_json) : [])])],
-          scout: scoutOf(c, viewer),
+          scout: scoutOf(c),
         }),
       ),
+  };
+  const held = live.flatMap((c) => (c.fa_held && c.fa_user_id && c.fa_name ? [{ climbId: c.id, userId: c.fa_user_id, name: c.fa_name }] : []));
+  return { payload, held };
+}
+
+/** One viewer's map: the shared part with their held FA name, their scouting and this week's bounties as they see them. */
+async function forViewer(db: D1Database, gym: GymRow, shared: SharedGym, viewerId: string | null, env: { GAME_OFF_GYMS?: string }, now: number): Promise<GymPayload> {
+  const [viewer, bounties] = await Promise.all([
+    viewerId ? viewerScouting(db, gym.id, viewerId, now) : null,
+    loadBounties(db, gym, viewerId, now).catch((err) => {
+      console.error(`bounties unreadable for gym ${gym.id}`, err); // serve the map without them (migration 0018 not applied?)
+      return [] as Bounty[];
+    }),
+  ]);
+  const { payload } = shared;
+  const mine = new Map(shared.held.filter((h) => h.userId === viewerId).map((h) => [h.climbId, h.name]));
+  return {
+    ...payload,
+    gym: { ...payload.gym, game: gameOn(env, gym.slug) },
+    climbs: !viewer
+      ? payload.climbs
+      : payload.climbs.map((c) => ({
+          ...c,
+          ...(mine.has(c.id) ? { faName: mine.get(c.id)! } : {}),
+          scout: viewerScout(c.scout!, c.id, viewer), // loadSharedGym gives every climb one
+        })),
     bounties,
   };
+}
+
+/** `viewerId` (a signed-in player) fills each climb's `youScouted` and `canScout`, and shows them their held FA name. */
+export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: string | null = null, env: { GAME_OFF_GYMS?: string } = {}): Promise<GymPayload> {
+  const now = Date.now();
+  return forViewer(db, gym, await loadSharedGym(db, gym, env, now), viewerId, env, now);
 }
 
 export const gymRoutes = new Hono<{ Bindings: Env }>();
@@ -351,7 +390,18 @@ gymRoutes.get('/:slug', async (c) => {
   c.header('Vary', 'Cookie, Authorization');
   c.header('Cache-Control', viewer ? 'private, no-store' : 'public, max-age=60');
   // This week's bounties are opened by the cron (every 10 minutes) and /league, never by a map open.
-  return c.json(await loadGymPayload(c.env.DB, gym, viewer, c.env));
+  const now = Date.now();
+  let shared = await readGymMap<SharedGym>(c.env, gym.slug);
+  if (!shared) {
+    shared = await loadSharedGym(c.env.DB, gym, c.env, now);
+    const keep = keepGymMap(c.env, gym.slug, shared);
+    try {
+      c.executionCtx.waitUntil(keep);
+    } catch {
+      await keep; // no execution context (a test calling the app directly)
+    }
+  }
+  return c.json(await forViewer(c.env.DB, gym, shared, viewer, c.env, now));
 });
 
 const POPULARITY_DAYS = 7;
