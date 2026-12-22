@@ -83,6 +83,18 @@ gymRoutes.post('/gyms/:slug/hand-back', async (c) => {
   const gym = await gymOf(c, c.req.param('slug'));
   await ownerAt(c, gym.id);
   const db = c.env.DB;
+  // The next turn reads the gym in full, not 'unchanged' on a fingerprint from before the adopt; strips wait for two reads
+  // again. The keys go before the gym is Plastic's, so no turn reads the old state, and again after, in case one wrote it
+  // back in between. (While VEKT runs the gym the sync never reads them, so clearing them early costs nothing.)
+  const forgetSync = async () => {
+    await c.env.BLOBS.delete(syncStateKey(gym.slug));
+    await c.env.BLOBS.delete(PENDING_STRIPS_KEY(gym.slug));
+  };
+  const ready = await db
+    .prepare("SELECT 1 AS x FROM setter_gyms WHERE gym_id = ?1 AND run_by_vekt = 1 AND NOT EXISTS (SELECT 1 FROM setter_jobs WHERE gym_id = ?1 AND state = 'open')")
+    .bind(gym.id)
+    .first();
+  if (ready) await forgetSync();
   // One statement, so a job opened since a check can't slip through.
   const r = await db
     .prepare("UPDATE setter_gyms SET run_by_vekt = 0 WHERE gym_id = ?1 AND run_by_vekt = 1 AND NOT EXISTS (SELECT 1 FROM setter_jobs WHERE gym_id = ?1 AND state = 'open')")
@@ -94,8 +106,6 @@ gymRoutes.post('/gyms/:slug/hand-back', async (c) => {
     const open = (await db.prepare("SELECT count(*) AS n FROM setter_jobs WHERE gym_id = ? AND state = 'open'").bind(gym.id).first<{ n: number }>())?.n ?? 0;
     return c.json({ error: 'open_jobs', open }, 409);
   }
-  // The next turn reads the gym in full, not 'unchanged' on a fingerprint from before the adopt; strips wait for two reads again.
-  await c.env.BLOBS.delete(syncStateKey(gym.slug));
-  await c.env.BLOBS.delete(PENDING_STRIPS_KEY(gym.slug));
+  await forgetSync();
   return c.json({ ok: true });
 });

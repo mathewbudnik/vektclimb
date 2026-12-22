@@ -84,6 +84,24 @@ describe('hand back to Plastic', () => {
     expect((await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie)).status).toBe(200);
   });
 
+  it('clears the sync state before the gym is Plastic\'s again, and after', async () => {
+    await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
+    f.kv.set('sync/sst/state', JSON.stringify({ fingerprint: 'old', fullAt: NOW }));
+    f.kv.set('sync/sst/pending-strips', '["w1"]');
+    const atUpdate: boolean[] = [];
+    const prepare = f.env.DB.prepare.bind(f.env.DB);
+    f.env.DB.prepare = ((sql: string) => {
+      if (sql.startsWith('UPDATE setter_gyms SET run_by_vekt = 0')) {
+        atUpdate.push(f.kv.has('sync/sst/state') || f.kv.has('sync/sst/pending-strips'));
+        f.kv.set('sync/sst/state', JSON.stringify({ fingerprint: 'old', fullAt: NOW })); // a turn wrote it back in between
+      }
+      return prepare(sql);
+    }) as typeof f.env.DB.prepare;
+    expect((await f.call('POST', '/api/setter/gyms/sst/hand-back', {}, cookie)).status).toBe(200);
+    expect(atUpdate).toEqual([false]);
+    expect(f.kv.has('sync/sst/state')).toBe(false);
+  });
+
   it('is refused while any area is open', async () => {
     await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
     f.db.exec(`insert into setter_jobs (id, gym_id, state, doc_json, created_by, created_at, updated_at, down_at) values
