@@ -56,6 +56,9 @@ export const opensBoard = (date: string, today: string, runByVekt: boolean): boo
 export const offersPlanDay = (slug: string, runByVekt: boolean, date: string, today: string, sets: Assignment['sets'] | undefined): boolean =>
   runByVekt && (!isGymSlug(slug) || gymInfo(slug).disciplines.includes('rope') || (date >= today && (sets ?? []).some((s) => s.set.status === 'pending')));
 
+/** "Plan this day" on a day with nothing planned (the calendar, an empty day's board): never at a boulder-only gym. */
+export const offersPlanEmptyDay = (slug: string, runByVekt: boolean): boolean => offersPlanDay(slug, runByVekt, '', '', undefined);
+
 /** The date list's days to come that have a plan, soonest first. */
 export const upcomingSetDays = (dates: string[], today: string): string[] => [...new Set(dates)].filter((d) => d > today).sort();
 

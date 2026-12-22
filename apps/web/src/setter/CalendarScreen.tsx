@@ -6,6 +6,7 @@ import type { SetterCalendar, SetterGym, SetterTask } from '@vekt/shared';
 import { call, myStaffId, useCalendar, useRefreshSetter, useSetterDue, useSetterGym, useSetterMe, useTasks, wallLabel } from './api';
 import { GlassButton } from '../design/GlassButton';
 import { RemixIcon } from '../design/remixIcons';
+import { offersPlanEmptyDay } from './assignment';
 import { dayLabel, monthGrid, monthOf, shiftMonth } from './calendar';
 import { Rows, caption, chip, glassLink, rowLight, sectionTitle, switchInput } from './fields';
 import { nClimbs } from './grades';
@@ -116,7 +117,7 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: Setter
             Open the board
           </Link>
         ) : (
-          g.runByVekt && (
+          offersPlanEmptyDay(g.slug, g.runByVekt) && (
             <Link to="/setter/$gym/plan" params={{ gym: g.slug }} search={{ date: day }} className={`${glassLink} self-start`}>
               Plan this day
             </Link>

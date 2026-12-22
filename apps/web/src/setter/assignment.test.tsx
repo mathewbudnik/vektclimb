@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DateSheet, ZoneTabs } from './AssignmentScreen';
-import { boardDay, dayTitle, emptyLine, offersPlanDay, opensBoard, pastSetDays, setParam, shownSetName, shownTab, upcomingSetDays, zoneTabs, type ZoneTab } from './assignment';
+import { boardDay, dayTitle, emptyLine, offersPlanDay, offersPlanEmptyDay, opensBoard, pastSetDays, setParam, shownSetName, shownTab, upcomingSetDays, zoneTabs, type ZoneTab } from './assignment';
 
 const TODAY = '2026-12-08';
 const row = (wall: string, status: ZoneTab['set']['status'], id = `${wall}-${status}`) => ({ wall: { id: wall, name: `Hummingbird ${wall}` }, set: { id, status } }) as ZoneTab;
@@ -52,6 +52,9 @@ describe('which page a day opens on', () => {
     const planned = [{ wall: { id: 'w1', name: 'Zone 13' }, set: { status: 'pending' } }] as unknown as ZoneTab[];
     const live = [{ wall: { id: 'w1', name: 'Zone 13' }, set: { status: 'current' } }] as unknown as ZoneTab[];
     expect(offersPlanDay('sst', true, TODAY, TODAY, undefined)).toBe(false);
+    expect(offersPlanEmptyDay('sst', true)).toBe(false);
+    expect(offersPlanEmptyDay('katy', true)).toBe(true);
+    expect(offersPlanEmptyDay('katy', false)).toBe(false);
     expect(offersPlanDay('sst', true, TODAY, TODAY, live)).toBe(false);
     expect(offersPlanDay('sst', true, TODAY, TODAY, planned)).toBe(true);
     expect(offersPlanDay('sst', true, '2026-12-12', TODAY, planned)).toBe(true);
