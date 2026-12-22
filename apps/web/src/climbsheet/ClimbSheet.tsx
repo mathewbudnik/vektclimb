@@ -444,7 +444,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
         <p className="px-5 pt-2 text-[15px] text-fg-muted">This climb is not on the map any more.</p>
       ) : state.kind === 'error' ? (
         <SheetRows>
-          <SheetRow title="Couldn't load this climb" value="Try again" onTap={state.retry} chevron={false} data="retry" />
+          <SheetRow title="Couldn’t load this climb" value="Try again" onTap={state.retry} chevron={false} data="retry" />
         </SheetRows>
       ) : null;
   } else {
