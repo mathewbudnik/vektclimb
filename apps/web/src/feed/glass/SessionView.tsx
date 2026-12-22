@@ -8,6 +8,7 @@
 // push inside the same sheet, with the app's own safety steps (safety/) as their body.
 import { useQueryClient } from '@tanstack/react-query';
 import { COMMENT_MAX, NOTE_MAX, gymInfo, parseSessionId, type SessionComment, type SessionDetail } from '@vekt/shared';
+import { AnimatePresence } from 'motion/react';
 import { useState, type FormEvent } from 'react';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
 import { haptic } from '../../design/haptics';
@@ -315,30 +316,32 @@ function OwnClimb({ c, sessionDay, onClimb, onChanged, onGone }: { c: Climb; ses
           <SheetHeadButton name="send-more" icon="dotsThree" label="More for this send" onTap={(el) => setMenu({ from: boxOf(el), el })} forced={menu ? 'down' : undefined} />
         </span>
       </div>
-      {menu && (
-        // The menu is portalled, but its pointer events still bubble here through React: they stop before the sheet's drag.
-        <span className="contents" onPointerDown={(e) => e.stopPropagation()}>
-          <GlassMenu
-            from={menu.from}
-            label="More for this send"
-            groups={[
-              [
-                { id: 'edit', label: 'Edit', icon: 'edit' },
-                { id: 'delete', label: 'Delete', icon: 'deleteBin' },
-              ],
-            ]}
-            kind="menu"
-            align="right"
-            onPick={(id) => {
-              closeMenu();
-              setError(null);
-              setMode(id === 'edit' ? 'edit' : 'confirm');
-            }}
-            onClose={closeMenu}
-            dataAttr={{ 'data-ascent-actions': '' }}
-          />
-        </span>
-      )}
+      <AnimatePresence>
+        {menu && (
+          // The menu is portalled, but its pointer events still bubble here through React: they stop before the sheet's drag.
+          <span key="send-menu" className="contents" onPointerDown={(e) => e.stopPropagation()}>
+            <GlassMenu
+              from={menu.from}
+              label="More for this send"
+              groups={[
+                [
+                  { id: 'edit', label: 'Edit', icon: 'edit' },
+                  { id: 'delete', label: 'Delete', icon: 'deleteBin' },
+                ],
+              ]}
+              kind="menu"
+              align="right"
+              onPick={(id) => {
+                closeMenu();
+                setError(null);
+                setMode(id === 'edit' ? 'edit' : 'confirm');
+              }}
+              onClose={closeMenu}
+              dataAttr={{ 'data-ascent-actions': '' }}
+            />
+          </span>
+        )}
+      </AnimatePresence>
       {mode === 'confirm' && (
         <DeletePanel
           c={c}
@@ -493,19 +496,21 @@ function SessionComments({ detail, now, onSafety }: { detail: SessionDetail; now
         </p>
       )}
       {detail.private ? <Quiet>Private sessions take no comments.</Quiet> : <Composer sessionId={detail.id} />}
-      {menu && (
-        <span className="contents" onPointerDown={(e) => e.stopPropagation()}>
-          <GlassMenu
-            from={menu.from}
-            label="More for this comment"
-            groups={[commentActions(menu.comment, detail.own).map((a) => ({ id: a, label: a }))]}
-            kind="menu"
-            align="right"
-            onPick={(a) => void pick(menu.comment, a as CommentAction)}
-            onClose={closeMenu}
-          />
-        </span>
-      )}
+      <AnimatePresence>
+        {menu && (
+          <span key="comment-menu" className="contents" onPointerDown={(e) => e.stopPropagation()}>
+            <GlassMenu
+              from={menu.from}
+              label="More for this comment"
+              groups={[commentActions(menu.comment, detail.own).map((a) => ({ id: a, label: a }))]}
+              kind="menu"
+              align="right"
+              onPick={(a) => void pick(menu.comment, a as CommentAction)}
+              onClose={closeMenu}
+            />
+          </span>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

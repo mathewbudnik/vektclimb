@@ -3,7 +3,7 @@
 // hold colour from map/holdLook, the marks' palette), its three-column stat strip, and climb rows on the kit's SheetRow
 // in its SheetRows. Controls, rows and surfaces are the kit's (design/sheetKit.tsx); nothing here draws its own glass.
 import { accentFor } from '@vekt/shared';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
@@ -247,23 +247,25 @@ export function HeadMore({ label, items, onPick, dataAttr }: { label: string; it
   return (
     <>
       <SheetHeadButton name="more" icon="dotsThree" label={label} onTap={open} onHold={open} forced={menu ? 'down' : undefined} />
-      {menu && (
-        <span className="contents" onPointerDown={(e) => e.stopPropagation()}>
-          <GlassMenu
-            from={menu.from}
-            label={label}
-            groups={[items]}
-            kind="menu"
-            align="right"
-            onPick={(id) => {
-              close();
-              onPick(id);
-            }}
-            onClose={close}
-            dataAttr={dataAttr}
-          />
-        </span>
-      )}
+      <AnimatePresence>
+        {menu && (
+          <span key="more" className="contents" onPointerDown={(e) => e.stopPropagation()}>
+            <GlassMenu
+              from={menu.from}
+              label={label}
+              groups={[items]}
+              kind="menu"
+              align="right"
+              onPick={(id) => {
+                close();
+                onPick(id);
+              }}
+              onClose={close}
+              dataAttr={dataAttr}
+            />
+          </span>
+        )}
+      </AnimatePresence>
     </>
   );
 }
