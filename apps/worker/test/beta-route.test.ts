@@ -1,6 +1,6 @@
 // Beta clips: PUT/GET/DELETE /api/beta/climbs/:id, /api/beta/counts, PUT /api/beta/clips/:id/poster, signed /api/beta/media.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BetaCountsSchema, BetaListSchema } from '@vekt/shared';
+import { BETA_MAX_TOTAL_BYTES, BetaCountsSchema, BetaListSchema } from '@vekt/shared';
 import { app } from '../src/index';
 import { sweepBeta } from '../src/beta';
 import { DAY, NOW, fixture, type Fixture } from './sets-fixture';
@@ -491,5 +491,38 @@ describe('beta routes', () => {
     const url = (await list(me.cookie, 'c1')).clips[0]!.videoUrl;
     expect((await app.request(`${ORIGIN}${url}`, {}, f.env)).headers.get('content-security-policy')).toBe('sandbox');
     expect((await app.request(`${ORIGIN}${url}`, { headers: { range: 'bytes=0-1' } }, f.env)).headers.get('content-security-policy')).toBe('sandbox');
+  });
+
+  it('uploads are capped at 10 an hour per player, counting replacements, before any bytes are stored', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    for (let i = 0; i < 10; i++) await upload(me.cookie, 'c1');
+    const res = await putRaw('/api/beta/climbs/c1?kind=send&durationMs=1000', me.cookie, { type: 'video/mp4' });
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect(f.r2.size).toBe(1); // only the live clip's video
+    vi.setSystemTime(NOW + 3_600_001);
+    await upload(me.cookie, 'c1');
+  });
+
+  it('posters are capped at 10 an hour per player', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    const id = await upload(me.cookie, 'c1');
+    for (let i = 0; i < 10; i++) expect((await putRaw(`/api/beta/clips/${id}/poster`, me.cookie, { type: 'image/jpeg' })).status).toBe(200);
+    expect((await putRaw(`/api/beta/clips/${id}/poster`, me.cookie, { type: 'image/jpeg' })).status).toBe(429);
+  });
+
+  it("a player's clips may hold at most BETA_MAX_TOTAL_BYTES in all; a replacement counts only the new clip", async () => {
+    const me = await player('Mat');
+    climb('c1');
+    climb('c2');
+    f.db.exec(`insert into beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at)
+      values ('old', '${me.id}', 'c1', 'sst', 'send', 1000, ${BETA_MAX_TOTAL_BYTES - 5}, 'video/mp4', 0, ${NOW})`);
+    const res = await putRaw('/api/beta/climbs/c2?kind=send&durationMs=1000', me.cookie, { type: 'video/mp4' });
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: 'over_quota' });
+    expect(f.r2.size).toBe(0);
+    await upload(me.cookie, 'c1'); // replacing the big clip frees its bytes
   });
 });

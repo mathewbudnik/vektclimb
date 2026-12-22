@@ -619,6 +619,17 @@ export const exportRequests = sqliteTable(
   (t) => [index('export_requests_user_idx').on(t.userId, t.at)],
 );
 
+// Counted writes per player and kind, for hourly limits on routes with no ledger of their own (act.ts, 0082).
+export const actRequests = sqliteTable(
+  'act_requests',
+  {
+    userId: text('user_id').notNull(),
+    kind: text('kind').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [index('act_requests_user_idx').on(t.userId, t.kind, t.at)],
+);
+
 // Holder changes, written by the GymRoom when a recompute moves a layer (append-only, trigger in
 // migrations/0007_crew_replay.sql). Feeds the since-last-visit replay.
 // - held: `userId` took the layer from `prevUserId` (null = it had no holder).
