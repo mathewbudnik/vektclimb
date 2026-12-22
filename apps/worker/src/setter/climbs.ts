@@ -16,6 +16,7 @@ import { afterResponse, boardLink, noticeInserts, pushNotices, wallFacts, type N
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { gymWallRopes } from './ropes';
 import { labelPoint, wallOf } from './wall';
+import { requireVektRun } from './sets';
 
 export const climbRoutes = new Hono<{ Bindings: Env }>();
 
@@ -121,6 +122,7 @@ climbRoutes.post('/climbs/tag', async (c) => {
     return c.json(result);
   }
   const me = await requireStaff(c, gyms[0]!);
+  await requireVektRun(c, gyms[0]!);
   // Every key to add must be a live tag at the gym; one read (skipped when all are skills, which no gym can retire),
   // and nothing is written if one isn't.
   if (b.add.some((t) => !isBuiltinKey(t))) {
@@ -214,6 +216,7 @@ climbRoutes.put('/climbs/:id', async (c) => {
   const row = await climbWithGym(db, id);
   if (!row) return fail(c, 404, 'climb_not_found');
   const me = await requireStaff(c, row.gym_id);
+  await requireVektRun(c, row.gym_id);
   const e = await body(c, ClimbEditSchema);
   const unknownTag = await checkTags(db, row.gym_id, e.tags, JSON.parse(row.tags_json) as string[]);
   if (unknownTag) return c.json({ error: 'unknown_tag', tag: unknownTag }, 400);
@@ -312,6 +315,7 @@ climbRoutes.post('/climbs/edit-many', async (c) => {
   if (gyms.length > 1) return fail(c, 400, 'mixed_gyms');
   if (results.length !== ids.length || gyms.length === 0) return fail(c, 404, 'climb_not_found');
   const me = await requireStaff(c, gyms[0]!);
+  await requireVektRun(c, gyms[0]!);
   const s = b.set;
   if (results.some((r) => r.set_status === 'past' || r.stripped_at != null)) return fail(c, 409, 'not_editable');
   if (results.some((r) => r.set_status === 'pending') && (s.colorId !== undefined || s.grade !== undefined)) return fail(c, 409, 'planned_in_day');

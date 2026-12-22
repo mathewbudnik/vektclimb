@@ -168,10 +168,10 @@ describe('fill-in and one more climb', () => {
     // Another edit moves the same one, and never adds a second.
     expect((await edit([whole], { grade: 7 })).status).toBe(200);
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4', 'V7']);
-    // Not while Plastic runs the gym.
+    // Not while Plastic runs the gym: the edit is refused.
     const other = await add(purple, null);
     f.db.exec('update setter_gyms set run_by_vekt = 0');
-    expect((await (await edit([other], { grade: 2 })).json()).climbs[0].live).toBe(false);
+    expect(await (await edit([other], { grade: 2 })).json()).toEqual({ error: 'not_run_by_vekt' });
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4', 'V7']);
   });
 
