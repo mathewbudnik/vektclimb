@@ -193,11 +193,20 @@ describe('publishing the day', () => {
     expect(f.db.prepare('select hold_color from climbs where source_id = ?').get(w1.v3)).toEqual({ hold_color: '#22aa44' });
   });
 
-  it('setter gets 403 on publish day', async () => {
+  it('any setter on the crew can publish the day', async () => {
     finish(w1.v3, ana);
     const res = await publishDay(ana);
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'admin_only' });
+    expect(res.status).toBe(200);
+    expect((await res.json()).published).toEqual([{ wallId: 'w1', climbs: 1 }]);
+    expect(setStatus(w1.set)).toBe('current');
+  });
+
+  it('publish day is refused at a gym Plastic runs', async () => {
+    finish(w1.v3, ana);
+    f.db.exec("update setter_gyms set run_by_vekt = 0 where gym_id = 'sst'");
+    const res = await publishDay(ana);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'not_run_by_vekt' });
     expect(setStatus(w1.set)).toBe('pending');
   });
 
@@ -248,12 +257,10 @@ describe('publishing the day', () => {
       expect(row(w1.blank).live).toBe(0);
     });
 
-    it('someone who doesn’t hold it gets 403', async () => {
+    it('any setter on the crew can publish it, not only its holder', async () => {
       await edit(w1.blank, ben, { grade: 4, status: 5 });
-      const res = await publishOne(w1.blank, ana);
-      expect(res.status).toBe(403);
-      expect(await res.json()).toEqual({ error: 'not_yours', holder: 'ben' });
-      expect((await publishOne(w1.blank, boss)).status).toBe(200); // an admin may
+      expect((await publishOne(w1.blank, ana)).status).toBe(200);
+      expect(row(w1.blank).live).toBe(1);
     });
 
     it('refuses a climb that is already live, and one whose set is not up', async () => {

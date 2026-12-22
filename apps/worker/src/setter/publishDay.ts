@@ -13,7 +13,6 @@ import { afterResponse, holdersOf, noticeInserts, pushNotices, type NoticeDraft 
 import { addLiveClimb, problemsOf, publishSet } from './publish';
 import { wallRope } from './ropes';
 import { requireVektRun } from './sets';
-import { staffName } from './staff';
 import { wallOf } from './wall';
 
 export const publishDayRoutes = new Hono<{ Bindings: Env }>();
@@ -102,9 +101,10 @@ publishDayRoutes.get('/gyms/:slug/day/:date/ready', async (c) => {
   return c.json({ date, walls } satisfies DayReady);
 });
 
+// Anyone on the crew puts new work up, as sets and jobs publish do.
 publishDayRoutes.post('/gyms/:slug/day/:date/publish', async (c) => {
   const gym = await gymOf(c, c.req.param('slug'));
-  const me = await requireStaff(c, gym.id, 'admin');
+  const me = await requireStaff(c, gym.id);
   await requireVektRun(c, gym.id);
   const date = c.req.param('date');
   if (!DayStringSchema.safeParse(date).success) return fail(c, 400, 'invalid');
@@ -176,16 +176,15 @@ publishDayRoutes.post('/gyms/:slug/day/:date/publish', async (c) => {
   return c.json(result);
 });
 
-// Publish one climb later: the forgotten climb, once it is fixed. Its holder or a head setter; its set must be up.
+// Publish one climb later: the forgotten climb, once it is fixed. Anyone on the crew; its set must be up.
 publishDayRoutes.post('/climbs/:id/publish', async (c) => {
   const db = c.env.DB;
   await sessionEmail(c);
   const id = c.req.param('id');
   const row = await climbWithGym(db, id);
   if (!row) return fail(c, 404, 'climb_not_found');
-  const me = await requireStaff(c, row.gym_id);
+  await requireStaff(c, row.gym_id);
   await requireVektRun(c, row.gym_id);
-  if (row.claimed_by !== me.staffId && me.role !== 'admin') return c.json({ error: 'not_yours', holder: await staffName(db, row.claimed_by) }, 403);
   if (row.set_status !== 'current') return fail(c, 409, 'not_current');
   if (row.stripped_at != null) return fail(c, 409, 'not_editable');
   if (row.live_climb_id) return fail(c, 409, 'already_live');

@@ -82,6 +82,15 @@ describe('reset', () => {
     expect(f.db.prepare(`select count(*) as n from setter_climbs where set_id not in (select id from setter_sets)`).get()).toEqual({ n: 0 });
   });
 
+  it('a plain setter on the crew can publish a set', async () => {
+    const pending = await (await reset(false, { '3': 1 })).json();
+    const s = await f.signIn('sam');
+    f.addStaff(s.email, 'setter');
+    const res = await f.call('POST', `/api/setter/sets/${pending.id}/publish`, {}, s.cookie);
+    expect(res.status).toBe(200);
+    expect((await res.json()).status).toBe('current');
+  });
+
   it('publishes: the old set is banked, the map shows the new climbs with spots', async () => {
     const pending = await (await reset(false, { '3': 2, '5': 1 })).json();
     const res = await f.call('POST', `/api/setter/sets/${pending.id}/publish`, {}, cookie);
