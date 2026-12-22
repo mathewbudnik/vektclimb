@@ -7,7 +7,6 @@ import { blockedWith } from '../blocks';
 import { crewOf } from '../feed/audience';
 import { inChunks, marks } from '../names';
 import { weekOf } from '@vekt/engine';
-import { ensureBounties } from '../bounties';
 import { gameOn } from '../game';
 import { gymLeague } from '../league';
 import type { Env } from '../index';
@@ -335,13 +334,7 @@ gymRoutes.get('/:slug', async (c) => {
   const viewer = await viewerId(c);
   c.header('Vary', 'Cookie, Authorization');
   c.header('Cache-Control', viewer ? 'private, no-store' : 'public, max-age=60');
-  if (gameOn(c.env, gym.slug)) {
-    try {
-      await ensureBounties(c.env.DB, gym.id, Date.now(), { layers: async () => (await room(c.env, gym.slug).getState(gym.slug)).layers });
-    } catch (err) {
-      console.error(`bounties failed for gym ${gym.id}`, err); // serve the gym without them; the cron retries
-    }
-  }
+  // This week's bounties are opened by the cron (every 10 minutes) and /league, never by a map open.
   return c.json(await loadGymPayload(c.env.DB, gym, viewer, c.env));
 });
 
