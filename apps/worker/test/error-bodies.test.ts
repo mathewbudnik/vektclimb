@@ -23,7 +23,7 @@ describe('error bodies', () => {
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     // D36: logged with the method and the route's pattern, never the ids or query in the real path.
     expect(err).toHaveBeenCalledTimes(1);
-    expect(err.mock.calls[0][0]).toBe('unhandled error on GET /api/gyms/:slug');
+    expect(err.mock.calls[0]?.[0]).toBe('unhandled error on GET /api/gyms/:slug');
     err.mockRestore();
   });
 
