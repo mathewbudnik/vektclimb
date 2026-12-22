@@ -128,6 +128,29 @@ describe('reports', () => {
     expect(held('player', t.id).n).toBe(1);
   });
 
+  it('a week-old account whose only send is at a game-off gym counts toward the hold', async () => {
+    const t = await player('Troll');
+    const [a, b] = [await player('Ada'), await player('Bo')];
+    const off = await player('Off', { fresh: true });
+    f.db.prepare('update players set created_at = ? where id = ?').run(NOW - 8 * DAY, off.id);
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
+      values ('ao', 'co', '${off.id}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${NOW - HOUR}, ${NOW - HOUR}, 'unverified', 0, 'game_off')`);
+    for (const r of [a, b, off]) expect((await report(r, 'player', t.id)).status).toBe(200);
+    expect(held('player', t.id).n).toBe(1);
+  });
+
+  it('a week-old account whose only verified send was deleted does not count', async () => {
+    const t = await player('Troll');
+    const [a, b] = [await player('Ada'), await player('Bo')];
+    const gone = await player('Gone', { fresh: true });
+    f.db.prepare('update players set created_at = ? where id = ?').run(NOW - 8 * DAY, gone.id);
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+      values ('ag', 'cg', '${gone.id}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${NOW - HOUR}, ${NOW - HOUR}, 'verified', 1)`);
+    f.db.exec(`insert into ascent_voids (ascent_id, user_id, client_id, voided_at) values ('ag', '${gone.id}', 'cg', ${NOW - 1})`);
+    for (const r of [a, b, gone]) expect((await report(r, 'player', t.id)).status).toBe(200);
+    expect(held('player', t.id).n).toBe(0);
+  });
+
   it('a suspended player cannot report', async () => {
     const t = await player('Troll');
     const s = await player('Sus');

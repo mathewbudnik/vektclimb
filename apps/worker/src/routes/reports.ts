@@ -11,6 +11,7 @@ import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
 import { readOpenList } from '../spray/lists';
 import { problemVisibleSql } from '../spray/problems';
+import { NOT_VOID } from '../voids';
 import { crewChanged } from './crew';
 import { openList } from './lists';
 import { WALL_NAME_SQL } from '../setter/admin';
@@ -176,14 +177,14 @@ reportRoutes.post('/', async (c) => {
   }
 
   // Every report is stored for the owner's review, but only an account at least a week old with a location-verified
-  // send counts toward the automatic hold, so a few throwaway accounts can't hide anything.
+  // send (or a send at a gym with the game off) that it has not deleted counts toward the automatic hold, so a few throwaway accounts can't hide anything.
   const reporters = await db
     .prepare(
       `SELECT count(DISTINCT r.reporter_id) AS n FROM reports r JOIN players p ON p.id = r.reporter_id
        WHERE r.target_type = ?1 AND r.target_id = ?2
          AND r.created_at > COALESCE((SELECT reviewed_at FROM moderation_holds WHERE target_type = ?1 AND target_id = ?2), 0)
          AND p.created_at <= ?3
-         AND EXISTS (SELECT 1 FROM ascents a WHERE a.user_id = r.reporter_id AND a.counts_for_territory = 1)`,
+         AND EXISTS (SELECT 1 FROM ascents a WHERE a.user_id = r.reporter_id AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND ${NOT_VOID})`,
     )
     .bind(targetType, targetId, now - TRUSTED_AFTER_MS)
     .first<{ n: number }>();
