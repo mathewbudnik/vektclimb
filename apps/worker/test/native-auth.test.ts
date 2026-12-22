@@ -81,6 +81,30 @@ describe('CORS for the native app', () => {
   });
 });
 
+describe("Apple's web sign-in return (sec-platform-9)", () => {
+  const APPLE = 'https://appleid.apple.com';
+  const formPost = (path: string) =>
+    app.request(
+      `${WEB}${path}`,
+      { method: 'POST', headers: { origin: APPLE, 'content-type': 'application/x-www-form-urlencoded' }, body: 'code=c&state=s' },
+      env,
+    );
+
+  it("Apple's cross-site form POST to the OAuth callback is let through to the auth library", async () => {
+    const res = await formPost('/api/auth/callback/apple');
+    expect(res.status).not.toBe(403);
+    expect(res.headers.get('location')).toContain('/api/auth/callback/apple?');
+  });
+
+  it('every other cross-site POST is still refused', async () => {
+    for (const path of ['/api/auth/callback/apple/x', '/api/auth/sign-out', '/api/log', '/api/callback/apple']) {
+      const res = await formPost(path);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: 'bad_origin' });
+    }
+  });
+});
+
 describe('CORS for the Android app (https://localhost)', () => {
   it('answers the preflight with its own origin', async () => {
     const res = await send('OPTIONS', '/api/log', { origin: ANDROID, 'access-control-request-method': 'POST' });

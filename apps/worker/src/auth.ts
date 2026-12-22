@@ -368,6 +368,9 @@ export const nativeCors: MiddlewareHandler<{ Bindings: Env }> = async (c, next) 
 
 export const originCheck: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
   if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS') return next();
+  // Apple returns from web sign-in with a cross-site form POST. The library only turns that POST into a redirect
+  // to the GET callback, which then checks the OAuth state: the state is this route's CSRF check, not the Origin.
+  if (c.req.method === 'POST' && c.req.path.startsWith('/api/auth/') && CALLBACK.test(c.req.path.slice('/api/auth'.length))) return next();
   const origin = c.req.header('origin');
   const allowed = [new URL(c.req.url).origin, baseURL(c.env, c.req.url), ...NATIVE_ORIGINS];
   if (!origin || !allowed.includes(origin)) return c.json({ error: 'bad_origin' }, 403);
