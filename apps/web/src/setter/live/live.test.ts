@@ -23,7 +23,7 @@ vi.mock('@capacitor/push-notifications', () => {
 });
 
 const { SetterError } = await import('../api');
-const { dismiss, isNoConnection, memoryStore, replay, sendOrQueue, setStore, withWaiting } = await import('./offlineQueue');
+const { dismiss, isNoConnection, memoryStore, replay, sendOrQueue, setOwner, setStore, withWaiting } = await import('./offlineQueue');
 const { badgeText } = await import('./Bell');
 const { ago } = await import('./NoticesSheet');
 const { deviceLine, turnOffNative, turnOnNative } = await import('./PushSettings');
@@ -50,6 +50,7 @@ beforeEach(async () => {
   calls.length = 0;
   for (const x of await store.all()) await store.delete(x.id);
   await setStore(store);
+  await setOwner(null);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -111,6 +112,20 @@ describe('offline queue', () => {
     expect(await replay()).toBe(1);
     const [left] = await store.all();
     expect(left!.body).toEqual({ version: 5, status: 6, pin: [1, 2] });
+  });
+
+  it('a save waits for the setter who made it: another sign-in on the phone neither sends nor sees it', async () => {
+    await setOwner('a@gym.test');
+    offline();
+    await sendOrQueue(done('c1', 1));
+    await setOwner('b@gym.test');
+    online();
+    answer = async () => ({ version: 2 });
+    expect(await replay()).toBe(0);
+    expect(calls).toEqual([]);
+    expect((await store.all()).map((x) => x.state)).toEqual(['waiting']);
+    await setOwner('a@gym.test');
+    expect(await replay()).toBe(1);
   });
 
   it('a save someone else got to first is kept as failed, not forced; a dismissed one is gone', async () => {
