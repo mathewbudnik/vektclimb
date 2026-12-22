@@ -325,7 +325,7 @@ export function GymScreen() {
   const { view } = useSearch({ strict: false }) as { view?: string };
   const gym = useSetterGym(slug);
   const due = useSetterDue(slug);
-  // The live, staging and app builds set VITE_BELT: there Silver Street's Map tab is the setting map with the card belt. The
+  // The live and app builds set VITE_BELT (staging turns it on with ?belt=1): there Silver Street's Map tab is the setting map with the card belt. The
   // other gyms keep the map below until it has been tried on them (Katy has no climber map to draw).
   // Today is the gym's (its zone), not the phone's; the phone's only if that read fails.
   if (BELT && slug === 'sst' && view !== 'list' && gym.data && !due.isPending) return <DayScreen slug={slug} date={due.data?.today ?? new Date().toLocaleDateString('en-CA')} shell={{ slug, name: gym.data.name, role: gym.data.role }} />;

@@ -28,9 +28,9 @@ import { Belt } from './Belt';
 import { BeltInfo } from './BeltInfo';
 import './day.css';
 
-/** In development only, ?belt=1 turns the belt on for this browser. Blocked storage leaves it off. */
-const devBelt = (): boolean => {
-  if (!import.meta.env.DEV || typeof window === 'undefined') return false;
+/** In a build without VITE_BELT (development, staging), ?belt=1 turns the belt on for this browser. Blocked storage leaves it off. */
+const switchBelt = (): boolean => {
+  if (typeof window === 'undefined') return false;
   try {
     if (new URLSearchParams(location.search).get('belt') === '1') localStorage.setItem('vekt.mock.cards', '1');
     return !!localStorage.getItem('vekt.mock.cards');
@@ -38,8 +38,8 @@ const devBelt = (): boolean => {
     return false;
   }
 };
-/** The card belt: on in the live, staging and app builds (VITE_BELT). */
-export const BELT = import.meta.env.VITE_BELT === '1' || devBelt();
+/** The card belt: on in the live and app builds (VITE_BELT), which never read the switch. */
+export const BELT = import.meta.env.VITE_BELT === '1' || switchBelt();
 type Pt = [number, number];
 const PINK = '#FF4FA3';
 const TAKEN = '#FF5A4F';
