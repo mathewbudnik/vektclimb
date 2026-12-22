@@ -76,9 +76,10 @@ test('Silver Street: tap a wall, tap a climb, turn the belt, open the middle car
   await expect(info).toBeVisible();
   await expect(info).toContainText(label.split(', ')[0]!);
   await expect(info.getByRole('button', { name: 'Change' })).toBeVisible();
-  // A tap on the card puts it back on the belt, still on the same climb.
+  // A tap on the card puts it back on the belt, still on the same climb. The tap lands on the grade, top left: Strip from
+  // here and Change sit over the card's middle.
   await page.waitForTimeout(400);
-  await info.getByRole('button', { name: 'Back to the cards' }).click();
+  await info.getByRole('button', { name: 'Back to the cards' }).click({ position: { x: 30, y: 40 } });
   await expect(info).toHaveCount(0);
   await expect(middleCard(page)).toHaveAttribute('data-id', now);
   expect(errors).toEqual([]);

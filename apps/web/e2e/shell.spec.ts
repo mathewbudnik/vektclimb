@@ -49,12 +49,14 @@ test('deep links render the right tab', async ({ page }) => {
 test('shell has no drafting chrome, and everything is set in Bricolage Grotesque', async ({ page }) => {
   const fontRequests: string[] = [];
   page.on('request', (r) => {
-    if (/archivo|plex/i.test(r.url())) fontRequests.push(r.url());
+    if (/archivo|plex|fonts\.(googleapis|gstatic)\.com/i.test(r.url())) fontRequests.push(r.url());
   });
   for (const path of ['/', '/stack', '/feed', '/profile']) {
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    // The tab bar comes in its own chunk, a moment after the page.
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
     const shell = await page.evaluate(() => {
       const nav = document.querySelector('nav[aria-label="Main"]')!;
       const filled = [...nav.querySelectorAll('*')]
@@ -83,8 +85,19 @@ test('shell has no drafting chrome, and everything is set in Bricolage Grotesque
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  // The bundled face (native/fonts.ts). A face loads only once text on the page is set in it, so loaded means used.
   const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
-  expect(loaded).toContain('Bricolage Grotesque');
+  expect(loaded).toContain('Bricolage Grotesque Variable');
+  // And the title is drawn with it, not a system fallback (Chromium names the font it rendered each glyph run with).
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument');
+  const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: 'h1, h1 *' });
+  const used = new Set<string>();
+  for (const nodeId of nodeIds) for (const f of (await cdp.send('CSS.getPlatformFontsForNode', { nodeId })).fonts) used.add(`${f.isCustomFont ? 'web' : 'system'}: ${f.familyName}`);
+  // The variable file names its instances, e.g. "Bricolage Grotesque 96pt ExtraBold".
+  expect([...used]).toEqual([expect.stringMatching(/^web: Bricolage Grotesque\b/)]);
   expect(loaded.filter((f) => /archivo|plex/i.test(f))).toEqual([]);
   expect(fontRequests).toEqual([]);
 });

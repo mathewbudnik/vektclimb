@@ -297,6 +297,8 @@ test.describe('?wall= on the map', () => {
     const sheet = page.getByRole('dialog', { name: wall.name });
     const heading = sheet.getByRole('heading', { name: wall.name });
     await expect(heading).toBeVisible();
+    // On a wide screen the sheet slides in from the right edge: wait until it is in, then check nothing sits over it.
+    await expect(heading).toBeInViewport({ ratio: 1 });
     // Not covered: the point at the heading's centre belongs to the sheet.
     expect(
       await heading.evaluate((h) => {

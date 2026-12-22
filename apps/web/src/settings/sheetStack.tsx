@@ -16,9 +16,10 @@ export const popPage = <P,>(stack: readonly P[]): P[] => (stack.length > 1 ? sta
 export type PageStack<P> = { page: P; depth: number; dir: 1 | -1; push: (p: P) => void; pop: () => void };
 
 /**
- * `start`: a page already pushed when the sheet opens (an address that names it), so Back goes to the root. Each pushed
- * page has its own history entry (map/backLayers.ts), so the phone's or browser's Back goes one page back before the
- * sheet closes, and a sheet opened again on one of those entries opens on the pages it had.
+ * `start`: a page already pushed when the sheet opens (an address that names it), so the sheet's Back goes to the root;
+ * the address is its entry, so the phone's or browser's Back closes the sheet from it. Each page pushed after has its
+ * own history entry (map/backLayers.ts), so that Back goes one page back before the sheet closes, and a sheet opened
+ * again on one of those entries opens on the pages it had.
  */
 export function usePageStack<P>(root: P, start?: P): PageStack<P> {
   const router = useRouter();
@@ -40,7 +41,7 @@ export function usePageStack<P>(root: P, start?: P): PageStack<P> {
   useBackLayers(pushed.length, (n) => {
     setDir(-1);
     setPages((s) => s.slice(0, Math.max(1, s.length - n)));
-  }, pushed);
+  }, pushed, start === undefined || start === root ? 0 : 1);
   return { page: pages[pages.length - 1]!, depth: pages.length - 1, dir, push, pop };
 }
 

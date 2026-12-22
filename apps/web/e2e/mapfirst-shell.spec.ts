@@ -86,6 +86,17 @@ test('switch on: a link to one list opens the Projects sheet over the map, and B
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
 });
 
+test('switch on: a link to /settings/delete opens Settings on Delete account, and Back closes it to the map', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await page.goto('/settings/delete');
+  await waitForMapReady(page);
+  await expect(page.locator('[data-sheet="settings"] [data-sheet-page="delete"]')).toBeVisible();
+  await page.goBack();
+  await expect.poll(() => path(page)).toBe('/');
+  await expect(page.locator('[data-sheet]')).toHaveCount(0);
+});
+
 test('switch on: You, then Feed, then close lands on the map', async ({ page }) => {
   await extrasOn(page);
   await serve(page);
