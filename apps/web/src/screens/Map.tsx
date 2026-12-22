@@ -506,7 +506,8 @@ export function MapScreen() {
   // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
   const [storedFilter, setFilter] = useClimbFilter(slug);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const filter = useMemo(() => effectiveFilter(storedFilter, payload?.climbs ?? []), [storedFilter, payload]);
+  // Map-first has no control to see or clear a filter, so one saved before the switch narrows nothing (storage keeps it).
+  const filter = useMemo(() => effectiveFilter(mapFirst ? cleared(storedFilter) : storedFilter, payload?.climbs ?? []), [mapFirst, storedFilter, payload]);
   // Closing the sheet puts focus back on the button that opened it.
   const wasOpen = useRef(false);
   useEffect(() => {
