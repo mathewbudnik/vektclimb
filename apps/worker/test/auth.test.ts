@@ -74,6 +74,22 @@ describe('POST /api/auth/dev', () => {
     expect(res.headers.getSetCookie().join(';')).toContain('session_token');
   });
 
+  it('is 404 in development when AUTH_URL names a live host, and on with a local one', async () => {
+    const dev = { ...env, ENVIRONMENT: 'development' };
+    const live = await post('/api/auth/dev', { email: 'owner@example.com' }, {}, { ...dev, AUTH_URL: 'https://vektclimb.com' });
+    expect(live.status).toBe(404);
+    expect(live.headers.getSetCookie()).toEqual([]);
+    expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test' }, {}, { ...dev, AUTH_URL: 'http://localhost:5173' })).status).toBe(200);
+    expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test' }, {}, { ...dev, AUTH_URL: 'http://127.0.0.1:8787' })).status).toBe(200);
+  });
+
+  it('a mistyped ENVIRONMENT turns the preview login and the console code off', async () => {
+    const typo = { ...env, ENVIRONMENT: 'prodution', EMAIL: undefined };
+    expect((await post('/api/auth/preview', { key: KEY, name: 'Test Climber' }, {}, typo)).status).toBe(404);
+    const res = await app.request(`${ORIGIN}/api/auth/providers`, {}, typo);
+    expect(await res.json()).toMatchObject({ preview: false, emailOtp: false, devSignIn: false });
+  });
+
   describe('on staging', () => {
     const PASS = 'p'.repeat(24);
     const staging = () => ({ ...env, ENVIRONMENT: 'staging', STAGING_PASSCODE: PASS });

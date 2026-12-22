@@ -58,15 +58,20 @@ const DISABLED_PATHS = [
   '/reset-password', '/send-verification-email', '/verify-email', '/verify-password',
 ];
 
+/** The environments that are not the live site, by name: a mistyped value is none of them, so it turns the test logins off. */
+const isTestEnv = (env: Env, ...names: string[]) => names.includes(env.ENVIRONMENT);
+/** No AUTH_URL (tests, wrangler dev) or one on this machine: a deploy against the live site always has its public URL. */
+const authUrlIsLocal = (env: Env) => !env.AUTH_URL || ['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.AUTH_URL).hostname);
+
 export const enabled = (env: Env) => ({
   google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
   magicLink: Boolean(env.EMAIL_FROM && env.EMAIL),
-  preview: Boolean(env.PREVIEW_LOGIN_KEY) && env.ENVIRONMENT !== 'production',
+  preview: Boolean(env.PREVIEW_LOGIN_KEY) && isTestEnv(env, 'development', 'preview', 'staging'),
   apple: Boolean(env.APPLE_CLIENT_ID && env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY && env.APPLE_APP_BUNDLE_ID),
-  emailOtp: Boolean(env.EMAIL && env.EMAIL_FROM) || (env.ENVIRONMENT !== 'production' && env.ENVIRONMENT !== 'staging'),
+  emailOtp: Boolean(env.EMAIL && env.EMAIL_FROM) || isTestEnv(env, 'development', 'preview'),
   // Local test servers (ENVIRONMENT "development"): sign in by email with no code. The staging test site
   // ("staging") also needs its STAGING_PASSCODE secret, and there only @vekt.test accounts get in.
-  devSignIn: env.ENVIRONMENT === 'development' || (env.ENVIRONMENT === 'staging' && Boolean(env.STAGING_PASSCODE)),
+  devSignIn: (env.ENVIRONMENT === 'development' && authUrlIsLocal(env)) || (env.ENVIRONMENT === 'staging' && Boolean(env.STAGING_PASSCODE)),
 });
 
 /** AUTH_URL when set (wrangler.jsonc: the public URL; .dev.vars: the dev server); else the request's origin (tests). */
