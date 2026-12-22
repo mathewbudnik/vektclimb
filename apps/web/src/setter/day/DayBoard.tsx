@@ -957,7 +957,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const publishing = (j: SetterJob) => {
     const ready = doneOf(j) === j.spots.length;
     const why = ready ? null : whyNot(j, me, short);
-    const button = main(`Publish ${boulders(j.spots.length)}`, () => (why ? setNote(why) : publish(j)), ready || lateHere);
+    const button = main(`Publish ${boulders(j.spots.length)}`, () => (why ? setNote(why) : publish(j)), ready);
     return why ? (
       <div className="flex flex-col items-center gap-2">
         <span data-why className="max-w-[calc(100vw-24px)] rounded-[18px] px-4 py-[9px] text-center text-[14px] leading-snug font-medium" style={{ background: '#1C1C20' }}>{why}</span>
