@@ -110,7 +110,7 @@ type Props = {
   alsoLit?: ReadonlySet<string>;
   /** Map-first: how far down the whole-gym button sits, px, clear of the screen's corner controls; the turn buttons go under it. */
   cornerTop?: number;
-  /** Map-first, on a phone: no wall shows as a bare number, and at the whole gym the names stand alone, one line each. */
+  /** Map-first, on a phone: no wall shows as a bare number, and at the whole gym a name shows with its who line only (no date or age). */
   compact?: boolean;
 };
 
@@ -649,9 +649,9 @@ export function overlayLayout(
     // A tag's line is in the smaller type, so it counts for less than a name's characters.
     chars: Math.max(opts.nameOf(wall.name).length + (opts.tagChars?.(wall.id) ?? 0), Math.ceil((opts.whoOf?.(wall.id)?.length ?? 0) * 0.85), Math.ceil((opts.tagLine?.(wall.id)?.length ?? 0) * 0.8)),
     // A phone (compact, noShort): a name with no room is left off, not shortened to a bare number ("8"); at the whole
-    // gym (compact) names stand alone, and the date and age come back from the first zoom in.
+    // gym (compact) a name keeps only its who line ("3 of 5 set"), and the date and age come back from the first zoom in.
     short: opts.compact || opts.noShort ? undefined : shortName(opts.nameOf(wall.name)).length || undefined,
-    most: opts.compact ? 1 : opts.whoOf?.(wall.id) || opts.tagChars ? 2 : wall.setDate == null ? 2 : 3,
+    most: opts.whoOf?.(wall.id) ? 2 : opts.compact ? 1 : opts.tagChars ? 2 : wall.setDate == null ? 2 : 3,
     fixed: wall.id === opts.selectedWallId || undefined,
     // The map board's names are its controls: each lit one always shows, in full.
     always: (!!opts.tagChars && !!opts.focus?.has(wall.id)) || undefined,

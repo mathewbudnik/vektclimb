@@ -197,6 +197,11 @@ describe('the map-first layer over the climber map', () => {
     expect(overlayLayout(o, stood, { ...opts, compact: true }).labels.map((l) => l.lines)).toEqual([1, 1]);
   });
 
+  it('compact keeps a who line (where the day’s setting stands), the one line under a name it keeps', () => {
+    const whoOf = (id: string) => (id === 'a' ? '3 of 5 set' : null);
+    expect(overlayLayout(o, stood, { ...opts, whoOf, compact: true }).labels.map((l) => l.lines)).toEqual([2, 1]);
+  });
+
   it('noShort (a phone, zoomed in): a name with no room is left off, not shortened; the others keep their date and age', () => {
     const { labels } = overlayLayout(tight, stood, { ...long, noShort: true });
     expect(labels.map((l) => l.id)).toEqual(['b']);
