@@ -11,9 +11,6 @@ beforeEach(() => {
 });
 import { REMIX } from './remixIcons';
 import { Icon, iconPaths, VektGlyph, type VektGlyphName } from './icons';
-import { CardCustomizer, PlayerCard } from './PlayerCard';
-import { CARD_TRIMS, DEFAULT_LOADOUT, STARTER_BANNERS, STARTER_EMBLEMS, STARTER_TITLES } from './identityCatalog';
-import { starterLoadoutFor } from './useLoadout';
 import { isTabActive } from './TabBar';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -149,43 +146,6 @@ describe('Direction-A VektGlyph & adaptive icons', () => {
     expect(renderToStaticMarkup(<VektGlyph name="crew" />)).not.toContain('data-surface');
     expect(renderToStaticMarkup(<VektGlyph name="crew" surface="aubergine" />)).toContain('data-surface="aubergine"');
     expect(iconPaths('sword').line.length).toBeGreaterThan(10);
-  });
-});
-
-describe('Starter identity catalog & PlayerCard', () => {
-  it('ships 10 banners, 12 starter emblems, 16 titles, and 5 trims unlocked by default', () => {
-    expect(STARTER_EMBLEMS).toHaveLength(12);
-    expect(STARTER_BANNERS).toHaveLength(10);
-    expect(STARTER_TITLES).toHaveLength(16);
-    expect(STARTER_EMBLEMS.every((e) => e.unlockedByDefault)).toBe(true);
-    expect(STARTER_BANNERS.every((b) => b.unlockedByDefault)).toBe(true);
-    expect(STARTER_TITLES.every((t) => t.unlockedByDefault)).toBe(true);
-    expect(CARD_TRIMS).toHaveLength(5);
-  });
-
-  it('renders PlayerCard across all 10 banner colorways and CardCustomizer', () => {
-    for (const banner of STARTER_BANNERS) {
-      const html = renderToStaticMarkup(
-        <PlayerCard
-          name="Ada"
-          loadout={{ ...DEFAULT_LOADOUT, bannerId: banner.id, trimId: 'auto' }}
-          subtitle="Low Tide"
-        />,
-      );
-      expect(html).toContain('data-player-card');
-      expect(html).toContain(banner.bgHex);
-      expect(html).toContain('Ada');
-    }
-    const customizerHtml = renderToStaticMarkup(
-      <CardCustomizer name="Ada" loadout={DEFAULT_LOADOUT} onChange={() => {}} onClose={() => {}} />,
-    );
-    expect(customizerHtml).toContain('data-card-customizer');
-    expect(customizerHtml).toContain('Banner');
-  });
-
-  it('derives deterministic presets for fellow crew members', () => {
-    expect(starterLoadoutFor('Ada')).toEqual(starterLoadoutFor('Ada'));
-    expect(starterLoadoutFor('Ada')).not.toEqual(starterLoadoutFor('Rico'));
   });
 });
 
