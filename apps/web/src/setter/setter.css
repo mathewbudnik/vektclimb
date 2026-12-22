@@ -16,9 +16,9 @@
      (--select, styles/tokens.css). The main action is filled pink with aubergine words (--on-select); the accent as text on the
      page is the same pink (6.4:1 on #121214). No indigo or purple next to it. */
   --setter-accent: var(--select);
-  --setter-accent-press: #ff6fb5;
+  --setter-accent-press: var(--select-press);
   --setter-fill: var(--select);
-  --setter-fill-press: #ff6fb5;
+  --setter-fill-press: var(--select-press);
   --setter-rail: 240px;
 }
 

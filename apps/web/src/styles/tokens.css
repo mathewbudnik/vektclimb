@@ -56,8 +56,10 @@
   --on-accent: #1A0B3D;
   /* The setter side's one "picked" look (owner 2026-12-16: "the pink also stands out a lot better"): the current tab, the
      picked segment, a pressed chip. Pink with aubergine words, no glow, no rim. Not for main actions or hold colours. */
-  --select: #FF4FA3;
-  --on-select: #1A0B3D;
+  /* One colour for every fill (D29, 2026-12-22): the picked look and the main action follow --indigo, so nothing can drift. */
+  --select: var(--indigo);
+  --on-select: var(--on-accent);
+  --select-press: color-mix(in oklch, var(--select) 88%, white); /* the fill under a finger: the sheet kit's and the setter's */
   /* The setting day board's own look (setter/day, approved on staging 2026-12-18): solid controls rather than glass, a
      50 px pink main button with near-black words. Fixed values, so the board stays pink under the beta accents. */
   --day-pink: #FF4FA3;
@@ -137,8 +139,6 @@
   --screen: rgb(234 165 64 / 0.2);
   --indigo: #EAA540;
   --on-accent: #1A1A1A;
-  --select: #EAA540;
-  --on-select: #1A1A1A;
   --accent-mark: #B87514;
   --bar: #EAA540;
   --ink-yours-text: #F0B45C;
@@ -149,8 +149,6 @@
   --screen: rgb(255 184 140 / 0.2);
   --indigo: #FFB88C;
   --on-accent: #1A1A1A;
-  --select: #FFB88C;
-  --on-select: #1A1A1A;
   --accent-mark: #DC7238; /* deeper than the fill: a toggle's white knob needs 3:1 on it */
   --bar: #FFB88C;
   --ink-yours-text: #FFC29B;
