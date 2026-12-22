@@ -157,6 +157,22 @@ describe('projects and tries routes', () => {
     ]);
   });
 
+  it('a try sent again with the same client id (its answer was lost) counts once, for plus and for minus', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    const post = async (body: unknown) => {
+      const res = await call('POST', '/api/climbs/c1/tries', body, me.cookie);
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { tries: number }).tries;
+    };
+    expect(await post({ delta: 1, at: NOW, clientId: 't1' })).toBe(1);
+    expect(await post({ delta: 1, at: NOW, clientId: 't1' })).toBe(1);
+    expect(await post({ delta: 1, at: NOW, clientId: 't2' })).toBe(2);
+    expect(await post({ delta: -1, at: NOW, clientId: 't3' })).toBe(1);
+    expect(await post({ delta: -1, at: NOW, clientId: 't3' })).toBe(1);
+    expect(await post({ delta: 1, at: NOW })).toBe(2); // an older build sends no id: counted as before
+  });
+
   it('project on and off', async () => {
     const me = await player('Mat');
     climb('c1');

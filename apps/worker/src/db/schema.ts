@@ -253,6 +253,17 @@ export const climbTries = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.climbId, t.day] }), index('climb_tries_user_gym_day_idx').on(t.userId, t.gymId, t.day)],
 );
 
+/** Client ids of tries already counted (0084), so a replayed + Try or Undo counts once. */
+export const tryRequests = sqliteTable(
+  'try_requests',
+  {
+    userId: text('user_id').notNull(),
+    clientId: text('client_id').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.clientId] })],
+);
+
 /** Climbs a player marked to work on (0028). */
 export const projects = sqliteTable(
   'projects',

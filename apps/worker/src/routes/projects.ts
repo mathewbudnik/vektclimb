@@ -31,25 +31,30 @@ climbProjectRoutes.post('/:id/tries', async (c) => {
   if (sent) return c.json({ error: 'sent' }, 409);
 
   const now = Date.now();
-  if (parsed.data.delta === 1) {
-    await db
-      .prepare(
-        `INSERT INTO climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) VALUES (?1, ?2, ?3, ?4, 1, ?5)
-         ON CONFLICT (user_id, climb_id, day) DO UPDATE SET tries = tries + 1, updated_at = ?5`,
-      )
-      // On the day it was tapped (a replay from the offline queue), never later than now nor before the set started.
-      .bind(player.id, climbId, live.gym_id, localDay(Math.max(Math.min(parsed.data.at ?? now, now), live.started_at), live.tz), now)
-      .run();
-  } else {
-    // Take one off the newest day that still has tries: today first, else the latest day.
-    await db
-      .prepare(
-        `UPDATE climb_tries SET tries = tries - 1, updated_at = ?3
-         WHERE user_id = ?1 AND climb_id = ?2 AND day = (SELECT max(day) FROM climb_tries WHERE user_id = ?1 AND climb_id = ?2 AND tries > 0)`,
-      )
-      .bind(player.id, climbId, now)
-      .run();
-  }
+  // A tap whose id was already counted (its answer was lost and the queue sent it again) changes nothing.
+  const clientId = parsed.data.clientId ?? null;
+  const fresh = 'NOT EXISTS (SELECT 1 FROM try_requests WHERE user_id = ?1 AND client_id = ?6)';
+  const write =
+    parsed.data.delta === 1
+      ? db
+          .prepare(
+            `INSERT INTO climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) SELECT ?1, ?2, ?3, ?4, 1, ?5 WHERE ${fresh}
+             ON CONFLICT (user_id, climb_id, day) DO UPDATE SET tries = tries + 1, updated_at = ?5`,
+          )
+          // On the day it was tapped (a replay from the offline queue), never later than now nor before the set started.
+          .bind(player.id, climbId, live.gym_id, localDay(Math.max(Math.min(parsed.data.at ?? now, now), live.started_at), live.tz), now, clientId)
+      : // Take one off the newest day that still has tries: today first, else the latest day.
+        db
+          .prepare(
+            `UPDATE climb_tries SET tries = tries - 1, updated_at = ?5
+             WHERE user_id = ?1 AND climb_id = ?2 AND day = (SELECT max(day) FROM climb_tries WHERE user_id = ?1 AND climb_id = ?2 AND tries > 0) AND ${fresh}`,
+          )
+          .bind(player.id, climbId, null, null, now, clientId);
+  await db.batch(
+    clientId === null
+      ? [write]
+      : [write, db.prepare('INSERT INTO try_requests (user_id, client_id, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(player.id, clientId, now)],
+  );
   return c.json({ tries: await triesBefore(db, player.id, climbId) } satisfies TriesResponse);
 });
 

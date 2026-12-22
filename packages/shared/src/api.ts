@@ -860,7 +860,12 @@ export type GoalBody = z.infer<typeof GoalBodySchema>;
 
 /** POST /api/climbs/:id/tries: one tap on the counter. */
 /** `at`: when the try was tapped (ms). A try replayed from the offline queue counts on that day; omitted means now. */
-export const TriesBodySchema = z.object({ delta: z.union([z.literal(1), z.literal(-1)]), at: z.number().int().min(0).optional() });
+/** `clientId`: the tap's own id, so a replay whose first answer was lost counts once (older builds send none). */
+export const TriesBodySchema = z.object({
+  delta: z.union([z.literal(1), z.literal(-1)]),
+  at: z.number().int().min(0).optional(),
+  clientId: z.string().min(1).max(64).optional(),
+});
 export type TriesResponse = { tries: number };
 /** PUT /api/climbs/:id/project: mark or unmark a climb as a project. */
 export const ProjectBodySchema = z.object({ on: z.boolean() });
