@@ -79,4 +79,16 @@ describe('colours', () => {
     await f.call('PUT', `/api/setter/gyms/sst/colors/${purple}`, { name: 'Purple', hex: '#6a0dad' }, cookie);
     expect(f.db.prepare("select hold_color, hold_color2 from climbs where id = 'c1'").get()).toEqual({ hold_color: '#6a0dad', hold_color2: '#6a0dad' });
   });
+
+  it('a colour edit at a gym Plastic still runs leaves the map alone', async () => {
+    await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
+    const purple = (await gym()).colors[0].id;
+    f.db.exec("update setter_gyms set run_by_vekt = 0 where gym_id = 'sst'");
+    expect((await f.call('PUT', `/api/setter/gyms/sst/colors/${purple}`, { name: 'Purple', hex: '#6a0dad' }, cookie)).status).toBe(200);
+    expect((await gym()).colors[0].hex).toBe('#6a0dad');
+    expect(f.db.prepare('select id, hold_color from climbs order by id').all()).toEqual([
+      { id: 'c1', hold_color: '#7f0f7e' },
+      { id: 'c2', hold_color: '#7f0f7e' },
+    ]);
+  });
 });
