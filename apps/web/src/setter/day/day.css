@@ -50,7 +50,7 @@
   margin-top: 12px;
   padding-bottom: 16px;
 }
-/* MOCK: the belt's cards and the opened card, clear glass over the map: you can see the wall through them. */
+/* The belt's cards and the opened card, clear glass over the map: you can see the wall through them. */
 [data-day-board] .belt-card {
   color: #f2f2f3;
   background: linear-gradient(160deg, rgb(255 255 255 / 0.17), rgb(255 255 255 / 0.05) 46%, rgb(255 255 255 / 0.09)), rgb(30 30 34 / calc(0.26 + 0.1 * var(--near, 1)));

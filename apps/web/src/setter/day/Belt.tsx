@@ -1,4 +1,4 @@
-// MOCK (owner 2026-12-20): a belt of see-through grade cards over the map. It turns under the finger, runs on when it is
+// The belt (owner 2026-12-20): see-through grade cards over the map. It turns under the finger, runs on when it is
 // thrown and settles on a card; a tap on a side card brings it to the middle, a tap on the middle one opens it. Round an
 // island it never ends. Positions are written straight to the cards each frame; React only hears about the card passed.
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPE } from 'react';

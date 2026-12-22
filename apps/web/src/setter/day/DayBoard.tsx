@@ -106,7 +106,7 @@ type Props = {
 
 export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, desktop, onOpen, onDays, viewOnly = false }: Props) {
   // Silver Street only until it has been tried at the other gyms.
-  const MOCK = BELT && slug === 'sst';
+  const beltOn = BELT && slug === 'sst';
   const reduced = useReducedMotion() ?? false;
   /** One climb marked and no second: it is picked, to change it, and may be where a strip starts. */
   const [marks, setMarks] = useState<Marks>(none);
@@ -473,7 +473,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       const [jid, i] = parse(id);
       const j = jobs.find((x) => x.id === jid);
       if (!j) return;
-      if (MOCK && j.state === 'up' && isSpotSet(j.spots[i]!) && !marks.a) return toBelt(id);
+      if (beltOn && j.state === 'up' && isSpotSet(j.spots[i]!) && !marks.a) return toBelt(id);
       const who = heldBy(j, i);
       if (!who && j.state === 'open') return claim(j, i);
       // Anyone's boulder: changing it for them leaves their section theirs.
@@ -483,7 +483,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     }
     const c = line.byId.get(id);
     if (!c) return;
-    if (MOCK && !marks.a && (!job || job.state === 'up')) return toBelt(id);
+    if (beltOn && !marks.a && (!job || job.state === 'up')) return toBelt(id);
     const was = marks;
     calm();
     setCur(null);
@@ -765,14 +765,14 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     },
   };
 
-  // MOCK: every climb of the feature, left to right for someone facing it; round an island it has no end.
+  // The belt: every climb of the feature, left to right for someone facing it; round an island it has no end.
   // Everything climbers have up, today's boulders with the rest, in the line's order.
   const cardOf = useMemo(() => {
     const today = jobs.filter((j) => j.state === 'up').flatMap((j) => placesFor(line, j).flatMap((p, i) => { const s = j.spots[i]!; return isSpotSet(s) ? [{ id: sid(j, i), live: j.live[s.id] ?? null, wallId: p.wallId, u: p.u, grade: `V${s.grade}`, hex: hexOf.get(s.colorId!) ?? '#888888' }] : []; }));
     const old = line.all.filter((c) => !gone.has(c.id)).map((c) => ({ id: c.id, live: c.id as string | null, wallId: c.wallId, u: uOf(line, c.wallId, c.index), grade: c.grade, hex: c.hex }));
     return new Map(line.walls.flatMap((w) => [...old, ...today].filter((c) => c.wallId === w.id).sort((a, b) => a.u - b.u)).map((c) => [c.id, c]));
   }, [line, jobs, gone, hexOf]);
-  const cardAt = MOCK && !far && !job && !adding && card && cardOf.has(card) ? card : null;
+  const cardAt = beltOn && !far && !job && !adding && card && cardOf.has(card) ? card : null;
   const cardRegion = cardAt ? regionOf.get(cardOf.get(cardAt)!.wallId) : undefined;
   const belt = useMemo(() => {
     if (!cardRegion) return null;
@@ -943,8 +943,8 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (job.state === 'open' && !sel && !ask && !takenBy) hint = job.kind === 'fill' ? 'Tap bare wall to add more' : job.who.includes(null) ? 'Tap an open section to take it' : null;
     if (cutOff) hint = 'It went up before you finished. Take it back to keep setting.';
   } else {
-    status = MOCK && wall ? nameOf(cardAt ? cardOf.get(cardAt)!.wallId : wall) : 'Tap a climb to change or strip';
-    if (MOCK && wall) {
+    status = beltOn && wall ? nameOf(cardAt ? cardOf.get(cardAt)!.wallId : wall) : 'Tap a climb to change or strip';
+    if (beltOn && wall) {
       const on = cardAt ? cardOf.get(cardAt)!.wallId : wall;
       const l = [...cardOf.values()].filter((c) => c.wallId === on);
       const k = l.findIndex((c) => c.id === cardAt);
