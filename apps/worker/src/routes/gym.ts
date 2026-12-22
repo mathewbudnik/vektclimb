@@ -242,6 +242,24 @@ function scoutOf(c: ClimbRow, viewer: Awaited<ReturnType<typeof viewerScouting>>
   };
 }
 
+type Geometry = { joined: Pt[][]; prisms: ReturnType<typeof buildIsoPrism>[] };
+/** Built geometry by the walls' ids and outlines in map order. Walls rarely move, so most map opens reuse it. */
+const geometryMemo = new Map<string, Geometry>();
+
+/** Each wall's outline with its seams joined, and its prism, worked out once per set of outlines in this isolate. */
+function wallGeometry(rows: { w: WallRow; polyline: Pt[] }[]): Geometry {
+  // The whole ordered set is the key: a wall's joined outline depends on the walls it touches.
+  const key = JSON.stringify(rows.map(({ w }) => [w.id, w.polyline_json]));
+  const hit = geometryMemo.get(key);
+  if (hit) return hit;
+  // Touching walls meet flush instead of stepping where their outlines miss by a few tenths.
+  const joined = joinSeams(rows.map((r) => r.polyline));
+  const built = { joined, prisms: joined.map((p) => buildIsoPrism(p, WALL_HEIGHT)) };
+  if (geometryMemo.size >= 8) geometryMemo.delete(geometryMemo.keys().next().value!);
+  geometryMemo.set(key, built);
+  return built;
+}
+
 /** `viewerId` (a signed-in player) fills each climb's `youScouted` and `canScout`. */
 export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: string | null = null, env: { GAME_OFF_GYMS?: string } = {}): Promise<GymPayload> {
   const now = Date.now();
@@ -267,8 +285,7 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
     }
     return [{ w, polyline }];
   });
-  // Touching walls meet flush instead of stepping where their outlines miss by a few tenths.
-  const joined = joinSeams(rows.map((r) => r.polyline));
+  const { joined, prisms } = wallGeometry(rows);
   const walls: GymWall[] = [];
   for (const [k, { w }] of rows.entries()) {
     const polyline = joined[k]!;
@@ -283,7 +300,7 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
       zone: parseZone(w, gym.slug),
       parts,
       iso: livePins(iso, climbRows.results.filter((c) => c.wall_id === w.id)),
-      prism: buildIsoPrism(polyline, WALL_HEIGHT),
+      prism: prisms[k]!,
       setId: w.set_id,
       setStatus: w.status ?? 'stripped',
       setStartedAt: w.started_at,
