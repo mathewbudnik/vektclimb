@@ -535,9 +535,13 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
     setError(null);
   }
 
+  const top = useRef<HTMLDivElement>(null);
   const goStep = (s: Step) => {
     setError(null);
     setStep(s);
+    // The steps share one scroller: each opens at its top, not where the last one was left.
+    const scroller = top.current?.closest('[data-setter-scroll]');
+    if (scroller) scroller.scrollTop = 0;
   };
   const names = f.tags.map((t) => tagName(BUILTIN_SETTER_TAGS, t));
   const summary: Summary = { name: f.name.trim(), grade: f.grade, rule: footRuleLabel(f.footKey, f.footText.trim() || null), roles: roleSummaryText(counts), tags: names, angleDeg };
@@ -575,7 +579,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
     );
 
   return (
-    <div className="flex flex-col">
+    <div ref={top} className="flex flex-col">
       {/* Fixed at the top of the scrolling screen, so the question is in view whatever step or scroll position it comes up at. */}
       {guard.blocked && (
         <div data-leave-prompt className="sticky top-0 z-20 bg-bg shadow-[0_1px_0_var(--hair)]">
@@ -791,7 +795,7 @@ export function ProblemSetterView({ wallId, problemId, go, back, useGuard = noGu
 
   return (
     <SprayFrame name="setter" title={editing ? 'Edit problem' : 'Set a problem'} back={back}>
-      <div className="absolute inset-0 flex flex-col overflow-y-auto">
+      <div data-setter-scroll className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
     </SprayFrame>
