@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockProfile } from './profile.fixture';
 
-// Right after a deploy an old copy of index.html can ask for the old main script, preloads and stylesheet, which are gone; the
-// live site answers with index.html. The page reloads at once to get the new files, then once more a few seconds
-// later if the edge was still stale, and never loops (index.html guard). Counted by page loads.
+// Right after a deploy an old copy of index.html can ask for the old main script, preloads and stylesheet, which are gone.
+// Read from the code (not checked live), the site answers those with a plain 404: a script or stylesheet request for a
+// missing asset goes to the Worker, which has no catch-all. Here every missing file is answered with an HTML page, the
+// worse case; the stale-reload script in index.html handles both. The page reloads at once to get the new files, then
+// once more a few seconds later if the edge was still stale, and never loops. Counted by page loads.
 
 const html = { status: 200, contentType: 'text/html', body: '<!doctype html><html></html>' };
 
