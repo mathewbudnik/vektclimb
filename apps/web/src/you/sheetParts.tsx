@@ -140,7 +140,7 @@ export function SignInPrompt({ text, cta }: { text: string; cta: string }) {
   return (
     <div data-profile-signed-out className="flex flex-col items-start gap-4 px-5 pt-4">
       <p className="type-body max-w-[34ch]">{text}</p>
-      <GlassTile name="sign-in" fill onTap={() => void router?.navigate({ href: onboardingHref(`${router.state.location.pathname}${router.state.location.searchStr}`) })} className="flex h-[50px] items-center justify-center rounded-full px-7 text-[16px] font-semibold">
+      <GlassTile name="sign-in" fill onTap={() => void router?.navigate({ href: onboardingHref(`${router.state.location.pathname}${router.state.location.searchStr}`) })} className="flex h-12 items-center justify-center rounded-full px-7 text-[16px] font-semibold">
         {cta}
       </GlassTile>
     </div>

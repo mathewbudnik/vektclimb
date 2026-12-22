@@ -155,7 +155,7 @@ export function FillButton({
       disabled={disabled}
       data-control={name}
       data-pressed={pressedAttr(p.state)}
-      className={`vekt-glass ${plain || danger ? '' : 'vekt-glass-fill'} inline-flex h-[50px] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold disabled:cursor-default disabled:opacity-50 ${className}`}
+      className={`vekt-glass ${plain || danger ? '' : 'vekt-glass-fill'} inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold disabled:cursor-default disabled:opacity-50 ${className}`}
       style={danger ? { backgroundColor: 'rgb(255 69 58 / 0.22)', color: '#FF6961' } : undefined}
       {...p.handlers}
       onClick={p.guardClick(() => onTap?.())}
