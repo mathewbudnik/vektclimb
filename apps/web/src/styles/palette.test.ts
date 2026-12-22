@@ -192,8 +192,17 @@ describe('buttons', () => {
     expect(css).not.toMatch(/\.vekt-cta::(before|after)/);
   });
 
-  it('presses with a scale and a darker indigo', () => {
+  it('presses with a scale to the kit\'s pressed pink', () => {
     expect(block('.vekt-cta:active:not(:disabled)')).toContain('scale(0.97)');
+    expect(block('.vekt-cta:active:not(:disabled)')).toContain('background: var(--cta-bg-press)');
+    expect(block('.vekt-cta')).toContain('--cta-bg-press: var(--select-press)');
+  });
+
+  it('nothing in tokens.css overshoots: no bezier with a y outside 0 to 1', () => {
+    for (const [, args] of css.matchAll(/cubic-bezier\(([^)]*)\)/g)) {
+      const [, y1, , y2] = args!.split(',').map(Number);
+      expect(y1! >= 0 && y1! <= 1 && y2! >= 0 && y2! <= 1, `cubic-bezier(${args})`).toBe(true);
+    }
   });
 
   it('disabled is never indigo', () => {

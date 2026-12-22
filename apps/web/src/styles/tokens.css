@@ -322,15 +322,15 @@
   }
 }
 /* A focused climb's chip springs up from its spot on the wall (owner 2026-12-11: "it should blimp up"). */
+/* Grows into place on the house spring, no overshoot (D31: no bounce). */
 @keyframes vekt-focus-pop {
   0% { transform: scale(0.45); opacity: 0; }
-  60% { transform: scale(1.12); opacity: 1; }
-  100% { transform: scale(1); }
+  100% { transform: scale(1); opacity: 1; }
 }
 .vekt-focus-pop {
   transform-box: fill-box;
   transform-origin: center;
-  animation: vekt-focus-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: vekt-focus-pop var(--spring-ms) var(--spring) both;
 }
 
 /*
@@ -454,11 +454,11 @@ svg[data-crest],
     visibility: hidden;
   }
 
-  /* Primary button: a round indigo pill. Variants only override --cta-bg / --cta-bg-press / --cta-fg.
-     Press scales it down 3% and darkens it in 60 ms; release springs back with the house spring. */
+  /* Primary button: a round pink pill (the token keeps the name indigo). Variants only override --cta-bg / --cta-bg-press / --cta-fg.
+     Press scales it down 3% and turns it the kit's pressed pink (--select-press) in 60 ms; release springs back with the house spring. */
   .vekt-cta {
     --cta-bg: var(--indigo);
-    --cta-bg-press: color-mix(in oklch, var(--indigo) 82%, black);
+    --cta-bg-press: var(--select-press);
     --cta-fg: var(--on-accent);
     display: inline-flex;
     align-items: center;
@@ -750,25 +750,25 @@ svg[data-crest],
   @keyframes k-cspark { 0%{transform:scale(1) rotate(0); opacity:1} 28%{transform:scale(0.2); opacity:0.2} 60%{transform:scale(1.55) rotate(24deg); opacity:1} 100%{transform:scale(1) rotate(0); opacity:1} }
   @keyframes k-flip { 0%{transform:rotate(0)} 65%{transform:rotate(192deg)} 100%{transform:rotate(180deg)} }
 
-  button:not(:disabled):hover .vp-pin, a:hover .vp-pin, a[aria-current="page"] .vp-pin, .vk-play .vp-pin { animation: k-map-pin 520ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-pin, a:hover .vp-pin, a[aria-current="page"] .vp-pin, .vk-play .vp-pin { animation: k-map-pin 520ms var(--spring); }
   button:not(:disabled):hover .vp-fold, a:hover .vp-fold, a[aria-current="page"] .vp-fold, .vk-play .vp-fold { animation: k-map-fold 520ms ease-out; }
-  button:not(:disabled):hover .vp-pod-3, a:hover .vp-pod-3, a[aria-current="page"] .vp-pod-3, .vk-play .vp-pod-3 { animation: k-pod 480ms cubic-bezier(.22,1.2,.36,1) 0ms; }
-  button:not(:disabled):hover .vp-pod-2, a:hover .vp-pod-2, a[aria-current="page"] .vp-pod-2, .vk-play .vp-pod-2 { animation: k-pod 480ms cubic-bezier(.22,1.2,.36,1) 60ms; }
-  button:not(:disabled):hover .vp-pod-1, a:hover .vp-pod-1, a[aria-current="page"] .vp-pod-1, .vk-play .vp-pod-1 { animation: k-pod 480ms cubic-bezier(.22,1.2,.36,1) 120ms; }
+  button:not(:disabled):hover .vp-pod-3, a:hover .vp-pod-3, a[aria-current="page"] .vp-pod-3, .vk-play .vp-pod-3 { animation: k-pod 480ms var(--spring) 0ms; }
+  button:not(:disabled):hover .vp-pod-2, a:hover .vp-pod-2, a[aria-current="page"] .vp-pod-2, .vk-play .vp-pod-2 { animation: k-pod 480ms var(--spring) 60ms; }
+  button:not(:disabled):hover .vp-pod-1, a:hover .vp-pod-1, a[aria-current="page"] .vp-pod-1, .vk-play .vp-pod-1 { animation: k-pod 480ms var(--spring) 120ms; }
   button:not(:disabled):hover .vp-crew-b, a:hover .vp-crew-b, a[aria-current="page"] .vp-crew-b, .vk-play .vp-crew-b { animation: k-crew-b 420ms ease-out; }
   button:not(:disabled):hover .vp-crew-f, a:hover .vp-crew-f, a[aria-current="page"] .vp-crew-f, .vk-play .vp-crew-f { animation: k-crew-f 420ms ease-out; }
   button:not(:disabled):hover .vp-you-h, a:hover .vp-you-h, a[aria-current="page"] .vp-you-h, .vk-play .vp-you-h { animation: k-you-h 440ms ease-out; }
-  button:not(:disabled):hover .vp-send, a:hover .vp-send, .vk-play .vp-send { animation: k-send 380ms cubic-bezier(.22,1.2,.36,1); }
-  button:not(:disabled):hover .vp-swipe, a:hover .vp-swipe, .vk-play .vp-swipe { animation: k-swipe 380ms cubic-bezier(.22,1.2,.36,1); }
-  button:not(:disabled):hover .vp-crown, a:hover .vp-crown, .vk-play .vp-crown { animation: k-crown 520ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-send, a:hover .vp-send, .vk-play .vp-send { animation: k-send 380ms var(--spring); }
+  button:not(:disabled):hover .vp-swipe, a:hover .vp-swipe, .vk-play .vp-swipe { animation: k-swipe 380ms var(--spring); }
+  button:not(:disabled):hover .vp-crown, a:hover .vp-crown, .vk-play .vp-crown { animation: k-crown 520ms var(--spring); }
   button:not(:disabled):hover .vp-chk, a:hover .vp-chk, .vk-play .vp-chk { animation: k-chk 420ms ease-out; }
   button:not(:disabled):hover .vp-spark, a:hover .vp-spark, .vk-play .vp-spark { animation: k-spark 460ms ease-out; }
-  button:not(:disabled):hover .vp-thumb, a:hover .vp-thumb, .vk-play .vp-thumb { animation: k-thumb 420ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-thumb, a:hover .vp-thumb, .vk-play .vp-thumb { animation: k-thumb 420ms var(--spring); }
   button:not(:disabled):hover .vp-zap, a:hover .vp-zap, .vk-play .vp-zap { animation: k-zap 340ms linear; }
-  button:not(:disabled):hover .vp-clash-l, a:hover .vp-clash-l, .vk-play .vp-clash-l { animation: k-clash-l 420ms cubic-bezier(.22,1.2,.36,1); }
-  button:not(:disabled):hover .vp-clash-r, a:hover .vp-clash-r, .vk-play .vp-clash-r { animation: k-clash-r 420ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-clash-l, a:hover .vp-clash-l, .vk-play .vp-clash-l { animation: k-clash-l 420ms var(--spring); }
+  button:not(:disabled):hover .vp-clash-r, a:hover .vp-clash-r, .vk-play .vp-clash-r { animation: k-clash-r 420ms var(--spring); }
   button:not(:disabled):hover .vp-clash-spark, a:hover .vp-clash-spark, .vk-play .vp-clash-spark { animation: k-cspark 420ms ease-out; }
-  button:not(:disabled):hover .vp-flip, a:hover .vp-flip, .vk-play .vp-flip { animation: k-flip 560ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-flip, a:hover .vp-flip, .vk-play .vp-flip { animation: k-flip 560ms var(--spring); }
 
   .vk-loop .vp-pin { animation: k-map-pin 1.8s ease-in-out infinite; }
   .vk-loop .vp-fold { animation: k-map-fold 1.8s ease-in-out infinite; }
@@ -792,8 +792,8 @@ svg[data-crest],
 
   @keyframes k-emblem-pop { 0%{transform:scale(1) translateY(0)} 38%{transform:scale(1.08) translateY(-2px)} 72%{transform:scale(0.97) translateY(0.5px)} 100%{transform:scale(1) translateY(0)} }
   @keyframes k-dyno-rise { 0%,100%{transform:translateY(0)} 35%{transform:translateY(-4px) scale(1.04)} 72%{transform:translateY(1px)} }
-  button:not(:disabled):hover .vp-emblem, .vk-play .vp-emblem { animation: k-emblem-pop 420ms cubic-bezier(.22,1.2,.36,1); }
-  button:not(:disabled):hover .vp-dyno, .vk-play .vp-dyno { animation: k-dyno-rise 420ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-emblem, .vk-play .vp-emblem { animation: k-emblem-pop 420ms var(--spring); }
+  button:not(:disabled):hover .vp-dyno, .vk-play .vp-dyno { animation: k-dyno-rise 420ms var(--spring); }
   .vk-loop .vp-emblem { animation: k-emblem-pop 2.2s ease-in-out infinite; }
   .vk-loop .vp-dyno { animation: k-dyno-rise 1.9s ease-in-out infinite; }
 }
