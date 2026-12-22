@@ -40,10 +40,10 @@ jobs:
         env: { U: "${{ inputs.web_url }}" }
         run: |
           test -s results_public.pem || { echo "::error::results_public.pem is missing: run tools/agent-testers/setup.sh and commit the key"; exit 1; }
-          case "$U" in
-            https://vektclimb-staging.dailylab.workers.dev*|http://localhost*|http://127.0.0.1*) ;;
-            *) echo "::error::web_url must be the staging site, not $U"; exit 1 ;;
-          esac
+          # The whole origin must match: a look-alike such as https://vektclimb-staging.dailylab.workers.dev.example.net
+          # or http://localhost:1@example.net is refused. A path may follow after a "/".
+          re='^(https://vektclimb-staging\.dailylab\.workers\.dev|http://(localhost|127\.0\.0\.1)(:[0-9]+)?)(/[^[:space:]]*)?$'
+          [[ "$U" =~ $re ]] || { echo "::error::web_url must be the staging site, not $U"; exit 1; }
       - id: m
         env: { W: "${{ inputs.personas }}" }
         run: PERSONAS="$W" PLATFORM=web python3 scripts/matrix.py >> "$GITHUB_OUTPUT"
