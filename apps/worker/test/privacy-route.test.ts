@@ -126,6 +126,13 @@ describe('POST /api/me/delete and /api/me/restore', () => {
     expect(await board()).toEqual(['A climber']);
   });
 
+  it('delete stops a setter\'s push devices at once', async () => {
+    const me = await player('Mat');
+    f.db.exec(`insert into setter_push_subs (id, user_id, apns_token, created_at) values ('sps1', '${me.id}', 'tok1', ${NOW})`);
+    await call('POST', '/api/me/delete', undefined, me.cookie);
+    expect(f.db.prepare('select count(*) n from setter_push_subs where user_id = ?').get(me.id)).toEqual({ n: 0 });
+  });
+
   it('a deleted player who signs back in sees deletedAt, and every other route is 403 deleted', async () => {
     const me = await player('Mat');
     await call('POST', '/api/me/delete', undefined, me.cookie);

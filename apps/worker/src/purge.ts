@@ -194,6 +194,10 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     q('DELETE FROM session WHERE user_id = ?', id),
     q('DELETE FROM user WHERE id = ?', id),
     q('DELETE FROM native_push_tokens WHERE player_id = ?', id),
+    // A setter who also climbed: their devices and prefs go, and the staff row stops pointing at them (it stays, as the gym's record).
+    q('DELETE FROM setter_push_subs WHERE user_id = ?', id),
+    q('DELETE FROM setter_push_prefs WHERE user_id = ?', id),
+    q('UPDATE setter_staff SET user_id = NULL WHERE user_id = ?', id),
     q("DELETE FROM push_throttle WHERE key = 'from:' || ?1", id), // other players' once-an-hour rows naming them
     // Other players' claimed social ids that embed them: a follow, a grade (id first) and a Respect (id last).
     q(

@@ -43,6 +43,7 @@ privacyRoutes.post('/delete', async (c) => {
   await db.batch([
     db.prepare('UPDATE players SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').bind(Date.now(), u.id),
     db.prepare('DELETE FROM session WHERE user_id = ?').bind(u.id),
+    db.prepare('DELETE FROM setter_push_subs WHERE user_id = ?').bind(u.id), // setter notices stop at once, not after the purge
   ]);
   await forgetEverywhere(c.env, [u.id]);
   await revokeAppleTokens(c.env, u.id);

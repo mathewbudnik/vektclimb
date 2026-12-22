@@ -73,6 +73,10 @@ function seedEverything(id: string) {
     ('r2-${id}', 'mate', 'ascent', 'a-${id}', 'SEND', ${t}),
     ('r3-${id}', 'mate', 'banner', 'bn-${id}', 'SEND', ${t}),
     ('r4-${id}', 'mate', 'fa', 'c1', 'SEND', ${t})`);
+  // A setter who also climbs: staff row linked to them, push devices and prefs.
+  f.db.exec(`insert into setter_staff (id, gym_id, email, user_id, name, role, added_at) values ('ss-${id}', 'sst', '${id}@example.invalid', '${id}', '${id}', 'setter', ${t})`);
+  f.db.exec(`insert into setter_push_subs (id, user_id, apns_token, created_at) values ('sps-${id}', '${id}', 'tok${id}', ${t})`);
+  f.db.exec(`insert into setter_push_prefs (user_id, off_json) values ('${id}', '[]')`);
   f.db.exec(`insert into follows (follower_id, followee_id, created_at) values ('${id}', 'mate', ${t}), ('mate', '${id}', ${t})`);
   f.db.exec(`insert into session_privacy (user_id, gym_slug, day, private, updated_at) values ('${id}', 'sst', '2026-11-24', 1, ${t}), ('mate', 'sst', '2026-11-24', 1, ${t})`);
   f.db.exec(`insert into climb_comments (id, climb_id, author_id, parent_id, body, created_at) values
@@ -134,6 +138,9 @@ const ROWS_OF: Record<string, string> = {
   holds_on_lists: "select count(*) n from moderation_holds where target_type = 'list' and target_id = 'l-' || ?",
   kaya_links: 'select count(*) n from kaya_links where user_id = ?',
   reactions_made: 'select count(*) n from reactions where user_id = ?',
+  setter_push_subs: 'select count(*) n from setter_push_subs where user_id = ?',
+  setter_push_prefs: 'select count(*) n from setter_push_prefs where user_id = ?',
+  setter_staff_link: 'select count(*) n from setter_staff where user_id = ?',
   reactions_on_them: "select count(*) n from reactions where target_id in (?1 || '', 'a-' || ?1, 'bn-' || ?1, 'c1')",
   league_members: 'select count(*) n from league_members where user_id = ?',
   blocks: 'select count(*) n from blocks where blocker_id = ?1 or blocked_id = ?1',
