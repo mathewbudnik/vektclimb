@@ -40,13 +40,13 @@ privacyRoutes.post('/delete', async (c) => {
   const u = await requireUser(c);
   if (u.deletedAt != null) deletedError(c);
   const db = c.env.DB;
-  // No finished profile (signed in, stopped before the name and birth year, or staff who never climbed): nothing to
-  // keep for 30 days, so the account goes now. Apple's tokens are revoked first, while the account row still holds them.
-  if (!u.profileComplete) {
+  // No climber profile at all (signed in, stopped before the name and birth year, or staff who never climbed): nothing
+  // to keep for 30 days, so the account goes now. Apple's tokens are revoked first, while the account row still holds them.
+  // A players row, finished or not, takes the 30-day path below, so the purge clears whatever it owns.
+  const hasPlayer = await db.prepare('SELECT 1 AS x FROM players WHERE id = ?').bind(u.id).first();
+  if (!hasPlayer) {
     await revokeAppleTokens(c.env, u.id);
     await db.batch([
-      db.prepare('DELETE FROM native_push_tokens WHERE player_id = ?').bind(u.id),
-      db.prepare('DELETE FROM players WHERE id = ?').bind(u.id),
       db.prepare('DELETE FROM setter_push_subs WHERE user_id = ?').bind(u.id),
       db.prepare('DELETE FROM setter_push_prefs WHERE user_id = ?').bind(u.id),
       db.prepare('UPDATE setter_staff SET user_id = NULL WHERE user_id = ?').bind(u.id),
