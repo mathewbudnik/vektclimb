@@ -380,18 +380,20 @@ export const originCheck: MiddlewareHandler<{ Bindings: Env }> = async (c, next)
 // ---------- emailed-code rate limits (D1, so they hold across isolates) ----------
 
 const OTP_WINDOW_MS = 10 * 60 * 1000;
-const OTP_LIMITS = { 'send-email': 5, 'send-ip': 20, 'sign-in-email': 10, 'review-day': 50 } as const;
+const OTP_LIMITS = { 'send-email': 5, 'send-ip': 20, 'sign-in-email-ip': 10, 'sign-in-ip': 50, 'sign-in-email': 30, 'review-day': 50 } as const;
 const REVIEW_WINDOW_MS = 24 * 60 * 60 * 1000; // the App Review address's fixed code gets a daily cap on top
 const OTP_PATHS: Record<string, (keyof typeof OTP_LIMITS)[]> = {
   '/api/auth/email-otp/send-verification-otp': ['send-email', 'send-ip'],
-  '/api/auth/sign-in/email-otp': ['sign-in-email'],
+  '/api/auth/sign-in/email-otp': ['sign-in-email-ip', 'sign-in-ip', 'sign-in-email'],
   '/api/auth/sign-in/magic-link': ['send-email', 'send-ip'], // also sends mail, so the same send limits
 };
 
 /**
- * 429 `{error:'rate_limited'}` before Better Auth runs: at most 5 sends per email and 20 per IP, and 10 sign-in
- * attempts per email, per 10 minutes. Each send re-issues the code (and its attempt cap), so these are what stop
- * inbox spam and code guessing, the fixed review code included. Null when the request may go on.
+ * 429 `{error:'rate_limited'}` before Better Auth runs, per 10 minutes: at most 5 sends per email and 20 per IP; and
+ * sign-in attempts at most 10 per email from one IP, 50 per IP (room for a gym's shared Wi-Fi) and 30 per email from
+ * anywhere. Keying the tight cap on email and IP means someone guessing from one address can't lock the person out
+ * everywhere. Each send re-issues the code (and its attempt cap), so these are what stop inbox spam and code
+ * guessing, the fixed review code included. Null when the request may go on.
  */
 async function otpRateLimit(c: C): Promise<Response | null> {
   const kinds = c.req.method === 'POST' ? OTP_PATHS[c.req.path] : undefined;
@@ -409,7 +411,7 @@ async function otpRateLimit(c: C): Promise<Response | null> {
     .run();
   const reviewTry = kinds.includes('sign-in-email') && email != null && reviewCode(c.env, email) !== undefined;
   for (const kind of reviewTry ? [...kinds, 'review-day' as const] : kinds) {
-    const key = kind === 'send-ip' ? ip : email;
+    const key = kind === 'send-ip' || kind === 'sign-in-ip' ? ip : email == null ? null : kind === 'sign-in-email-ip' ? `${email}|${ip}` : email;
     if (key == null) continue; // no email: Better Auth refuses the body itself
     // Count and record in one statement, so concurrent tries can't slip past the limit.
     const recorded = await db
