@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import { guardCommentPost } from '../comments';
 import { feedContext } from '../feed/visible';
-import { feedPeople, fillGrades } from '../feed/person';
+import { feedPeople, fillGrades, quietFor } from '../feed/person';
 import type { Env } from '../index';
 
 const HOUR_MS = 3_600_000;
@@ -64,8 +64,8 @@ climbCommentRoutes.get('/:id/comments', async (c) => {
   if (rows.length > 0) {
     const now = Date.now();
     const ctx = await feedContext(db, player.id, 'following');
-    const { people, hidden } = await feedPeople(db, ctx, rows.map((r) => r.author_id));
-    await fillGrades(db, player.id, [...new Map(rows.map((r) => [r.author_id, people.get(r.author_id)!])).values()], hidden, now);
+    const { people, hidden, closed } = await feedPeople(db, ctx, rows.map((r) => r.author_id));
+    await fillGrades(db, player.id, [...new Map(rows.map((r) => [r.author_id, people.get(r.author_id)!])).values()], quietFor(ctx, hidden, closed), now);
     for (const r of rows) items.push({ id: r.id, author: people.get(r.author_id)!, body: r.body, at: r.created_at, own: r.author_id === player.id });
   }
   return c.json({ items, total: count?.n ?? 0, nextCursor: more && last ? `${last.created_at}:${last.id}` : null });

@@ -392,7 +392,8 @@ gymRoutes.get('/:slug/popularity', async (c) => {
 /**
  * Signed in: the climbs the viewer's crew sent today (the gym's calendar day), as counts. Who may count is the feed's
  * Crew view (feed/visible.ts): the viewer and their crewmates, nobody across a block either way, no deleted account or game
- * character, a crewmate's private session only for its owner, and a hidden or held name still counts (a crewmate sees it).
+ * character, a crewmate's private session only for its owner, and a hidden or held name or a private account still counts
+ * (a crewmate sees it).
  * Sends count as on the climb page (REAL_SEND), once per climber per climb. No crew reads as empty, as the feed's Crew view does.
  */
 gymRoutes.get('/:slug/crew-tonight', async (c) => {
@@ -414,7 +415,8 @@ gymRoutes.get('/:slug/crew-tonight', async (c) => {
 /**
  * Signed in: the climbs the people the viewer follows sent today (the gym's calendar day), as counts, never the viewer's
  * own. Who may count: the people in the follows table (the feed's own relation, feed/audience.ts; crewmates do not count unless
- * followed), nobody across a block either way, no deleted account or game character, and a private session never counts.
+ * followed), nobody across a block either way, no deleted account or game character, and a private session never counts. A
+ * private account counts: the viewer followed it, so it is open to them.
  * Counts only, no names. Sends count as on the climb page (REAL_SEND), once per climber per climb.
  */
 gymRoutes.get('/:slug/friends-tonight', async (c) => {

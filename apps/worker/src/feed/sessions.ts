@@ -138,8 +138,9 @@ export async function sessionCards(
   // A back-dated send's session can be older than the window: privacy, pieces and FA names must reach back to it.
   const earliest = Math.min(window.since, ...groups.map((g) => g.start));
   const sinceDay = new Date(earliest - DAY_MS).toISOString().slice(0, 10);
-  const [{ people, hidden, gone }, priv] = await Promise.all([feedPeople(db, c, authorIds), privateSessions(db, authorIds, sinceDay)]);
+  const [{ people, hidden, closed, gone }, priv] = await Promise.all([feedPeople(db, c, authorIds), privateSessions(db, authorIds, sinceDay)]);
   for (const id of hidden) c.hidden.add(id);
+  for (const id of closed) c.closed.add(id);
   for (const id of gone) c.gone.add(id);
   for (const id of priv) c.private.add(id);
 

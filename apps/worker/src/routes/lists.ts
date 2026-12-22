@@ -6,6 +6,7 @@ import {
 } from '@vekt/shared';
 import { Hono, type Context } from 'hono';
 import { refuseIfSuspended, requirePlayer } from '../auth';
+import { accountOpenSql } from '../feed/audience';
 import { inChunks, HIDDEN_NAME, marks, namesSeenBy } from '../names';
 import { isClean, mixesScripts } from '../moderation';
 import { WALL_NAME_SQL } from '../setter/admin';
@@ -23,7 +24,10 @@ const notFound = () => Response.json({ error: 'not_found' }, { status: 404, head
 type C = Context<{ Bindings: Env }>;
 type Opened = { id: string; ownerId: string; name: string; isPublic: boolean; updatedAt: number; own: boolean };
 
-/** The list when the viewer may read it, else null. The owner always may; anyone else only when it is public and nothing refuses them. */
+/**
+ * The list when the viewer may read it, else null. The owner always may; anyone else only when it is public and nothing refuses
+ * them. A private account's lists open to its crew and people who followed it before only.
+ */
 export async function openList(db: D1Database, viewerId: string, listId: string, now: number): Promise<Opened | null> {
   const r = await db
     .prepare(
@@ -32,7 +36,7 @@ export async function openList(db: D1Database, viewerId: string, listId: string,
        WHERE l.id = ?1 AND l.deleted_at IS NULL AND (
          l.owner_id = ?2 OR (
            l.is_public = 1 AND p.deleted_at IS NULL AND p.is_character = 0
-           AND (p.suspended_until IS NULL OR p.suspended_until <= ?3)
+           AND (p.suspended_until IS NULL OR p.suspended_until <= ?3) AND ${accountOpenSql('p', '?2')}
            AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?2 AND b.blocked_id = l.owner_id) OR (b.blocker_id = l.owner_id AND b.blocked_id = ?2))
            AND NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'list' AND h.target_id = l.id AND h.resolved_at IS NULL)
            AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ?2 AND r.target_type = 'list' AND r.target_id = l.id)))`,

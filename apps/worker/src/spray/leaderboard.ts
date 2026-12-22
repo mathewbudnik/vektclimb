@@ -1,10 +1,12 @@
 // GET /api/gyms/:slug/spray-leaderboard?period=month|all: sends per climber on a gym's spray walls, signed in only.
-// Only problems this viewer could see count (`problemVisibleSql`). Left out: private accounts (your own row still shows),
-// characters, deleted accounts, blocks either way, and another climber's private session days (as the problem's activity list
-// does). `month` is the gym-local calendar month, by log day. Game-free: not the league.
+// Only problems this viewer could see count (`problemVisibleSql`). Left out: private accounts (your own row still shows, and their
+// crew and people who followed them before still see them), characters, deleted accounts, blocks either way, and another climber's
+// private session days (as the problem's activity list does). `month` is the gym-local calendar month, by log day. Game-free: not
+// the league.
 import { SPRAY_LEADERBOARD_PERIODS, SPRAY_LEADERBOARD_TOP, GymSlugSchema, SprayLeaderboardSchema } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
+import { accountOpenSql } from '../feed/audience';
 import type { Env } from '../index';
 import { HIDDEN_NAME, playersSeenBy } from '../names';
 import { staffAt } from '../routes/gymPage';
@@ -32,7 +34,7 @@ const BOARD = `WITH sent AS (
         THEN lower(pl.display_name) ELSE '${HIDDEN_NAME.toLowerCase()}' END, t.id) AS rank
     FROM sent t CROSS JOIN players pl ON pl.id = t.id
     WHERE pl.deleted_at IS NULL AND pl.is_character = 0
-      AND (t.id = ?2 OR (pl.private_account = 0 AND t.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)))
+      AND (t.id = ?2 OR (${accountOpenSql('pl', '?2')} AND t.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)))
   )
   SELECT id, sends, hardest, rank FROM ranked WHERE rank <= ${SPRAY_LEADERBOARD_TOP} OR id = ?2 ORDER BY rank`;
 

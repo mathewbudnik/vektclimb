@@ -20,31 +20,41 @@ export async function relationsOf(db: D1Database, viewerId: string): Promise<Rel
 
 /**
  * `hidden`: name switched off, or under an unresolved moderation hold (Ruling E).
+ * `closed`: a private account.
  * `gone`: a deleted or missing account, or a game character; none of them is ever in the feed.
  */
-export type People = { people: Map<string, FeedPerson>; hidden: Set<string>; gone: Set<string> };
+export type People = { people: Map<string, FeedPerson>; hidden: Set<string>; closed: Set<string>; gone: Set<string> };
+
+/** Who sees a private account (and a hidden name's posts): its crew, and people who followed it before. A block still wins. */
+export const crewOrFollower = (rel: Pick<Relations, 'crew' | 'follows'>, id: string) => rel.crew.has(id) || rel.follows.has(id);
+
+/** Whose grade badge fillGrades leaves off for this viewer: hidden names, and private accounts the viewer is not let into. */
+export const quietFor = (rel: Relations, hidden: Set<string>, closed: Set<string>) =>
+  new Set([...hidden, ...[...closed].filter((id) => id !== rel.viewerId && !crewOrFollower(rel, id))]);
 
 export async function feedPeople(db: D1Database, rel: Relations, ids: string[]): Promise<People> {
   const unique = [...new Set(ids)];
   const [rows, held, shown] = await Promise.all([
     inChunks(unique, async (chunk) => {
       const { results } = await db
-        .prepare(`SELECT id, show_name, deleted_at, is_character FROM players WHERE id IN (${marks(chunk.length)})`)
+        .prepare(`SELECT id, show_name, private_account, deleted_at, is_character FROM players WHERE id IN (${marks(chunk.length)})`)
         .bind(...chunk)
-        .all<{ id: string; show_name: number; deleted_at: number | null; is_character: number }>();
+        .all<{ id: string; show_name: number; private_account: number; deleted_at: number | null; is_character: number }>();
       return results;
     }),
     heldIds(db, 'player', unique),
     playersSeenBy(db, rel.viewerId, unique),
   ]);
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const out: People = { people: new Map(), hidden: new Set(), gone: new Set() };
+  const out: People = { people: new Map(), hidden: new Set(), closed: new Set(), gone: new Set() };
   for (const id of unique) {
     const r = byId.get(id);
     const gone = !r || r.deleted_at != null || r.is_character === 1;
     const hidden = r?.show_name === 0 || held.has(id);
+    const closed = r?.private_account === 1;
     if (gone) out.gone.add(id);
     if (hidden) out.hidden.add(id);
+    if (closed) out.closed.add(id);
     const view = shown.get(id)!;
     out.people.set(id, {
       userId: id,
@@ -52,7 +62,7 @@ export async function feedPeople(db: D1Database, rel: Relations, ids: string[]):
       ink: view.ink,
       grade: null,
       // As canFollow, from the viewer's side.
-      followable: id !== rel.viewerId && !gone && !rel.blocked.has(id) && !(hidden && !rel.crew.has(id)),
+      followable: id !== rel.viewerId && !gone && !rel.blocked.has(id) && !((hidden || closed) && !rel.crew.has(id)),
       following: rel.follows.has(id),
     });
   }

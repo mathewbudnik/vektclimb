@@ -1,5 +1,6 @@
 // POST /api/me/privacy: private mode. With showName off, strangers see "A climber"; the player and their crew still see the name.
-// With privateAccount on, other climbers see only the name on the climber page (K10).
+// With privateAccount on, only the player's crew and people who followed them before see their sessions, milestones, lists and
+// climber page (others see the name only), and only crewmates can newly follow them. Turning it on keeps every follow (K10).
 // POST /api/me/delete and /api/me/restore: a deleted account is hidden at once and purged after 30 days (purge.ts).
 // POST /api/me/terms: agree to the current terms and privacy policy (the one-time agree screen).
 import { Hono } from 'hono';

@@ -113,10 +113,14 @@ describe('visibleTo a together card', () => {
   const card = (): TogetherCard => together(mergeTogether([session('a', at(18), at(19)), session('b', at(18, 30), at(20))], 'v'))[0]!;
 
   it('shows only when every person is visible', () => {
-    const base = { viewerId: 'v', blocked: new Set<string>(), crew: new Set<string>(), follows: new Set(['a', 'b']), view: 'following' as const, private: new Set<string>(), hidden: new Set<string>(), gone: new Set<string>() };
+    const base = { viewerId: 'v', blocked: new Set<string>(), crew: new Set<string>(), follows: new Set(['a', 'b']), view: 'following' as const, private: new Set<string>(), hidden: new Set<string>(), closed: new Set<string>(), gone: new Set<string>() };
     expect(visibleTo('v', card(), base)).toBe(true);
     expect(visibleTo('v', card(), { ...base, blocked: new Set(['b']) })).toBe(false);
     expect(visibleTo('v', card(), { ...base, hidden: new Set(['b']), follows: new Set(['a']) })).toBe(false);
     expect(visibleTo('v', card(), { ...base, private: new Set(['a:sst:2026-11-18']) })).toBe(false);
+    // A private account in it: shown while the viewer follows both or shares a crew, not otherwise.
+    expect(visibleTo('v', card(), { ...base, closed: new Set(['b']) })).toBe(true);
+    expect(visibleTo('v', card(), { ...base, closed: new Set(['b']), follows: new Set(['a']) })).toBe(false);
+    expect(visibleTo('v', card(), { ...base, closed: new Set(['b']), follows: new Set(['a']), crew: new Set(['b']) })).toBe(true);
   });
 });

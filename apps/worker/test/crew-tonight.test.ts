@@ -186,6 +186,16 @@ describe('crew-tonight route', () => {
     expect(await tonight(me.cookie)).toEqual({ climbs: { c1: 1 }, sends: 1, climbers: 1 });
   });
 
+  it('keeps a crewmate with a private account: crew may see it', async () => {
+    const me = await player('Mat');
+    const bo = await player('Bo');
+    crew(me, bo);
+    climb('c1');
+    f.db.exec(`update players set private_account = 1 where id = '${bo.id}'`);
+    send(bo.id, 'c1');
+    expect(await tonight(me.cookie)).toEqual({ climbs: { c1: 1 }, sends: 1, climbers: 1 });
+  });
+
   it('carries only counts: no ids or names of climbers', async () => {
     const me = await player('Mat');
     const bo = await player('Bo');

@@ -306,6 +306,24 @@ describe('milestone audiences (Review Focus 2)', () => {
     expect(await ofType(c, 'milestone')).toEqual([]);
   });
 
+  it("a private account's milestones reach its crew and earlier followers only; blocks hide them", async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const c = await player('Cy');
+    const d = await player('Di');
+    await follow(c, b.id);
+    xp(b.id, 390, NOW - 40 * DAY);
+    xp(b.id, 20, NOW - 2 * DAY);
+    f.db.exec(`update players set private_account = 1 where id = '${b.id}';
+      insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Crew', 'ABC', '${d.id}', 0);
+      insert into crew_members (crew_id, user_id, joined_at) values ('cr1', '${d.id}', 0), ('cr1', '${b.id}', 0)`);
+    expect(await ofType(a, 'milestone', '?view=gym')).toEqual([]);
+    expect((await ofType(c, 'milestone')).map((m) => m.person.name)).toEqual(['Bo']);
+    expect((await ofType(d, 'milestone', '?view=crew')).map((m) => m.person.name)).toEqual(['Bo']);
+    await block(b, c.id);
+    expect(await ofType(c, 'milestone')).toEqual([]);
+  });
+
   it('a character never has a milestone', async () => {
     const a = await player('Ada');
     addPlayer(f.db, 'char-1', 'Bot');
@@ -365,6 +383,13 @@ describe("the gym's night", () => {
     await block(viewer, a.id);
     const [night] = await ofType(viewer, 'night', '?view=gym');
     expect(night).toMatchObject({ climbers: 5, sends: 6, piecesTaken: 5, sentence: '' });
+  });
+
+  it('names a private account only to its crew and earlier followers', async () => {
+    const { a, b, c } = await busyNight();
+    await follow(a, c.id);
+    f.db.exec(`update players set private_account = 1 where id in ('${b.id}', '${c.id}')`);
+    expect((await ofType(a, 'night', '?view=gym'))[0]!.sentence).toBe('The Arch went you, then Cy.');
   });
 
   it('a night with nobody taking anything still shows, with no walls and an empty sentence', async () => {

@@ -22,8 +22,9 @@ export async function raidCards(db: D1Database, env: Env, viewerId: string, wind
   if (newest.size === 0) return [];
 
   const losses = [...newest.values()];
-  const [{ people, hidden, gone }, units] = await Promise.all([feedPeople(db, c, losses.map((r) => r.prev_user_id!)), allUnitNames(db)]);
+  const [{ people, hidden, closed, gone }, units] = await Promise.all([feedPeople(db, c, losses.map((r) => r.prev_user_id!)), allUnitNames(db)]);
   for (const id of hidden) c.hidden.add(id);
+  for (const id of closed) c.closed.add(id);
   for (const id of gone) c.gone.add(id);
 
   const cards: RaidCard[] = [];

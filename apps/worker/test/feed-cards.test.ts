@@ -115,6 +115,15 @@ describe('raid cards', () => {
     expect(await ofType(a, 'raid')).toEqual([]);
   });
 
+  it('a private-account taker is still named (territory names stay), but with no grade and no follow for a stranger', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    lost(a.id, b.id, NOW - HOUR);
+    hold([[b.id, 200], [a.id, 120]]);
+    f.db.exec(`update players set private_account = 1 where id = '${b.id}'`);
+    expect((await ofType(a, 'raid'))[0]!.taker).toMatchObject({ userId: b.id, name: 'Bo', followable: false, grade: null });
+  });
+
   it('drops a raid by a game character', async () => {
     const a = await player('Ada');
     f.db.exec(`insert into players (id, display_name, birth_year, is_character) values ('char-1', 'Bot', 1990, 1)`);

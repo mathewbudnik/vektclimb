@@ -306,6 +306,19 @@ describe('reply', () => {
     expect(kind(await items(), 'reply')).toEqual([]);
   });
 
+  it('a private session owner gives a reply only while I follow them or share a crew', async () => {
+    sComment('kmine', 'ana', 'me', NOW - HOUR);
+    sComment('kr', 'ana', 'sam');
+    f.db.exec(`update players set private_account = 1 where id = 'ana'`);
+    expect(kind(await items(), 'reply')).toEqual([]);
+    follow('me', 'ana');
+    expect(kind(await items(), 'reply')).toHaveLength(1);
+    f.db.exec(`delete from follows`);
+    f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Low Tide', 'ABC234', 'me', 0)`);
+    f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cr1', 'me', 0), ('cr1', 'ana', 0)`);
+    expect(kind(await items(), 'reply')).toHaveLength(1);
+  });
+
   it('switch off: no reply rows', async () => {
     sComment('kmine', 'ana', 'me', NOW - HOUR);
     sComment('kr', 'ana', 'sam');

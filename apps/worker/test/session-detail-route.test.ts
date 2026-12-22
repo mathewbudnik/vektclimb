@@ -68,6 +68,36 @@ const comment = (viewer: P, owner: P, body: unknown = { body: 'Nice' }) => call(
 const follow = async (by: P, who: P) => expect((await call('POST', `/api/follows/${who.id}`, undefined, by.cookie)).status).toBe(200);
 
 describe('session detail route', () => {
+  it("a private account's session opens for its crew and earlier followers only, by its URL too; a block wins", async () => {
+    const [a, b, c, d] = [await player('Ada'), await player('Bo'), await player('Cy'), await player('Di')];
+    await follow(a, b);
+    await follow(c, b);
+    f.db.exec(`update players set private_account = 1 where id = '${b.id}';
+      insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Crew', 'ABC', '${d.id}', 0);
+      insert into crew_members (crew_id, user_id, joined_at) values ('cr1', '${d.id}', 0), ('cr1', '${b.id}', 0)`);
+    send(b.id, NOW - HOUR);
+    const stranger = await player('Eve');
+    expect(await status(stranger, b)).toBe(404);
+    expect(await status(a, b)).toBe(200);
+    expect(await status(d, b)).toBe(200);
+    expect(await status(b, b)).toBe(200);
+    expect((await call('POST', '/api/blocks', { userId: c.id }, b.cookie)).status).toBe(200);
+    expect(await status(c, b)).toBe(404);
+    expect((await comment(stranger, b)).status).toBe(404);
+  });
+
+  it("a private commenter's grade shows only to its crew and earlier followers", async () => {
+    const [o, p, a, stranger] = [await player('Ola'), await player('Pip'), await player('Ada'), await player('Eve')];
+    send(o.id, NOW - HOUR);
+    send(p.id, NOW - 2 * DAY, { label: 'V5', grade: 5 });
+    await follow(a, p);
+    expect((await comment(p, o)).status).toBe(201);
+    f.db.exec(`update players set private_account = 1 where id = '${p.id}'`);
+    const gradeSeenBy = async (v: P) => (await detail(v, o)).comments.map((k) => [k.author.name, k.author.grade]);
+    expect(await gradeSeenBy(a)).toEqual([['Pip', 'V5']]);
+    expect(await gradeSeenBy(stranger)).toEqual([['Pip', null]]);
+  });
+
   it('signed out gets 401', async () => {
     expect((await call('GET', `/api/sessions/x/sst/${TODAY}`)).status).toBe(401);
   });

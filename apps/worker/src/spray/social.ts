@@ -38,7 +38,7 @@ import { z } from 'zod';
 import { refuseIfSuspended, requirePlayer } from '../auth';
 import { blockedWith } from '../blocks';
 import { guardCommentPost } from '../comments';
-import { crewOf } from '../feed/audience';
+import { accountOpenSql, crewOf } from '../feed/audience';
 import type { Env } from '../index';
 import { HIDDEN_NAME, heldIds, inChunks, marks, playersSeenBy } from '../names';
 import { backdatedAt, localDay } from '../visits';
@@ -500,13 +500,13 @@ spraySocialRoutes.get('/problems/:id/activity', async (c) => {
   for (let reads = 0; reads < ACTIVITY_READS && kept.length <= SPRAY_ACTIVITY_PAGE && !exhausted; reads++) {
     const { results } = await db
       .prepare(
-        `SELECT s.id, s.user_id, s.result, s.tries, s.day, s.at, p.show_name, (p.private_account = 1 OR coalesce(p.suspended_until, 0) > ?4) AS closed
+        `SELECT s.id, s.user_id, s.result, s.tries, s.day, s.at, p.show_name, (NOT ${accountOpenSql('p', '?5')} OR coalesce(p.suspended_until, 0) > ?4) AS closed
          FROM spray_logs s JOIN players p ON p.id = s.user_id
          WHERE s.problem_id = ?1 AND ${SPRAY_SEND_LIVE} AND p.deleted_at IS NULL AND p.is_character = 0
            ${after ? 'AND (s.at < ?2 OR (s.at = ?2 AND s.id < ?3))' : ''}
          ORDER BY s.at DESC, s.id DESC LIMIT ${SPRAY_ACTIVITY_PAGE + 1}`,
       )
-      .bind(row.id, after?.at ?? null, after?.id ?? null, now)
+      .bind(row.id, after?.at ?? null, after?.id ?? null, now, player.id)
       .all<ActRow>();
     exhausted = results.length <= SPRAY_ACTIVITY_PAGE;
     const fresh = [...new Set(results.map((r) => r.user_id))].filter((u) => !seenIds.has(u) && u !== player.id && !blocked.has(u));

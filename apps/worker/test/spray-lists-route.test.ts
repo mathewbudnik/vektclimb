@@ -312,6 +312,10 @@ describe('Review focus 4: private lists and the one 404', () => {
       db().prepare('update players set deleted_at = ? where id = ?').run(Date.now(), W.P.id);
       await gone();
     });
+    it('the owner is a private account Q is not in a crew with and did not follow before', async () => {
+      db().prepare('update players set private_account = 1 where id = ?').run(W.P.id);
+      await gone();
+    });
     it('a moderation hold is open on it', async () => {
       db().prepare("insert into moderation_holds (target_type, target_id, held_at) values ('spray_list', ?, 1)").run(L);
       await gone();
@@ -326,6 +330,18 @@ describe('Review focus 4: private lists and the one 404', () => {
       await gone();
       expect((await getList(W.P, L)).status).toBe(404);
     });
+  });
+  it("a private account's public list opens to someone who followed it before and to its crew, never across a block", async () => {
+    db().prepare('update spray_lists set is_public = 1 where id = ?').run(L);
+    db().prepare('insert into follows (follower_id, followee_id, created_at) values (?, ?, 1)').run(W.Q.id, W.P.id);
+    db().prepare('update players set private_account = 1 where id = ?').run(W.P.id);
+    expect((await getList(W.Q, L)).status).toBe(200);
+    expect((await getList(W.R, L)).status).toBe(404);
+    db().prepare("insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Crew', 'ABC', ?, 0)").run(W.P.id);
+    db().prepare("insert into crew_members (crew_id, user_id, joined_at) values ('cr1', ?, 0), ('cr1', ?, 0)").run(W.P.id, W.R.id);
+    expect((await getList(W.R, L)).status).toBe(200);
+    block(W.P, W.Q);
+    expect((await getList(W.Q, L)).status).toBe(404);
   });
   it('a retired wall lists are a 404 for all, a draft wall for Q but not for S', async () => {
     const pub = seedList({ wall: W.v, kind: 'official', name: 'On v' });
