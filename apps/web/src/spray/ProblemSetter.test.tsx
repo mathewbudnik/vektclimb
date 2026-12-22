@@ -19,6 +19,9 @@ vi.mock('./useProblems', () => ({ useProblem: () => problemQ, useProblemActions:
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: noop, history: { back: noop } }), useParams: () => ({}), useBlocker: () => {} }));
+// The map-first switch (map/mapFirst.ts): off unless a test turns it on.
+const flags = vi.hoisted(() => ({ mapFirst: false }));
+vi.mock('../map/mapFirst', async (orig) => ({ ...(await orig<typeof import('../map/mapFirst')>()), mapFirstOn: () => flags.mapFirst }));
 
 const { ProblemSetterView, DetailsStep, CheckStep, ProblemSaveError, stepBefore, stepBackFirst } = await import('./ProblemSetter');
 const { initForm } = await import('./problemForm');
@@ -189,6 +192,18 @@ describe('ProblemSetterView holds step', () => {
     expect(t).toContain("Leave without saving? This problem isn't saved yet.");
     expect(t).toContain('Leave');
     expect(t).toContain('Stay');
+  });
+  it('map-first: leaving answers through the app’s one confirm, Leave in red and Stay beside it (D16)', () => {
+    flags.mapFirst = true;
+    try {
+      const h = html({ wallId: 'w1', useGuard: () => ({ blocked: true, proceed: noop, stay: noop }) });
+      const ask = h.match(/<div role="alert" data-ask="leave".*?<\/div><\/div><\/div>/)?.[0] ?? '';
+      expect(ask).toContain('data-glass-confirm');
+      expect(ask).toMatch(/data-control="confirm-yes"[^>]*aria-label="Leave"[^>]*style="color:var\(--red\)"[^>]*>Leave</);
+      expect(ask).toMatch(/data-control="confirm-no"[^>]*aria-label="Stay"[^>]*>Stay</);
+    } finally {
+      flags.mapFirst = false;
+    }
   });
   it('the leave prompt is pinned to the top of the screen', () => {
     const h = html({ wallId: 'w1', useGuard: () => ({ blocked: true, proceed: noop, stay: noop }) });

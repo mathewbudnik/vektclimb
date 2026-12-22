@@ -22,6 +22,7 @@ import {
 } from '@vekt/shared';
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { GLASS_FILL_PILL, GLASS_PILL, SprayFrame, SprayPill, sprayTextButton, useSprayGlass } from './glass';
+import { GlassConfirm } from '../design/confirm';
 import { Pick, Radio, SelectRow } from './glassRows';
 import { SheetRow } from '../design/sheetKit';
 import { SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
@@ -98,14 +99,22 @@ function A({ href, go, className, children }: { href: string; go: (href: string)
   );
 }
 
-function Ask({ text, yes, no, onYes, onNo, name }: { text: string; yes: string; no: string; onYes: () => void; onNo: () => void; name: string }) {
+/** A question in a strip under the header. One whose Yes throws changes away (`discards`) answers through the app's one confirm in the map-first look: Yes in red. */
+function Ask({ text, yes, no, onYes, onNo, name, discards = false }: { text: string; yes: string; no: string; onYes: () => void; onNo: () => void; name: string; discards?: boolean }) {
+  const glass = useSprayGlass();
   return (
     <div role="alert" data-ask={name} className="flex flex-col items-start gap-1 border-b border-hair px-4 py-2">
       <p className="text-[15px] leading-[1.4]">{text}</p>
-      <div className="flex flex-wrap gap-2">
-        <SprayPill onClick={onYes} plain={BTN}>{yes}</SprayPill>
-        <SprayPill onClick={onNo} plain={BTN}>{no}</SprayPill>
-      </div>
+      {glass && discards ? (
+        <div className="w-full pt-1">
+          <GlassConfirm yes={yes} no={no} onYes={onYes} onNo={onNo} />
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <SprayPill onClick={onYes} plain={BTN}>{yes}</SprayPill>
+          <SprayPill onClick={onNo} plain={BTN}>{no}</SprayPill>
+        </div>
+      )}
     </div>
   );
 }
@@ -610,7 +619,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
       {/* Fixed at the top of the scrolling screen, so the question is in view whatever step or scroll position it comes up at. */}
       {guard.blocked && (
         <div data-leave-prompt className="sticky top-0 z-20 bg-bg shadow-[0_1px_0_var(--hair)]">
-          <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" onYes={() => { clearBackup(user, scope); guard.proceed(); }} onNo={guard.stay} />
+          <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" discards onYes={() => { clearBackup(user, scope); guard.proceed(); }} onNo={guard.stay} />
         </div>
       )}
       {backup && <p data-restored role="status" className="px-4 pt-3 text-[15px] leading-[1.4]">Your unsaved problem is back, as you left it.</p>}
@@ -673,7 +682,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
             ) :
             error !== null &&
             (asking ? (
-              <Ask name="load-saved" text="Load the saved version? Your changes on this phone will be lost." yes="Load the saved version" no="Cancel" onYes={() => void loadSaved()} onNo={() => setAsking(false)} />
+              <Ask name="load-saved" text="Load the saved version? Your changes on this phone will be lost." yes="Load the saved version" no="Cancel" discards onYes={() => void loadSaved()} onNo={() => setAsking(false)} />
             ) : (
               <ProblemSaveError error={error} onLoad={() => setAsking(true)} onKeep={() => void submit(lastKind.current, (error as ProblemError).version, true)} />
             ))
