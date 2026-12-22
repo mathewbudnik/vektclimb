@@ -59,11 +59,10 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // The live deploy's flags (package.json "deploy").
-      command: `npm run build -w apps/web && npm run preview -w apps/web -- --port ${port} --strictPort`,
+      // The live deploy's flags: the same list live, staging and the phone builds read (tools/build-flags.sh).
+      command: `. ./tools/build-flags.sh && npm run build -w apps/web && npm run preview -w apps/web -- --port ${port} --strictPort`,
       url: origin,
       reuseExistingServer: reuse,
-      env: { VITE_MAPFIRST_DEFAULT: '1', VITE_BELT: '1' },
       timeout: 120_000,
     },
     // The old-flag build, in its own folder so it does not overwrite the live one: crews, divisions and the feed on
