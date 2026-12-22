@@ -104,6 +104,22 @@ test('Back tapped while the sheet before is still leaving returns to that person
   await expect(page.locator(send)).toBeVisible();
 });
 
+test('a climb closed and opened again at once is one sheet on its first page, and one Back is the map', async ({ page }) => {
+  const { sheet } = await serve(page);
+  await sheet.locator('[data-control="back"]').click();
+  await expect(sheet.locator('[data-senders]')).toHaveCount(0);
+  // Close, then the browser's Forward before the sheet has finished sliding away.
+  await sheet.locator('[data-control="close"]').dispatchEvent('click');
+  await page.evaluate(() => history.forward());
+  await expect(page.locator(`[data-climb-sheet="${climb.id}"]`).last()).toBeVisible();
+  await expect(page.locator('[data-sheet="climb"]')).toHaveCount(1);
+  await expect(page.locator(`[data-climb-sheet="${climb.id}"]`)).toBeVisible();
+  await expect(sheet.locator('[data-senders]')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator('[data-sheet="climb"]')).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe('/');
+});
+
 test('a private follower opens on their name only', async ({ page }) => {
   const { sheet } = await serve(page);
   await sheet.locator('[data-row="sender-u0"]').click();
