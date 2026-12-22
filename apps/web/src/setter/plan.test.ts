@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay } from '@vekt/shared';
-import { countsOf, gradeColumns, lowerBlocked, planPayload, prefillOf, planSlots, spread, toDistribution } from './plan';
+import { boardAfterSave, countsOf, gradeColumns, lowerBlocked, planPayload, prefillOf, planSlots, spread, toDistribution } from './plan';
 
 type DayWall = SetterDay['walls'][number];
 const wall = (over: Partial<DayWall> & { id: string }): DayWall => ({
@@ -158,5 +158,15 @@ describe('planSlots names', () => {
     const d = { walls: [{ id: 'a', name: 'Zone 13', structure: 'Zones', wallOrder: 1, live: [{ id: 'la', colorId: 'o', grade: 3 }] }] } as unknown as SetterDay;
     expect(planSlots(d, {}, (n) => (n === 'Zone 13' ? 'Comp Wall 13' : n))[0]!.wallName).toBe('Comp Wall 13');
     expect(planSlots(d, {})[0]!.wallName).toBe('Zone 13');
+  });
+});
+
+describe('boardAfterSave', () => {
+  it('opens the plan board (?board=1) when the saved plan has walls', () => {
+    expect(boardAfterSave('sst', '2026-12-23', 2)).toEqual({ to: '/setter/$gym/day/$date', params: { gym: 'sst', date: '2026-12-23' }, search: { board: 1 } });
+  });
+
+  it('opens the day as it is when the save left no walls planned', () => {
+    expect(boardAfterSave('sst', '2026-12-23', 0).search).toEqual({});
   });
 });

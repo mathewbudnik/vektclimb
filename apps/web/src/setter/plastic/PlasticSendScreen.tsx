@@ -187,12 +187,15 @@ function WallSend({ wall, slug, date, disabled }: WallProps) {
   );
 }
 
+/** The owner comes here from the plan board's menu, so back goes to that board (`?board=1`), not the setting day. */
+export const plasticBack = (slug: string, date: string) => ({ to: `/setter/${slug}/day/${date}`, search: { board: '1' }, label: 'Back to the board' });
+
 export function PlasticSendScreen() {
   const { gym: slug, date } = useParams({ strict: false }) as { gym: string; date: string };
   const gym = useSetterGym(slug);
   const preview = usePlasticPreview(slug, date);
   const title = 'Send to Plastic';
-  const back = { to: `/setter/${slug}/day/${date}`, label: 'Back to the board' };
+  const back = plasticBack(slug, date);
   if (gym.isPending || preview.isPending) return <SetterShell title={title} back={back}><Note>Reading Plastic…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const shell = { slug: gym.data.slug, name: gym.data.name, role: gym.data.role };

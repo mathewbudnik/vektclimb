@@ -55,6 +55,16 @@ export function planPayload(day: SetterDay, counts: Record<string, Counts>): { p
 }
 
 /**
+ * Where saving a plan goes: that day's board, at `?board=1` (the plan made ahead) when the saved plan has walls; with
+ * none left, the day as it is.
+ */
+export const boardAfterSave = (gym: string, date: string, walls: number) => ({
+  to: '/setter/$gym/day/$date' as const,
+  params: { gym, date },
+  search: walls > 0 ? { board: 1 as const } : {},
+});
+
+/**
  * The day as check slots: a planned wall gives one slot per planned climb, every other wall its climbs as they are.
  * `nameOf` gives each wall the name setters see (a CheckSlot's wallName is "as shown"; the warnings print it).
  */

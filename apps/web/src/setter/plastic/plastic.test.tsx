@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlasticSendResultSchema } from '@vekt/shared';
 import { PlasticSendError, plasticAccessQuery, refusalText, sendFailureText } from './apiPlastic';
+import { plasticBack } from './PlasticSendScreen';
 
 describe('refusalText', () => {
   it('explains each refusal in words', () => {
@@ -50,5 +51,11 @@ describe('plasticAccessQuery', () => {
     await expect(plasticAccessQuery('sst', 'owner@example.com', true).queryFn()).resolves.toEqual({ enabled: true, runByVekt: true });
     answer(500, { error: 'boom' });
     await expect(plasticAccessQuery('sst', 'owner@example.com', true).queryFn()).rejects.toBeInstanceOf(PlasticSendError);
+  });
+});
+
+describe('plasticBack', () => {
+  it('goes back to the plan board the owner came from', () => {
+    expect(plasticBack('sst', '2026-12-23')).toEqual({ to: '/setter/sst/day/2026-12-23', search: { board: '1' }, label: 'Back to the board' });
   });
 });

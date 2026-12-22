@@ -18,7 +18,7 @@ import { gradeLabel, nClimbs } from './grades';
 import { GymFloorMap } from './GymFloorMap';
 import { WallView3D, zoneAccent } from './WallView3D';
 import { openingAngle } from '../map/camera';
-import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
+import { boardAfterSave, lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
 import { Note, SetterShell } from './SetterShell';
 import { Btn, CheckBox, Rows, ViewSwitch, glassLink, rowLight, sectionTitle, tab as tabClass } from './fields';
 import { joinNames } from './wallList';
@@ -125,7 +125,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
     try {
       await call('PUT', `/gyms/${g.slug}/day/${date}`, { walls: payload, rev: day.rev });
       await refresh();
-      void navigate({ to: '/setter/$gym/day/$date', params: { gym: g.slug, date }, search: { board: 1 } });
+      void navigate(boardAfterSave(g.slug, date, payload.length));
     } catch (e) {
       const code = e instanceof SetterError ? e.code : '';
       if (code === 'slot_taken') {
