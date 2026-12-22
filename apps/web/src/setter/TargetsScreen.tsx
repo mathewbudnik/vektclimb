@@ -39,7 +39,7 @@ function Steppers({ weights, onChange, label, maxGrade, kind = 'boulder' }: { we
           <StepButton dir="less" label={`Less ${gradeLabel(Number(g))}`} disabled={!weights[g]} onClick={() => set(g, (weights[g] ?? 0) - 1)} />
           <input
             aria-label={`${gradeLabel(Number(g))} weight`}
-            className={`${input} !w-14 px-0 text-center tabular-nums`}
+            className={`${input} !w-14 !px-0 text-center tabular-nums`}
             inputMode="numeric"
             value={weights[g] || ''}
             placeholder="0"
