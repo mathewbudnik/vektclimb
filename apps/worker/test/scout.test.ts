@@ -309,6 +309,17 @@ describe('timeout lock (cron)', () => {
     expect(climbRow()).toMatchObject({ scout_locked_at: null, consensus_grade: null });
   });
 
+  it('the cron pass does not re-read a climb with too few scouts to ever lock', async () => {
+    await scoutedBy(2);
+    db.exec(`update sets set ended_at = ${NOW + HOUR} where id = 's1'`);
+    const read: unknown[][] = [];
+    const watch = (st: D1PreparedStatement): D1PreparedStatement =>
+      ({ ...st, bind: (...a: unknown[]) => watch(st.bind(...a)), all: async () => { const r = await st.all(); read.push(r.results); return r; } }) as unknown as D1PreparedStatement;
+    const spy = { ...env.DB, prepare: (sql: string) => watch(env.DB.prepare(sql)) } as D1Database;
+    expect(await lockDueScouts(spy, NOW + 60 * DAY)).toBe(0);
+    expect(read[0]).toEqual([]);
+  });
+
   it('locks 3 scouts when the set has ended', async () => {
     await scoutedBy(3);
     db.exec(`update sets set ended_at = ${NOW + HOUR} where id = 's1'`);
