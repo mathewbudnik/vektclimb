@@ -309,8 +309,12 @@ async function dropGym(page: Page) {
   await page.route('**/api/gyms/sst', (r) => r.abort('connectionrefused'));
 }
 
-/** Tell react-query the tab is back, so it refetches the stale gym query. */
-const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+/** Tell react-query the tab is back a minute later, so the gym query (60 s staleTime) is stale and refetches. */
+const comeBack = (page: Page) => page.evaluate(() => {
+  const real = Date.now.bind(Date);
+  Date.now = () => real() + 61_000;
+  window.dispatchEvent(new Event('visibilitychange'));
+});
 
 test('slow load shows the floor first and the still-loading line after 2 s', async ({ page }) => {
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }));
