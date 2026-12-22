@@ -281,6 +281,17 @@ export function createMapLog(deps: MapLogDeps) {
       void post(e);
     },
 
+    /**
+     * The sent list (`sentIds`) has new data: a climb it has no longer needs its local tick, so the list is the truth from
+     * here and a send deleted later (Sessions) reads unsent again.
+     */
+    confirm(ids: ReadonlySet<string> | undefined) {
+      if (!ids) return;
+      const before = localSent;
+      for (const id of before) if (ids.has(id)) setLocal(id, false);
+      if (localSent !== before) publish();
+    },
+
     /** The page is hiding: a held send goes out now. A bar on screen keeps its timer, so it still hides when the tab is back. */
     flush() {
       if (held) void post(held);
@@ -387,6 +398,11 @@ export function useMapLog(opts: {
       c.dispose();
     };
   }, [c]);
+
+  // After revive, so a remount's first check can publish.
+  useEffect(() => {
+    c.confirm(opts.sentIds);
+  }, [c, opts.sentIds]);
 
   return { bar: state.bar, localSent: state.localSent, triesOf, warm: c.warm, logSend: c.logSend, logTry: c.logTry, undo: c.undo, openDetails: c.openDetails, dismiss: c.dismiss };
 }
