@@ -169,6 +169,19 @@ describe('league route', () => {
     expect(b.rows.map((r) => r.grade)).toEqual([{ consistent: 2, hardest: 9 }, { consistent: null, hardest: 5 }]);
   });
 
+  it('a hidden name shows an empty grade badge to others, but its owner still sees their own', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'p2', 'Bo');
+    f.db.exec(`update players set show_name = 0 where id in ('p2', '${me.id}')`);
+    row(me.id, THIS_MON, 0); row('p2', THIS_MON, 0);
+    xp('p2', 20); xp(me.id, 10);
+    sendGrade('p2', 5); sendGrade(me.id, 6);
+    const empty = { consistent: null, hardest: null };
+    const seen = await board('', me.cookie);
+    expect(seen.rows.map((r) => [r.userId, r.displayName, r.grade])).toEqual([['p2', 'A climber', empty], [me.id, 'A climber', { consistent: null, hardest: 6 }]]);
+    expect((await board('?floor=0')).rows.map((r) => r.grade)).toEqual([empty, empty]);
+  });
+
   it('GET /api/me includes grade', async () => {
     const me = await player('Mat');
     for (const g of [2, 4, 5, 6, 7]) sendGrade(me.id, g);

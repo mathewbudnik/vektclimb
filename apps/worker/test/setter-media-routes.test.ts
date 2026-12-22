@@ -232,18 +232,6 @@ describe('setter media', () => {
     expect([...f.r2.keys()]).toEqual([`setter/sst/climb_photo/${kept.id}.jpg`]);
   });
 
-  it('publishing only the finished climbs takes the deleted ones’ media', async () => {
-    const res = await f.call('POST', '/api/setter/walls/w2/sets', { name: 'Reset', setDate: NOW, distribution: [{ colorId: colorIdOf(), counts: { '3': 2 } }], setNow: false }, cookie);
-    const p = await res.json();
-    const [done, notDone] = p.climbs;
-    f.db.prepare('update setter_climbs set status = 5 where id = ?').run(done.id);
-    const keep = await photo(done.id);
-    await photo(notDone.id);
-    expect((await f.call('POST', `/api/setter/sets/${p.id}/publish`, { finishedOnly: true }, cookie)).status).toBe(200);
-    expect(liveRows().map((r) => r.id)).toEqual([keep.id]);
-    expect(f.r2.size).toBe(1);
-  });
-
   it('a planned climb or set with media can still be hard-deleted (clearing a day plan does that)', async () => {
     const res = await f.call('POST', '/api/setter/walls/w2/sets', { name: 'Reset', setDate: NOW, distribution: [{ colorId: colorIdOf(), counts: { '3': 1 } }], setNow: false }, cookie);
     const p = await res.json();

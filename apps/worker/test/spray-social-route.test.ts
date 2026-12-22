@@ -295,12 +295,17 @@ describe('GET /activity', () => {
     expect((await sends(await activity(x.S, x.a))).items).toHaveLength(0);
     expect((await sends(await activity(x.Q, x.a))).items).toHaveLength(1);
   });
-  it('leaves out a private or suspended account, crew included, but shows the climber their own rows', async () => {
+  it('shows a private account to its crew and earlier followers only, a suspended one to nobody, and the climber their own rows', async () => {
     seedLogs(x.a, 1, { users: [x.Q.id] });
     db().prepare('update players set private_account = 1 where id = ?').run(x.Q.id);
-    expect((await sends(await activity(x.R, x.a))).items).toHaveLength(0);
-    expect((await sends(await activity(x.P, x.a))).items).toHaveLength(0);
+    expect((await sends(await activity(x.R, x.a))).items).toHaveLength(1);
+    expect((await sends(await activity(x.P, x.a))).items).toHaveLength(1);
     expect((await sends(await activity(x.Q, x.a))).items).toHaveLength(1);
+    expect((await sends(await activity(x.S, x.a))).items).toHaveLength(0);
+    db().prepare('insert into follows (follower_id, followee_id, created_at) values (?, ?, 1)').run(x.S.id, x.Q.id);
+    expect((await sends(await activity(x.S, x.a))).items).toHaveLength(1);
+    db().prepare('insert into blocks (blocker_id, blocked_id, created_at) values (?, ?, 1)').run(x.Q.id, x.S.id);
+    expect((await sends(await activity(x.S, x.a))).items).toHaveLength(0);
     db().prepare('update players set private_account = 0, suspended_until = ? where id = ?').run(Date.now() + DAY, x.Q.id);
     expect((await sends(await activity(x.R, x.a))).items).toHaveLength(0);
     db().prepare('update players set suspended_until = ? where id = ?').run(Date.now() - DAY, x.Q.id);

@@ -1,5 +1,5 @@
 // The Plastic reader and the worker's sign-in, against recorded answers (no network).
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GYMS, gymInfo } from '@vekt/shared';
 import { fetchGymData, fetchWalls, PlasticError, plasticQuery, refreshBearer, wallsFingerprint } from '../src/plastic/client';
 import { toSnapshot, type PlasticGymData } from '../src/plastic/toSnapshot';
@@ -84,15 +84,37 @@ describe('plastic client', () => {
     expect(wallsFingerprint(gym, await fetchWalls(plasticQuery(r.fetch, 'b', 0), gym))).toBe(base);
   });
 
-  it('gives up on a request Plastic never answers, sign-in included', async () => {
-    const inits: (RequestInit | undefined)[] = [];
-    const hang = async (_url: string, init?: RequestInit) => {
-      inits.push(init);
-      return new Response(JSON.stringify({ token: 'b', data: { ok: 1 } }));
-    };
-    await refreshBearer(hang, 'r');
-    await plasticQuery(hang, 'b', 0)('q', '{ ok }');
-    expect(inits.map((i) => i?.signal instanceof AbortSignal && !i.signal.aborted)).toEqual([true, true]);
+  it('gives up on a request Plastic never answers: sign-in after 10 s, a read after 15 s', async () => {
+    vi.useFakeTimers();
+    // AbortSignal.timeout runs on the runtime's own clock, which fake timers don't reach: route it through setTimeout.
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
+      const c = new AbortController();
+      setTimeout(() => c.abort(new DOMException('The operation timed out.', 'TimeoutError')), ms);
+      return c.signal;
+    });
+    try {
+      /** Plastic never answers: the call settles only when its signal aborts. */
+      const hang = (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
+      const outcome = (p: Promise<unknown>) => {
+        const seen = { settled: false };
+        p.catch(() => {}).finally(() => (seen.settled = true));
+        return { seen, p };
+      };
+      const signIn = outcome(refreshBearer(hang, 'r'));
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(signIn.seen.settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(signIn.p).rejects.toThrow();
+      const read = outcome(plasticQuery(hang, 'b', 0)('q', '{ ok }'));
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(read.seen.settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(read.p).rejects.toThrow();
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 
   it('refreshBearer reports a rotated refresh token only when Plastic sends a different one', async () => {

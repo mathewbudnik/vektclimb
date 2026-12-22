@@ -3,6 +3,7 @@ import type { Env } from '../index';
 import { applyFreshProgress, endSetAndBank, startNewSet } from '../sets/lifecycle';
 import { parseSnapshot, planSync, type LiveClimb, type SyncPlan, type SyncState, type WallPlan, type WallState } from './plan';
 import type { SyncSource } from './source';
+import { forgetGymMap } from '../gymMapCache';
 
 export type SyncSummary =
   | { frozen: true; reason: string }
@@ -119,8 +120,15 @@ export async function applySync(env: Env, plan: SyncPlan, at: number): Promise<b
     for (const a of w.ascentChanges) stmts.push(count.bind(a.to, a.climbId));
     const change = db.prepare('UPDATE climbs SET grade_label = ?, grade_numeric = ?, grade_source = ?, hold_color = ?, hold_color2 = ?, pin_x = ?, pin_y = ? WHERE id = ?');
     for (const e of w.edited) stmts.push(change.bind(e.gradeLabel, e.gradeNumeric, e.gradeSource ?? null, e.holdColor, e.holdColor2, e.pinX, e.pinY, e.climbId));
-    // The batch's own guard: an adopt that landed since the check above rolls it back.
-    if (stmts.length > 0) await db.batch([db.prepare(`INSERT INTO setter_guard (n) ${adoptedSql}`).bind(w.wallId), db.prepare('DELETE FROM setter_guard'), ...stmts]);
+    // The batch's own guard: an adopt that landed since the check above rolls it back, and the sync stops as above.
+    if (stmts.length > 0) {
+      try {
+        await db.batch([db.prepare(`INSERT INTO setter_guard (n) ${adoptedSql}`).bind(w.wallId), db.prepare('DELETE FROM setter_guard'), ...stmts]);
+      } catch (e) {
+        if (e instanceof Error && /CHECK constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`)) return false;
+        throw e;
+      }
+    }
     const delta = w.ascentChanges.reduce((n, a) => n + Math.max(0, a.to - (a.from ?? 0)), 0);
     if (delta > 0) await applyFreshProgress(env, w.wallId, delta, at);
   }
@@ -149,6 +157,7 @@ export async function runSync(env: Env, source: SyncSource, at: number): Promise
       ? await env.DB.prepare('SELECT 1 AS x FROM setter_gyms sg JOIN gyms g ON g.id = sg.gym_id WHERE g.slug = ? AND sg.run_by_vekt = 1').bind(snap.gym.slug).first()
       : null;
     if (adopted || !(await applySync(env, plan, at))) return { frozen: true, reason: RUN_IN_VEKT };
+    if (snap && !plan.frozen) await forgetGymMap(env, snap.gym.slug);
     if (snap && !plan.frozen) {
       const next = plan.walls.filter((w) => w.pendingStrip).map((w) => w.wallId);
       if (next.length > 0) await env.BLOBS.put(PENDING_STRIPS_KEY(snap.gym.slug), JSON.stringify(next));

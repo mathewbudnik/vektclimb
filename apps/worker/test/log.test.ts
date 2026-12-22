@@ -73,6 +73,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   db = migratedDb();
   seed();
+  pending = [];
   applied = [];
   roomDiffs = [];
   roomLayers = [];
@@ -100,10 +101,11 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
+/** Work the routes handed to waitUntil, for log() to await. */
+let pending: Promise<unknown>[] = [];
 const post = (path: string, body: unknown, cookie?: string) =>
-  app.request(
-    `${ORIGIN}${path}`,
-    {
+  app.fetch(
+    new Request(`${ORIGIN}${path}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -112,8 +114,9 @@ const post = (path: string, body: unknown, cookie?: string) =>
         ...(cookie ? { cookie } : {}),
       },
       body: JSON.stringify(body),
-    },
+    }),
     env,
+    { waitUntil: (p: Promise<unknown>) => void pending.push(p), passThroughOnException: () => {} } as unknown as ExecutionContext,
   );
 
 /** A signed-in player who has passed the 18+ gate; returns the cookie header and user id. */
@@ -139,7 +142,9 @@ const send = (climbId: string, over: Partial<LogSend> = {}): LogSend => ({
 async function log(cookie: string, sends: LogSend[]): Promise<LogResponse> {
   const res = await post('/api/log', { gym: 'sst', sends }, cookie);
   expect(res.status).toBe(200);
-  return LogResponseSchema.parse(await res.json());
+  const body = LogResponseSchema.parse(await res.json());
+  await Promise.all(pending.splice(0)); // the work after the answer, done before the test looks
+  return body;
 }
 
 const count = (sql: string, ...args: (string | number)[]) =>
@@ -638,6 +643,41 @@ describe('rate limits (counted in D1, per user)', () => {
     const again = await log(cookie, sends.slice(0, 30));
     expect(again.accepted).toEqual(body.accepted);
   });
+
+  it('the hourly cap holds against a parallel request: sends it fills the hour with first leave nothing behind', async () => {
+    const { cookie, id } = await player();
+    const s = send('v1');
+    // A parallel request saves 30 sends between this one's count and its batch.
+    const batch = env.DB.batch.bind(env.DB);
+    env.DB.batch = (async (list: D1PreparedStatement[]) => {
+      for (let i = 0; i < 30; i++) {
+        db.prepare(
+          `insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at,
+             effective_at, geo_status, counts_for_territory, is_repeat) values (?, ?, ?, 'v1b', 's1', 'w1', 'sst', 'vekt', 'BASE', ?, ?, 'none', 0, 1)`,
+        ).run(`par${i}`, `par${i}`, id, NOW, NOW);
+      }
+      env.DB.batch = batch;
+      return batch(list);
+    }) as typeof env.DB.batch;
+    const body = await log(cookie, [s]);
+    expect(body.accepted).toEqual([]);
+    expect(body.rejected).toEqual([{ clientId: s.clientId, reason: 'rate_limited' }]);
+    expect(count('ascents where client_id = ?', s.clientId)).toBe(0);
+    expect(count('xp_ledger where user_id = ?', id)).toBe(0);
+    expect(applied).toEqual([]);
+  });
+
+  it('a CHECK failure that is not the cap is an error, not rate_limited', async () => {
+    const { cookie, id } = await player();
+    const batch = env.DB.batch.bind(env.DB);
+    env.DB.batch = (async () => {
+      env.DB.batch = batch;
+      throw new Error('D1_ERROR: CHECK constraint failed: tier IN (...)');
+    }) as typeof env.DB.batch;
+    const res = await post('/api/log', { gym: 'sst', sends: [send('v1')] }, cookie);
+    expect(res.status).toBe(500);
+    expect(count('ascents where user_id = ?', id)).toBe(0);
+  });
 });
 
 describe('fresh-set bar (spec §5.5)', () => {
@@ -748,6 +788,21 @@ describe('climb bounties pay at the send', () => {
     expect(bountyRows()).toHaveLength(1);
   });
 
+  it('a replay that lands after the league week closed pays the missed bounty at the replay time', async () => {
+    addBounty('v1');
+    const { cookie } = await player();
+    const s = send('v1');
+    db.exec('alter table bounties rename to bounties_away');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await log(cookie, [s]);
+    err.mockRestore();
+    db.exec('alter table bounties_away rename to bounties');
+    const later = NOW + 6 * 24 * HOUR; // the next Tuesday: a new league week
+    vi.setSystemTime(later);
+    expect((await log(cookie, [s])).bounties).toHaveLength(1);
+    expect(bountyRows()).toEqual([expect.objectContaining({ created_at: later })]);
+  });
+
   it('a replay of a deleted send pays no bounty', async () => {
     addBounty('v1');
     const { cookie } = await player();
@@ -806,8 +861,7 @@ describe('a taken wall nudges the loser\'s push', () => {
     env.GYM_ROOM = { idFromName: (n: string) => n, get: () => room } as unknown as Env['GYM_ROOM'];
 
     const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
-    expect(waitUntil).toHaveBeenCalledOnce();
-    await waitUntil.mock.calls[0]![0];
+    await Promise.all(waitUntil.mock.calls.map(([p]) => p));
     expect(sendPush.mock.calls.map(([, sub, payload]) => [sub.endpoint, payload.body])).toEqual([
       ['https://push.example.invalid/ana', 'Mat took the Arch'],
     ]);
@@ -830,17 +884,16 @@ describe('a taken wall nudges the loser\'s push', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
-    expect(waitUntil).toHaveBeenCalledOnce();
-    await expect(waitUntil.mock.calls[0]![0]).resolves.toBeUndefined();
+    for (const [p] of waitUntil.mock.calls) await expect(p).resolves.toBeUndefined();
     expect(error).toHaveBeenCalledWith('take nudge failed', expect.any(Error));
     spy.mockRestore();
     error.mockRestore();
   });
 
-  it('a log that takes nothing schedules no nudge', async () => {
+  it('a log that takes nothing nudges no one', async () => {
     const me = await player('Mat');
     const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
-    expect(waitUntil).not.toHaveBeenCalled();
+    await Promise.all(waitUntil.mock.calls.map(([p]) => p));
     expect(sendPush).not.toHaveBeenCalled();
   });
 });
@@ -1175,5 +1228,256 @@ describe('POST /api/log: game off', () => {
     const body = await log(cookie, [s]);
     expect(body.accepted[0]).toMatchObject({ points: 100, kind: 'at', countsForTerritory: true, xp: 10 });
     expect(applied).toHaveLength(1);
+  });
+});
+
+describe('logging a send: the same answer from fewer reads (D37b)', () => {
+  const WEEK = Date.UTC(2026, 10, 16, 6); // Mon 16 Nov 00:00 CST
+  const NATIVE = 'capacitor://localhost';
+  let reads = 0;
+  let ran: string[] = [];
+  const sqlOf = new WeakMap<object, string>();
+  /** env.DB, counting every statement run (a batch counts each of its statements) and keeping its SQL. */
+  function counted(inner: D1Database): D1Database {
+    const wrap = (s: D1PreparedStatement, sql: string): D1PreparedStatement =>
+      new Proxy(s, {
+        get(t, k) {
+          const v = Reflect.get(t, k) as unknown;
+          if (k === 'bind')
+            return (...a: unknown[]) => {
+              const b = wrap((v as (...a: unknown[]) => D1PreparedStatement)(...a), sql);
+              sqlOf.set(b, sql);
+              return b;
+            };
+          if (k === 'all' || k === 'first' || k === 'run' || k === 'raw')
+            return (...a: unknown[]) => {
+              reads++;
+              ran.push(sql);
+              return (v as (...a: unknown[]) => unknown)(...a);
+            };
+          return v;
+        },
+      });
+    return {
+      prepare: (sql: string) => {
+        const s = wrap(inner.prepare(sql), sql);
+        sqlOf.set(s, sql);
+        return s;
+      },
+      batch: (stmts: D1PreparedStatement[]) => {
+        reads += stmts.length;
+        for (const s of stmts) ran.push(sqlOf.get(s) ?? '');
+        return inner.batch(stmts);
+      },
+    } as unknown as D1Database;
+  }
+
+  /** POST /api/log with an execution context; the reads before the answer, and a settle that awaits the work after it. */
+  async function logAs(auth: Record<string, string>, sends: LogSend[], origin = ORIGIN) {
+    const later: Promise<unknown>[] = [];
+    const req = new Request(`${ORIGIN}/api/log`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin, 'cf-connecting-ip': `10.0.0.${++ipSeq}`, ...auth },
+      body: JSON.stringify({ gym: 'sst', sends }),
+    });
+    const before = reads;
+    ran = [];
+    const res = await app.fetch(req, env, { waitUntil: (p: Promise<unknown>) => later.push(p), passThroughOnException: () => {} } as unknown as ExecutionContext);
+    const pathReads = reads - before;
+    const pathSql = ran;
+    ran = [];
+    const body = (await res.json()) as LogResponse;
+    return { status: res.status, body, pathReads, pathSql, settle: () => Promise.all(later) };
+  }
+
+  /** A signed-in player by bearer token, as the phone app signs in. */
+  async function bearerPlayer(name: string) {
+    const login = await app.request(
+      `${ORIGIN}/api/auth/preview`,
+      { method: 'POST', headers: { 'content-type': 'application/json', origin: NATIVE, 'cf-connecting-ip': `10.0.0.${++ipSeq}` }, body: JSON.stringify({ key: KEY, name }) },
+      env,
+    );
+    const token = login.headers.get('set-auth-token')!;
+    const auth = { authorization: `Bearer ${token}` };
+    const profile = await app.request(
+      `${ORIGIN}/api/me/profile`,
+      { method: 'POST', headers: { 'content-type': 'application/json', origin: NATIVE, 'cf-connecting-ip': `10.0.0.${++ipSeq}`, ...auth }, body: JSON.stringify({ displayName: name, birthYear: 1990 }) },
+      env,
+    );
+    expect(profile.status).toBe(200);
+    const { id } = db.prepare('select id from players where display_name = ?').get(name) as { id: string };
+    return { auth, id };
+  }
+
+  beforeEach(() => {
+    reads = 0;
+    env.DB = counted(d1(db));
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values ('f0', 's3', 0, 0, 0, 'V1', 1, '#000')`);
+    db.exec("update sets set fresh_target = 4 where id = 's3'");
+    for (const c of ['v1', 'v3a', 'f0'])
+      db.prepare(
+        `insert into bounties (id, gym_id, week_start, tier, kind, slot, wall_id, climb_id, sealed, reward_xp, share_xp, created_at)
+         values (?, 'sst', ?, 'BASE', 'climb', ?, 'w1', ?, ?, 50, 10, 1)`,
+      ).run(`b-${c}`, WEEK, `c-${c}`, c, c === 'v3a' ? 1 : 0);
+  });
+
+  const cid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const addTries = (userId: string, climbId: string, n: number) =>
+    db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${userId}', '${climbId}', 'sst', '2026-11-18', ${n}, ${NOW})`);
+  // Server tries on two climbs, two bounties (one sealed) and a fresh-set climb, a repeat in the same batch,
+  // a held outlier, an ungraded climb and an unknown one.
+  const batch = (): LogSend[] => [
+    send('v1', { clientId: cid(1), tries: 1 }),
+    send('v1', { clientId: cid(2) }),
+    send('v3a', { clientId: cid(3) }),
+    send('f0', { clientId: cid(4), isFlash: true }),
+    send('v5', { clientId: cid(5) }),
+    send('ung', { clientId: cid(6) }),
+    send('nope', { clientId: cid(7) }),
+  ];
+  const golden = {
+    accepted: [
+      { clientId: cid(1), points: 100, kind: 'at', countsForTerritory: true, xp: 10, sentOnTry: 4 },
+      { clientId: cid(2), points: 0, kind: 'repeat', countsForTerritory: true, xp: 0, sentOnTry: null },
+      { clientId: cid(3), points: 130, kind: 'stretch', countsForTerritory: true, xp: 10, sentOnTry: 3 },
+      { clientId: cid(4), points: 120, kind: 'flash', countsForTerritory: true, xp: 10, sentOnTry: 1 },
+      { clientId: cid(5), points: 130, kind: 'stretch', countsForTerritory: true, xp: 10, sentOnTry: null, reason: 'held' },
+      { clientId: cid(6), points: 0, kind: 'ungraded', countsForTerritory: false, xp: 10, sentOnTry: null, reason: 'ungraded' },
+    ],
+    rejected: [{ clientId: cid(7), reason: 'unknown_climb' }],
+    tier: { tier: 'BASE', provisional: true },
+    // The weekly cap is two fulls: the third bounty pays the share.
+    bounties: [
+      { bountyId: 'b-v1', clientId: cid(1), kind: 'full', xp: 50, sealed: false },
+      { bountyId: 'b-v3a', clientId: cid(3), kind: 'full', xp: 50, sealed: true },
+      { bountyId: 'b-f0', clientId: cid(4), kind: 'share', xp: 10, sealed: false },
+    ],
+  };
+  const withoutIds = (b: LogResponse) => ({ ...b, accepted: b.accepted.map(({ ascentId: _, ...a }) => a) });
+
+  it('a mixed batch answers the same, signed in by cookie', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    const r = await logAs({ cookie }, batch());
+    expect(r.status).toBe(200);
+    expect(withoutIds(r.body)).toEqual(golden);
+    await r.settle();
+    expect(db.prepare("select status, fresh_progress from sets where id = 's3'").get()).toEqual({ status: 'fresh', fresh_progress: 1 });
+  });
+
+  it('a mixed batch answers the same, signed in by bearer token', async () => {
+    const { auth, id } = await bearerPlayer('Phone Climber');
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    const r = await logAs(auth, batch(), NATIVE);
+    expect(r.status).toBe(200);
+    expect(withoutIds(r.body)).toEqual(golden);
+  });
+
+  it('signed out is still 401', async () => {
+    const r = await logAs({}, batch());
+    expect(r.status).toBe(401);
+    expect(r.body).toEqual({ error: 'unauthorized' });
+  });
+
+  it('reads the tries of every first send in one query', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    const r = await logAs({ cookie }, batch());
+    expect(r.pathSql.filter((q) => q.includes('FROM climb_tries'))).toHaveLength(1);
+    await r.settle();
+  });
+
+  it('a batch of repeats reads no tries', async () => {
+    const { cookie } = await player();
+    await (await logAs({ cookie }, [send('v1')])).settle();
+    const r = await logAs({ cookie }, [send('v1')]);
+    expect(r.body.accepted[0]).toMatchObject({ kind: 'repeat' });
+    expect(r.pathSql.filter((q) => q.includes('FROM climb_tries'))).toHaveLength(0);
+    await r.settle();
+  });
+
+  it('reads the bounty rows of every claimable send in one query', async () => {
+    const { cookie } = await player();
+    const r = await logAs({ cookie }, batch());
+    expect(r.body.bounties).toHaveLength(3);
+    expect(r.pathSql.filter((q) => q.includes('FROM bounties') && q.includes('climb_id'))).toHaveLength(1);
+    await r.settle();
+  });
+
+  /** Holds every statement whose SQL matches until the returned release is called. */
+  function hold(match: (sql: string) => boolean) {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const inner = env.DB;
+    const gated = (s: D1PreparedStatement, sql: string): D1PreparedStatement =>
+      new Proxy(s, {
+        get(t, k) {
+          const v = Reflect.get(t, k) as (...a: unknown[]) => unknown;
+          if (k === 'bind') return (...a: unknown[]) => gated(v.apply(t, a) as D1PreparedStatement, sql);
+          if (match(sql) && (k === 'all' || k === 'first' || k === 'run')) return (...a: unknown[]) => gate.then(() => v.apply(t, a));
+          return typeof v === 'function' ? v.bind(t) : v;
+        },
+      });
+    env.DB = { prepare: (sql: string) => gated(inner.prepare(sql), sql), batch: (b: D1PreparedStatement[]) => inner.batch(b) } as unknown as D1Database;
+    return release;
+  }
+
+  it('answers without waiting for the look-up of who lost a wall, which runs after', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    const lost = (q: string) => q.includes("type = 'lost'");
+    const release = hold(lost);
+    const r = await logAs({ cookie }, batch());
+    expect(withoutIds(r.body)).toEqual(golden);
+    release();
+    await r.settle();
+    expect(ran.filter(lost)).toHaveLength(1);
+  });
+
+  it('answers without waiting for the fresh-set bar to be checked, which runs after', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    const freshSet = (q: string) => q.includes("status = 'fresh' AND ended_at IS NULL LIMIT 1");
+    const release = hold(freshSet);
+    const r = await logAs({ cookie }, batch());
+    expect(withoutIds(r.body)).toEqual(golden);
+    release();
+    await r.settle();
+    expect(db.prepare("select status, fresh_progress from sets where id = 's3'").get()).toEqual({ status: 'fresh', fresh_progress: 1 });
+  });
+
+  it('the fresh-set bar is saved with the send: work after the answer that never runs loses no progress', async () => {
+    db.exec("update sets set fresh_target = 2 where id = 's3'");
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values
+      ('f1', 's3', 1, 0, 0, 'V1', 1, '#000'), ('f2', 's3', 2, 0, 0, 'V1', 1, '#000')`);
+    const { cookie } = await player();
+    // The work after the answer never finishes (held for good, as a lost waitUntil would be): the bar is still right.
+    const db0 = env.DB;
+    hold((q) => q.includes("status = 'fresh' AND ended_at IS NULL LIMIT 1"));
+    expect((await logAs({ cookie }, [send('f0'), send('f1')])).status).toBe(200);
+    expect(db.prepare("select status, fresh_progress from sets where id = 's3'").get()).toEqual({ status: 'fresh', fresh_progress: 2 });
+    env.DB = db0;
+    // The next send on the wall checks the bar again, so a missed flip happens then.
+    await (await logAs({ cookie }, [send('f2')])).settle();
+    expect(db.prepare("select status, fresh_progress, turf_started_at from sets where id = 's3'").get()).toEqual({ status: 'turf', fresh_progress: 3, turf_started_at: NOW });
+  });
+
+  it('the answer waits on 42 statements, down from 53 (each batched statement counted)', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 3);
+    addTries(id, 'v3a', 2);
+    // Hold the first read of each piece of work after the answer, so only what the answer waits on is counted.
+    const after = (q: string) => q.includes("type = 'lost'") || q.includes("status = 'fresh' AND ended_at IS NULL LIMIT 1");
+    const release = hold(after);
+    const r = await logAs({ cookie }, batch());
+    expect(withoutIds(r.body)).toEqual(golden);
+    expect(r.pathReads - r.pathSql.filter(after).length).toBe(42);
+    release();
+    await r.settle();
   });
 });

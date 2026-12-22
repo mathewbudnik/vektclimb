@@ -97,6 +97,19 @@ export const addPlayer = (db: DatabaseSync, id: string, name = id) =>
   db.exec(`insert into players (id, display_name, birth_year) values ('${id}', '${name}', 1990)`);
 
 /** A second seeded gym for multi-gym tests: `memorial`, wall `memorial-w1` (Memorial Wall), same config as SST. */
+/** A week-old account with a location-verified send: its reports count toward the automatic hold (routes/reports.ts). */
+export function trustReporter(db: DatabaseSync, id: string) {
+  db.prepare('update players set created_at = 0 where id = ?').run(id);
+  // on a climb of an old set of its own, so no test's live climbs gain an ascent
+  db.exec(`insert or ignore into sets (id, wall_id, status, started_at, ended_at) values ('s-trust', 'w1', 'archived', 0, 1)`);
+  db.exec(`insert or ignore into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, is_feature)
+    values ('c-trust', 's-trust', 0, 0, 0, 'V1', 1, '#000', 0)`);
+  db.prepare(
+    `insert or ignore into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+     values (?, ?, ?, 'c-trust', 's-trust', 'w1', 'sst', 'vekt', 'CORE', 0, 0, 'verified', 1)`,
+  ).run(`trust-${id}`, `trust-${id}`, id);
+}
+
 export function addMemorial(db: DatabaseSync) {
   db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values
     ('memorial', 'memorial', 'Memorial City', 'America/Chicago', 29.78, -95.55, '{}', '${JSON.stringify(DEFAULT_CONFIG)}')`);

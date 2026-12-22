@@ -44,7 +44,8 @@ export const SetterPushSubscribeSchema = z.object({
   keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
 });
 export const SetterNativeTokenSchema = z.object({ token: z.string().regex(/^[0-9a-fA-F]{32,200}$/) });
-export const SetterPushOffSchema = z.object({ endpoint: z.string().max(2000).optional(), token: z.string().max(200).optional() });
+/** `allNative`: with no token (the phone lost it, or can't register again), drops every phone of this account. */
+export const SetterPushOffSchema = z.object({ endpoint: z.string().max(2000).optional(), token: z.string().max(200).optional(), allNative: z.literal(true).optional() });
 
 /** The settings sheet: which kinds are off, how many of your devices get pushes, and the server's web push key. */
 export const SetterPushSettingsSchema = z.object({

@@ -186,6 +186,41 @@ describe('POST /api/climbs/:id/comments', () => {
     expect(rows()).toHaveLength(20);
   });
 
+  it('a retry with the same id gives back the stored comment, once; a different body or author is 409 duplicate_id', async () => {
+    const me = await player('Mat');
+    const other = await player('Oli');
+    const id = '6F1C1C0E-3A52-4F3E-9C55-2A1A5B0F8C11';
+    const first = await post('c1', { id, body: 'Heel hook' }, me.cookie);
+    expect(first.status).toBe(201);
+    const made = ClimbCommentSchema.parse(await first.json());
+    expect(made.id).toBe(id.toLowerCase());
+    const again = await post('c1', { id, body: 'Heel hook' }, me.cookie);
+    expect(again.status).toBe(200);
+    expect(ClimbCommentSchema.parse(await again.json())).toEqual(made);
+    expect(rows()).toHaveLength(1);
+    expect(await (await post('c1', { id, body: 'Toe hook' }, me.cookie)).json()).toEqual({ error: 'duplicate_id' });
+    expect((await post('c1', { id, body: 'Heel hook' }, other.cookie)).status).toBe(409);
+    expect((await post('c2', { id, body: 'Heel hook' }, me.cookie)).status).toBe(409);
+    expect(rows()).toHaveLength(1);
+    expect((await post('c1', { id: 'not-a-uuid', body: 'x' }, me.cookie)).status).toBe(400);
+  });
+
+  it('two retries at once with one id make one comment', async () => {
+    const me = await player('Mat');
+    const id = '9d1c1c0e-3a52-4f3e-9c55-2a1a5b0f8c11';
+    const [a, b] = await Promise.all([post('c1', { id, body: 'same' }, me.cookie), post('c1', { id, body: 'same' }, me.cookie)]);
+    expect([a.status, b.status].sort()).toEqual([200, 201]);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('a retry at the hourly limit still gets its stored comment back', async () => {
+    const me = await player('Mat');
+    const id = '7d1c1c0e-3a52-4f3e-9c55-2a1a5b0f8c11';
+    expect((await post('c1', { id, body: 'first' }, me.cookie)).status).toBe(201);
+    for (let i = 0; i < 19; i++) put(me.id, 'old', NOW - 1000);
+    expect((await post('c1', { id, body: 'first' }, me.cookie)).status).toBe(200);
+  });
+
   it('a body carrying parentId makes a top-level comment', async () => {
     const me = await player('Mat');
     const parent = put(me.id, 'parent', NOW - 5000);

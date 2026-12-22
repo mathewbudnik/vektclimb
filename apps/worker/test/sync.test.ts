@@ -242,10 +242,11 @@ describe('a gym adopted while the sync reads Plastic', () => {
     expect(runs()).toEqual([]);
   });
 
-  it('an adopt that lands just before a wall’s batch rolls the batch back', async () => {
+  it('an adopt that lands just before a wall’s batch rolls the batch back and answers run in VEKT', async () => {
     const batch = f.env.DB.batch.bind(f.env.DB);
     f.env.DB.batch = (async (list: D1PreparedStatement[]) => (adopt(), batch(list))) as typeof f.env.DB.batch;
-    await expect(runSync(f.env, fixtureSource(snap(['a', 'b', 'c'], ['e', 'f'])), NOW)).rejects.toThrow();
+    expect(await runSync(f.env, fixtureSource(snap(['a', 'b', 'c'], ['e', 'f'])), NOW)).toEqual({ frozen: true, reason: 'run in VEKT' });
     untouched();
+    expect(runs()).toEqual([]);
   });
 });

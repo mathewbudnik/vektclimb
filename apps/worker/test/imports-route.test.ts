@@ -380,6 +380,16 @@ describe('limits', () => {
     expect((await commit(me, `${HEADER}\n2024-04-01,V3,,,\n`)).status).toBe(200);
   });
 
+  it('allows 30 previews an hour, then 429 until the hour has passed', async () => {
+    const me = await player('Me');
+    for (let i = 0; i < 30; i++) expect((await preview(me, TEMPLATE)).status).toBe(200);
+    const over = await preview(me, TEMPLATE);
+    expect(over.status).toBe(429);
+    expect(await json(over)).toEqual({ error: 'rate_limited' });
+    vi.setSystemTime(NOW + 61 * 60_000);
+    expect((await preview(me, TEMPLATE)).status).toBe(200);
+  });
+
   it('prunes removed, empty import headers older than 30 days', async () => {
     const me = await player('Me');
     f.db.exec(`insert into logbook_imports (id, user_id, created_at, removed_at) values ('old', '${me.id}', ${NOW - 40 * 24 * HOUR}, ${NOW - 31 * 24 * HOUR}), ('new', '${me.id}', ${NOW - 40 * 24 * HOUR}, ${NOW - 2 * 24 * HOUR})`);

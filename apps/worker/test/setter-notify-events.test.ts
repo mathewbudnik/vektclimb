@@ -187,17 +187,17 @@ describe('tasks, plans and publishing', () => {
     expect(notices(ana).map((n) => n.text)[1]).toMatch(/dropped .+ from Wed 18 Nov/);
   });
 
-  it('publishing tells the holders the wall is live; a refused publish tells the holders in the way', async () => {
+  it('publishing tells the holders the wall is live; a refused half-set publish tells no one', async () => {
     await claim(0, ana);
     await take(slots[0]!, 0, 0, ana);
     await claim(1, ben);
     await take(slots[2]!, 1, 0, ben);
     f.db.prepare('update setter_climbs set status = 5 where id = ?').run(slots[2]!);
-    expect((await f.call('POST', `${API}/sets/${setId}/publish`, { finishedOnly: true }, ben.cookie)).status).toBe(403);
-    expect(notices(ana).map((n) => n.kind)).toEqual(['refused']);
+    expect((await f.call('POST', `${API}/sets/${setId}/publish`, { finishedOnly: true }, ben.cookie)).status).toBe(400);
+    expect(notices(ana)).toEqual([]);
     expect(notices(ben)).toEqual([]);
     expect((await f.call('POST', `${API}/sets/${setId}/publish`, {}, boss.cookie)).status).toBe(200);
-    expect(notices(ana).map((n) => n.kind)).toEqual(['refused', 'live']);
+    expect(notices(ana).map((n) => n.kind)).toEqual(['live']);
     expect(notices(ben).map((n) => n.kind)).toEqual(['live']);
   });
 });
@@ -259,6 +259,24 @@ describe('the inbox and push', () => {
     expect((await f.call('GET', `${API}/push/settings`)).status).toBe(401);
     expect((await f.call('POST', `${API}/push/native`, { token: 'ab'.repeat(32) }, climber.cookie)).status).toBe(403);
     expect((await f.call('POST', `${API}/push/unsubscribe`, { token: 'ab'.repeat(32) }, climber.cookie)).status).toBe(403);
+  });
+
+  it('turning push off with allNative drops every phone of this account, and nothing else', async () => {
+    const subs = () => f.db.prepare('select endpoint, apns_token from setter_push_subs order by endpoint, apns_token').all();
+    const p256dh = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4';
+    await f.call('POST', `${API}/push/native`, { token: 'aa'.repeat(32) }, ana.cookie);
+    await f.call('POST', `${API}/push/native`, { token: 'bb'.repeat(32) }, ana.cookie);
+    await f.call('POST', `${API}/push/subscribe`, { endpoint: 'https://push.example.com/ana', keys: { p256dh, auth: 'BTBZMqHH6r4Tts7J_aSIgg' } }, ana.cookie);
+    await f.call('POST', `${API}/push/native`, { token: 'cc'.repeat(32) }, ben.cookie);
+    // an empty body still drops nothing
+    expect((await (await f.call('POST', `${API}/push/unsubscribe`, {}, ana.cookie)).json()).devices).toBe(3);
+    const off = await f.call('POST', `${API}/push/unsubscribe`, { allNative: true }, ana.cookie);
+    expect(off.status).toBe(200);
+    expect((await off.json()).devices).toBe(1);
+    expect(subs()).toEqual([
+      { endpoint: null, apns_token: 'cc'.repeat(32) },
+      { endpoint: 'https://push.example.com/ana', apns_token: null },
+    ]);
   });
 
   it('the iPhone app’s token is saved for the setter signed in, and moves when another setter signs in on that phone', async () => {

@@ -46,11 +46,13 @@ colorRoutes.put('/gyms/:slug/colors/:id', async (c) => {
       .prepare('UPDATE setter_colors SET name = ?, hex = ?, hex2 = ?, grade_start = ?, grade_end = ?, sort = ?, family = coalesce(?, family) WHERE id = ? AND gym_id = ?')
       .bind(b.name, hex, hex2, b.gradeStart, b.gradeEnd, b.sort, b.family ?? null, id, gym.id),
     // The climber map shows the new colour on the climbs already up, as a save of each would (mirrorStatement).
+    // Only at a gym run in VEKT: where Plastic still runs it, the map is Plastic's and the next read would put it back.
     db
       .prepare(
         `UPDATE climbs SET hold_color = ?1, hold_color2 = ?2 WHERE removed_at IS NULL AND set_id IN (SELECT id FROM sets WHERE ended_at IS NULL AND status != 'archived')
            AND id IN (SELECT sc.live_climb_id FROM setter_climbs sc
-           JOIN setter_colors k ON k.id = sc.color_id AND k.gym_id = ?4 WHERE sc.color_id = ?3 AND sc.deleted_at IS NULL AND sc.stripped_at IS NULL)`,
+           JOIN setter_colors k ON k.id = sc.color_id AND k.gym_id = ?4 WHERE sc.color_id = ?3 AND sc.deleted_at IS NULL AND sc.stripped_at IS NULL)
+           AND EXISTS (SELECT 1 FROM setter_gyms WHERE gym_id = ?4 AND run_by_vekt = 1)`,
       )
       .bind(hex, hex2 ?? hex, id, gym.id),
   ]);

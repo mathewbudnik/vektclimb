@@ -66,14 +66,16 @@ export async function gymWallSettings(db: D1Database, gymId: string): Promise<Ma
 
 /** The same one read, with each wall's kind and anchors too (round 3, ropes). */
 export async function gymWallSettingsAndRopes(db: D1Database, gymId: string): Promise<{ settings: Map<string, WallSettings>; ropes: Map<string, WallRope> }> {
-  const { results } = await db
-    .prepare(
-      `SELECT w.id, sw.rotation_weeks, sw.stretch_size, sw.grade_targets_json, coalesce(sw.kind, w.kind) AS kind, sw.anchor_start, sw.anchor_end, sw.anchor_places_json
-       FROM walls w LEFT JOIN setter_walls sw ON sw.wall_id = w.id WHERE w.gym_id = ?`,
-    )
-    .bind(gymId)
-    .all<SettingsRow & WallRopeRow>();
-  const slug = await db.prepare('SELECT slug FROM gyms WHERE id = ?').bind(gymId).first<string>('slug');
+  const [{ results }, slug] = await Promise.all([
+    db
+      .prepare(
+        `SELECT w.id, sw.rotation_weeks, sw.stretch_size, sw.grade_targets_json, coalesce(sw.kind, w.kind) AS kind, sw.anchor_start, sw.anchor_end, sw.anchor_places_json
+         FROM walls w LEFT JOIN setter_walls sw ON sw.wall_id = w.id WHERE w.gym_id = ?`,
+      )
+      .bind(gymId)
+      .all<SettingsRow & WallRopeRow>(),
+    db.prepare('SELECT slug FROM gyms WHERE id = ?').bind(gymId).first<string>('slug'),
+  ]);
   const hasRopes = slug != null && gymHasRopes(slug);
   return { settings: new Map(results.map((r) => [r.id, settingsOf(r)])), ropes: new Map(results.map((r) => [r.id, toWallRope(r, hasRopes)])) };
 }

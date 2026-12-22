@@ -5,12 +5,13 @@
 // same accounts can't hide it again, and the daily limit still counts every report filed.
 import { AdminResolveSchema, ReportSchema, holdName, isCharacterId, isGymSlug, pieceName, type AdminReports, type ReportTarget } from '@vekt/shared';
 import { Hono } from 'hono';
-import { ownerEmails, requireOwner, requirePlayer } from '../auth';
+import { ownerEmails, refuseIfSuspended, requireOwner, requirePlayer } from '../auth';
 import { deleteClipObjects, extFor, signMedia } from '../beta';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
 import { readOpenList } from '../spray/lists';
 import { problemVisibleSql } from '../spray/problems';
+import { NOT_VOID } from '../voids';
 import { crewChanged } from './crew';
 import { openList } from './lists';
 import { WALL_NAME_SQL } from '../setter/admin';
@@ -20,6 +21,8 @@ const DAY_MS = 86_400_000;
 export const REPORTS_PER_DAY = 20;
 /** Distinct reporters that hide an item until the owner reviews it. */
 export const HIDE_AT = 3;
+/** How old a reporter's account must be (with a location-verified send) to count toward HIDE_AT. */
+const TRUSTED_AFTER_MS = 7 * DAY_MS;
 const SUSPEND_7_MS = 7 * DAY_MS;
 /** Items the owner's review page reads at once, newest first; the rest are only counted. */
 export const ADMIN_ITEMS = 100;
@@ -125,6 +128,7 @@ export const reportRoutes = new Hono<{ Bindings: Env }>();
 
 reportRoutes.post('/', async (c) => {
   const u = await requirePlayer(c);
+  await refuseIfSuspended(c, u.id);
   c.header('Cache-Control', 'no-store');
   const parsed = ReportSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path[0] ?? 'body') }, 400);
@@ -172,16 +176,20 @@ reportRoutes.post('/', async (c) => {
     return c.json({ error: 'rate_limited' }, 429);
   }
 
+  // Every report is stored for the owner's review, but only an account at least a week old with a location-verified
+  // send (or a send at a gym with the game off) that it has not deleted counts toward the automatic hold, so a few throwaway accounts can't hide anything.
   const reporters = await db
     .prepare(
-      `SELECT count(DISTINCT reporter_id) AS n FROM reports
-       WHERE target_type = ?1 AND target_id = ?2
-         AND created_at > COALESCE((SELECT reviewed_at FROM moderation_holds WHERE target_type = ?1 AND target_id = ?2), 0)`,
+      `SELECT count(DISTINCT r.reporter_id) AS n FROM reports r JOIN players p ON p.id = r.reporter_id
+       WHERE r.target_type = ?1 AND r.target_id = ?2
+         AND r.created_at > COALESCE((SELECT reviewed_at FROM moderation_holds WHERE target_type = ?1 AND target_id = ?2), 0)
+         AND p.created_at <= ?3
+         AND EXISTS (SELECT 1 FROM ascents a WHERE a.user_id = r.reporter_id AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND ${NOT_VOID})`,
     )
-    .bind(targetType, targetId)
+    .bind(targetType, targetId, now - TRUSTED_AFTER_MS)
     .first<{ n: number }>();
-  // A climb's condition is for the setting crew to read: it is never hidden from anyone.
-  if (targetType !== 'climb' && (reporters?.n ?? 0) >= HIDE_AT) {
+  // A climb's condition is for the setting crew to read, and a gym's own post is the staff's: neither is ever hidden.
+  if (targetType !== 'climb' && targetType !== 'gym_post' && (reporters?.n ?? 0) >= HIDE_AT) {
     // A resolved hold from an earlier review opens again; an open one is left as it is.
     const held = await db
       .prepare(

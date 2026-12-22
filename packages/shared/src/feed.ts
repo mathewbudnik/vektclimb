@@ -213,8 +213,13 @@ export type SessionPrivacyList = z.infer<typeof SessionPrivacyListSchema>;
 /** The most characters one comment on a session may hold. */
 export const COMMENT_MAX = 500;
 
-/** A comment needs a visible character and no bidi controls. Newlines and emoji joiners (U+200D, variation selectors) stay allowed. */
+/**
+ * A comment needs a visible character and no bidi controls. Newlines and emoji joiners (U+200D, variation selectors) stay allowed.
+ * `id`: the client's own uuid, so a retry whose answer was lost posts once (same id and body: the stored comment, 200;
+ * same id, anything else: 409 duplicate_id). Older builds send none and the server makes one.
+ */
 export const CommentBodySchema = z.object({
+  id: z.string().uuid().transform((s) => s.toLowerCase()).optional(),
   body: z
     .string()
     .trim()

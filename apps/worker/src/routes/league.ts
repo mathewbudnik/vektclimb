@@ -127,7 +127,8 @@ leagueRoutes.get('/:slug/league', async (c) => {
       rank: last ? (m.final_rank ?? i + 1) : i + 1,
       userId: id,
       displayName: names.get(id) ?? HIDDEN_NAME,
-      grade: grades.get(id)!,
+      // A hidden name's grade could pick them out; the viewer still sees their own.
+      grade: (names.get(id) ?? HIDDEN_NAME) === HIDDEN_NAME && id !== user?.id ? { consistent: null, hardest: null } : grades.get(id)!,
       sends: scores.get(id)?.sends ?? 0,
       veks: last ? (m.final_veks ?? 0) : (scores.get(id)?.veks ?? 0),
       result: last ? m.result : null,

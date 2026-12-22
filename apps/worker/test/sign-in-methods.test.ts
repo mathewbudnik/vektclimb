@@ -243,9 +243,25 @@ describe('emailed code rate limits (D1, per 10 minutes)', () => {
     expect(statuses).toEqual([200, 200, 200, 200]);
   });
 
-  it('at most 10 sign-in attempts per email, so a fixed review code cannot be brute-forced', async () => {
+  it('10 wrong tries from one address lock out only that address, not the same email from another', async () => {
+    for (let i = 0; i < 10; i++) expect((await tryCode('victim@example.com', '10.25.0.1')).status).not.toBe(429);
+    const res = await tryCode('Victim@example.com', '10.25.0.1');
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect((await tryCode('victim@example.com', '10.25.0.2')).status).not.toBe(429);
+  });
+
+  it('at most 50 sign-in attempts per address across emails (room for gym Wi-Fi)', async () => {
+    for (let i = 0; i < 50; i++) expect((await tryCode(`d${i}@example.com`, '10.26.0.1')).status).not.toBe(429);
+    const res = await tryCode('d50@example.com', '10.26.0.1');
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect((await tryCode('d50@example.com', '10.26.0.2')).status).not.toBe(429);
+  });
+
+  it('at most 30 sign-in attempts per email from any addresses, so a fixed review code cannot be brute-forced', async () => {
     const e = { ...env, REVIEW_LOGIN_EMAIL: 'review@vekt.test', REVIEW_LOGIN_CODE: '424242' };
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 30; i++) {
       const res = await send('POST', '/api/auth/sign-in/email-otp', { 'cf-connecting-ip': `10.22.0.${i}` }, { email: 'review@vekt.test', otp: '000000' }, e);
       expect(res.status).not.toBe(429);
     }

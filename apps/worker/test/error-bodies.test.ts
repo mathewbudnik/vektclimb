@@ -21,6 +21,22 @@ describe('error bodies', () => {
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: 'server_error' });
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    // D36: logged with the method and the route's pattern, never the ids or query in the real path.
+    expect(err).toHaveBeenCalledTimes(1);
+    expect(err.mock.calls[0]?.[0]).toBe('unhandled error on GET /api/gyms/:slug');
+    err.mockRestore();
+  });
+
+  it('logs the route that threw, not a later catch-all that also matches (D36)', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const down = { prepare: () => { throw new Error('D1_ERROR'); } } as unknown as D1Database;
+    const res = await app.request(`${WEB}/api/auth/preview`, {
+      method: 'POST',
+      headers: { origin: WEB, 'content-type': 'application/json', 'cf-connecting-ip': '1.2.3.4' },
+      body: JSON.stringify({ key: 'k'.repeat(32), name: 'Test Climber' }),
+    }, { ...env(down), PREVIEW_LOGIN_KEY: 'k'.repeat(32) });
+    expect(res.status).toBe(500);
+    expect(err.mock.calls[0]?.[0]).toBe('unhandled error on POST /api/auth/preview');
     err.mockRestore();
   });
 

@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import { guardCommentPost } from '../comments';
 import { feedContext } from '../feed/visible';
-import { feedPeople, fillGrades } from '../feed/person';
+import { feedPeople, fillGrades, quietFor } from '../feed/person';
 import type { Env } from '../index';
 
 const HOUR_MS = 3_600_000;
@@ -64,8 +64,8 @@ climbCommentRoutes.get('/:id/comments', async (c) => {
   if (rows.length > 0) {
     const now = Date.now();
     const ctx = await feedContext(db, player.id, 'following');
-    const { people, hidden } = await feedPeople(db, ctx, rows.map((r) => r.author_id));
-    await fillGrades(db, player.id, [...new Map(rows.map((r) => [r.author_id, people.get(r.author_id)!])).values()], hidden, now);
+    const { people, hidden, closed } = await feedPeople(db, ctx, rows.map((r) => r.author_id));
+    await fillGrades(db, player.id, [...new Map(rows.map((r) => [r.author_id, people.get(r.author_id)!])).values()], quietFor(ctx, hidden, closed), now);
     for (const r of rows) items.push({ id: r.id, author: people.get(r.author_id)!, body: r.body, at: r.created_at, own: r.author_id === player.id });
   }
   return c.json({ items, total: count?.n ?? 0, nextCursor: more && last ? `${last.created_at}:${last.id}` : null });
@@ -80,6 +80,21 @@ climbCommentRoutes.post('/:id/comments', async (c) => {
   if (refused) return refused;
   const db = c.env.DB;
   const climbId = c.req.param('id');
+  const body = parsed.data.body;
+  // A retry whose answer was lost: the stored comment again, before the climb or the hourly count is looked at.
+  const replayOf = async (r: { author_id: string; climb_id: string; body: string; created_at: number; deleted_at: number | null }) => {
+    if (r.author_id !== player.id || r.climb_id !== climbId || r.body !== body || r.deleted_at !== null) return c.json({ error: 'duplicate_id' }, 409);
+    const { people, hidden } = await feedPeople(db, await feedContext(db, player.id, 'following'), [player.id]);
+    const author = people.get(player.id)!;
+    await fillGrades(db, player.id, [author], hidden, Date.now());
+    return c.json({ id: parsed.data.id!, author, body, at: r.created_at, own: true } satisfies ClimbComment, 200);
+  };
+  const byId = () =>
+    db.prepare('SELECT author_id, climb_id, body, created_at, deleted_at FROM climb_comments WHERE id = ?').bind(parsed.data.id).first<{ author_id: string; climb_id: string; body: string; created_at: number; deleted_at: number | null }>();
+  if (parsed.data.id) {
+    const had = await byId();
+    if (had) return replayOf(had);
+  }
   const climb = await db
     .prepare("SELECT (s.status != 'archived' AND c.removed_at IS NULL) AS live FROM climbs c JOIN sets s ON s.id = c.set_id WHERE c.id = ?")
     .bind(climbId)
@@ -88,16 +103,24 @@ climbCommentRoutes.post('/:id/comments', async (c) => {
   if (climb.live !== 1) return c.json({ error: 'climb_retired' }, 409);
 
   // The hourly count and the insert are one statement, so parallel posts can't slip past the limit.
-  const id = crypto.randomUUID();
+  const id = parsed.data.id ?? crypto.randomUUID();
   const now = Date.now();
-  const r = await db
-    .prepare(
-      `INSERT INTO climb_comments (id, climb_id, author_id, parent_id, body, created_at)
-       SELECT ?1, ?2, ?3, NULL, ?4, ?5
-       WHERE (SELECT count(*) FROM climb_comments WHERE author_id = ?3 AND created_at > ?6) < ?7`,
-    )
-    .bind(id, climbId, player.id, parsed.data.body, now, now - HOUR_MS, CLIMB_COMMENTS_PER_HOUR)
-    .run();
+  let r: D1Result;
+  try {
+    r = await db
+      .prepare(
+        `INSERT INTO climb_comments (id, climb_id, author_id, parent_id, body, created_at)
+         SELECT ?1, ?2, ?3, NULL, ?4, ?5
+         WHERE (SELECT count(*) FROM climb_comments WHERE author_id = ?3 AND created_at > ?6) < ?7`,
+      )
+      .bind(id, climbId, player.id, parsed.data.body, now, now - HOUR_MS, CLIMB_COMMENTS_PER_HOUR)
+      .run();
+  } catch (e) {
+    // the same id landed in between (two retries at once)
+    const won = parsed.data.id && /UNIQUE/i.test(`${String(e)} ${String((e as { cause?: unknown }).cause ?? '')}`) ? await byId() : null;
+    if (won) return replayOf(won);
+    throw e;
+  }
   if (r.meta.changes === 0) return c.json({ error: 'rate_limited' }, 429);
 
   const ctx = await feedContext(db, player.id, 'following');

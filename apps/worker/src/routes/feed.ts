@@ -5,7 +5,7 @@ import { requirePlayer } from '../auth';
 import { milestoneCards } from '../feed/milestones';
 import { nightCards } from '../feed/night';
 import { raidCards } from '../feed/raids';
-import { fillGrades } from '../feed/person';
+import { fillGrades, quietFor } from '../feed/person';
 import { commentCounts, emptyTally, reactionTallies } from '../feed/reactions';
 import { sessionCards, type FeedWindow } from '../feed/sessions';
 import { newSetCards, type HomeGym } from '../feed/sets';
@@ -99,6 +99,7 @@ feedRoutes.get('/', async (c) => {
   const ctx = await feedContext(db, player.id, view);
   let merged = await viewCards(db, c.env, player.id, home, window, ctx);
   const hidden = new Set(ctx.hidden);
+  const closed = new Set(ctx.closed);
   let suggested: FeedPerson[] | null = null;
   // Never empty (spec call 5): a Following with no post from anyone else in the window adds This gym's cards, on every
   // page, with suggestions on the first. Decided on the whole window, so paging never switches between the two.
@@ -109,6 +110,7 @@ feedRoutes.get('/', async (c) => {
     const inGym = new Set(gym.flatMap((card) => (card.type === 'together' ? [card.id, ...card.people.map((p) => p.sessionId)] : [card.id])));
     merged = [...gym, ...merged.filter((card) => !inGym.has(card.id))];
     for (const id of gymCtx.hidden) hidden.add(id);
+    for (const id of gymCtx.closed) closed.add(id);
     if (!cursor) suggested = await suggestions(db, player.id, home.id, now);
   }
 
@@ -137,7 +139,7 @@ feedRoutes.get('/', async (c) => {
     card.congrats = tally.counts.RESPECT;
     card.mine = tally.mine.includes('RESPECT');
   }
-  await fillGrades(db, player.id, [...page.flatMap(peopleOn), ...(suggested ?? [])], hidden, now);
+  await fillGrades(db, player.id, [...page.flatMap(peopleOn), ...(suggested ?? [])], quietFor(ctx, hidden, closed), now);
 
   const last = page.at(-1);
   return c.json({

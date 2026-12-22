@@ -10,7 +10,7 @@ import {
   SPRAY_PROBLEMS_PER_PHOTO,
   SPRAY_PROBLEM_SAVES_PER_HOUR,
 } from '../src/spray/problems';
-import { addMemorial } from './sets-fixture';
+import { addMemorial, trustReporter } from './sets-fixture';
 import { ORIGIN, owner, setterFixture, type SetterFixture } from './setter-fixture';
 import { jpeg } from './spray-images';
 
@@ -495,6 +495,7 @@ describe('read and visibility', () => {
   it('holds under three reports (setter still sees it), and a reporter no longer sees it', async () => {
     const r1 = await player('R1');
     const r2 = await player('R2');
+    for (const who of [r1, r2, x.Q]) trustReporter(f.db, who.id);
     for (const who of [r1, r2, x.Q]) {
       const r = await f.call('POST', '/api/reports', { targetType: 'spray_problem', targetId: pr, reason: 'spam' }, who.cookie);
       expect(r.status).toBe(200);

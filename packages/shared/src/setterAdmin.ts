@@ -95,6 +95,8 @@ export const AdminGymSettingsSchema = z.object({
   address: z.string().trim().max(200).nullable(),
   /** The default rotation, in weeks, for walls without their own. */
   staleWeeks: z.number().int().min(1).max(104),
+  /** Read only: the caller is an owner, the only one who may change name or timezone. Ignored in a save; older servers send none. */
+  owner: z.boolean().optional(),
 });
 export type AdminGymSettings = z.infer<typeof AdminGymSettingsSchema>;
 

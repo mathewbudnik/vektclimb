@@ -75,14 +75,17 @@ describe('the spray leaderboard', () => {
     expect(await board(x.O)).toEqual([]);
   });
 
-  it('leaves out private accounts, characters, deleted accounts and blocks both ways, keeping your own private row', async () => {
+  it('leaves out private accounts (but to their crew and earlier followers), characters, deleted accounts and blocks both ways, keeping your own private row', async () => {
     for (const p of [x.P, x.Q, x.R, x.S, x.M, x.O, x.Z]) by(p, x.b);
+    db().prepare('insert into follows (follower_id, followee_id, created_at) values (?, ?, 1), (?, ?, 1)').run(x.O.id, x.Q.id, x.S.id, x.P.id);
     db().prepare('update players set private_account = 1 where id in (?, ?)').run(x.Q.id, x.P.id);
     db().prepare('update players set is_character = 1 where id = ?').run(x.M.id);
     block(x.R, x.P);
     block(x.P, x.S);
-    expect((await board(x.P)).map((r) => r.name)).toEqual(['Owner', 'Pat']); // Z is deleted
-    expect((await board(x.O)).map((r) => r.name)).toEqual(['Owner', 'Rae', 'Sam']);
+    // P sees Q, a crewmate; O sees Q, followed before; S followed P, but P blocks S.
+    expect((await board(x.P)).map((r) => r.name)).toEqual(['Owner', 'Pat', 'Quin']); // Z is deleted
+    expect((await board(x.O)).map((r) => r.name)).toEqual(['Owner', 'Quin', 'Rae', 'Sam']);
+    expect((await board(x.S)).map((r) => r.name)).toEqual(['Owner', 'Rae', 'Sam']);
   });
 
   it('leaves another climber’s private session day out of their count', async () => {
@@ -120,7 +123,7 @@ describe('the spray leaderboard', () => {
     const binds = sql.match(/\?\d+/g)!.map((b) => Number(b.slice(1)));
     const plan = db().prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...Array.from({ length: Math.max(...binds) }, () => '') as never[]) as { detail: string }[];
     const details = plan.map((r) => r.detail).join('\n');
-    expect(details).not.toMatch(/SCAN (w|k|p|s|pl|sp|h|r|blocks|crew_members|spray_\w+|players)\b/);
+    expect(details).not.toMatch(/SCAN (w|k|p|s|pl|sp|h|r|fo|cm|cv|follows|blocks|crew_members|spray_\w+|players)\b/);
   });
 
   it('refuses the signed out, a bad period and an unknown gym', async () => {

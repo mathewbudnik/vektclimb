@@ -262,6 +262,21 @@ describe('who sent it', () => {
     expect((await page('c1', me.cookie)).recentSenders.map((s) => s.name)).toEqual(['Flo']);
   });
 
+  it('names a private account to its crew and to someone who followed it before, never across a block', async () => {
+    const [me, ann, bo] = [await player('Mat'), await player('Ann'), await player('Bo')];
+    send(ann.id, { at: NOW - 5000 });
+    f.db.exec(`insert into follows (follower_id, followee_id, created_at) values ('${me.id}', '${ann.id}', 0);
+      update players set private_account = 1 where id = '${ann.id}';
+      insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Crew', 'ABC', '${bo.id}', 0);
+      insert into crew_members (crew_id, user_id, joined_at) values ('cr1', '${bo.id}', 0), ('cr1', '${ann.id}', 0)`);
+    const stranger = await player('Cy');
+    expect((await senders(me.cookie)).people.map((p) => p.name)).toEqual(['Ann']);
+    expect((await senders(bo.cookie)).people.map((p) => p.name)).toEqual(['Ann']);
+    expect((await senders(stranger.cookie)).people).toEqual([]);
+    f.db.exec(`insert into blocks (blocker_id, blocked_id, created_at) values ('${ann.id}', '${me.id}', 0)`);
+    expect((await senders(me.cookie)).people).toEqual([]);
+  });
+
   it('a private account still sees its own send', async () => {
     const me = await player('Mat');
     f.db.exec(`update players set private_account = 1 where id = '${me.id}'`);

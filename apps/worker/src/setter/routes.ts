@@ -31,9 +31,17 @@ import { gymMenuRoutes } from './gymMenu';
 import { contactsRoutes } from './contacts';
 import { autoReportsRoutes } from './autoReports';
 import { plasticSendRoutes } from './plasticSend';
+import { forgetGymMaps } from '../gymMapCache';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
 
+// A publish changes the climber map: the setter sees it at once in this data centre. That is a set, a day, a job or
+// one climb (`/publish`), a new set put up at once (`/walls/:id/sets`, setNow) and an older set put back (`/live-set`).
+const PUBLISHES = /\/publish$|\/live-set$|\/walls\/[^/]+\/sets$/;
+setterRoutes.use('*', async (c, next) => {
+  await next();
+  if (c.req.method === 'POST' && PUBLISHES.test(c.req.path) && c.res.ok) await forgetGymMaps(c.env);
+});
 setterRoutes.route('/', staffRoutes);
 setterRoutes.route('/', gymRoutes);
 setterRoutes.route('/', floorRoutes);

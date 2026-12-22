@@ -131,6 +131,9 @@ describe('suggestions', () => {
     send(c.id, NOW - 20 * DAY); // not this week
     send(c.id, NOW - 20 * DAY + HOUR);
     expect((await feed(a)).suggestions?.map((p) => p.userId)).toEqual([b.id, c.id]);
+    // A private account takes new followers from its crew only, so it is never suggested.
+    f.db.exec(`update players set private_account = 1 where id = '${b.id}'`);
+    expect((await feed(a)).suggestions?.map((p) => p.userId)).toEqual([c.id]);
   });
 
   it('leaves out followed, crew and blocked climbers; a following with posts gets no suggestions', async () => {

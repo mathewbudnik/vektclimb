@@ -162,26 +162,49 @@ describe('climber route: private account (Review Focus 1)', () => {
   };
   const keys = ['climbing', 'followable', 'following', 'follows', 'name', 'own', 'privateAccount', 'up', 'userId'];
 
-  it('others get the name and the follow state only', async () => {
+  it('a stranger gets the name only, and may not follow', async () => {
     const { a, b } = await seedPrivate();
     const res = await raw(a, b.id);
     expect(res.status).toBe(200);
     const text = await res.text();
     const body = JSON.parse(text) as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual(keys);
-    expect(body).toMatchObject({ name: 'Bo', own: false, privateAccount: true, followable: true, following: false, climbing: null, up: [], follows: null });
+    expect(body).toMatchObject({ name: 'Bo', own: false, privateAccount: true, followable: false, following: false, climbing: null, up: [], follows: null });
     for (const m of MARKERS) expect(text.replaceAll(b.id, '')).not.toContain(m); // the random id can spell one by chance
+    expect((await call('POST', `/api/follows/${b.id}`, undefined, a.cookie)).status).toBe(404);
+    expect(f.db.prepare('select count(*) as n from follows').get()).toEqual({ n: 0 });
   });
 
-  it('the same after A follows B, and for a crewmate', async () => {
-    const { a, b } = await seedPrivate();
+  it('someone who followed before it went private still sees the whole page', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(b.id, NOW - HOUR, { label: 'V9', grade: 9 });
     await follow(a, b);
+    expect((await call('POST', '/api/me/privacy', { privateAccount: true }, b.cookie)).status).toBe(200);
+    expect(f.db.prepare('select count(*) as n from follows').get()).toEqual({ n: 1 }); // going private keeps the follows
+    expect(await page(a, b)).toMatchObject({ privateAccount: true, following: true, followable: false, follows: { followers: 1, following: 0 } });
+    expect((await page(a, b)).climbing.hardest).toBe(9);
+    // Unfollowing gives it up, and the follow can't be made again.
+    expect((await call('DELETE', `/api/follows/${b.id}`, undefined, a.cookie)).status).toBe(200);
+    expect(await page(a, b)).toMatchObject({ climbing: null, follows: null });
+    expect((await call('POST', `/api/follows/${b.id}`, undefined, a.cookie)).status).toBe(404);
+  });
+
+  it('a crewmate sees the whole page and may follow', async () => {
+    const { a, b } = await seedPrivate();
     crew(a, b);
-    const res = await raw(a, b.id);
-    const text = await res.text();
-    expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(keys);
-    expect(JSON.parse(text)).toMatchObject({ following: true, climbing: null, up: [], follows: null });
-    for (const m of MARKERS) expect(text.replaceAll(b.id, '')).not.toContain(m); // the random id can spell one by chance
+    expect(await page(a, b)).toMatchObject({ privateAccount: true, followable: true });
+    expect((await page(a, b)).climbing.hardest).toBe(9);
+    await follow(a, b);
+  });
+
+  it('a block wins over a follow', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    await follow(a, b);
+    f.db.exec(`update players set private_account = 1 where id = '${b.id}'`);
+    block(b, a);
+    expect(await status(a, b.id)).toBe(404);
   });
 
   it('the owner still sees their climbing; switching it off brings it back for others', async () => {
@@ -413,11 +436,15 @@ describe('followers and following', () => {
     expect((await page(me, ann)).follows).toEqual({ followers: 1, following: 0 });
   });
 
-  it('404s for a private account, a block and an unknown climber; open to the owner', async () => {
-    const [me, ann] = [await player('Mat'), await player('Ann')];
+  it('404s for a private account, a block and an unknown climber; open to the owner, a follower and a crewmate', async () => {
+    const [me, ann, bo, cy] = [await player('Mat'), await player('Ann'), await player('Bo'), await player('Cy')];
+    await follow(bo, ann);
     f.db.exec(`update players set private_account = 1 where id = '${ann.id}'`);
     expect((await list(me, ann.id, 'followers')).status).toBe(404);
     expect((await list(ann, ann.id, 'followers')).status).toBe(200);
+    expect((await list(bo, ann.id, 'followers')).names).toEqual(['Bo']);
+    crew(cy, ann);
+    expect((await list(cy, ann.id, 'followers')).names).toEqual(['Bo']);
     f.db.exec(`update players set private_account = 0 where id = '${ann.id}'`);
     block(ann, me);
     expect((await list(me, ann.id, 'following')).status).toBe(404);
