@@ -21,7 +21,7 @@ export const PRIVACY: LegalDoc = {
         'Your location, if you allow it: when you check in, mark a climb or log a send, VEKT asks your phone where it is, to confirm you are at the gym. That position (latitude, longitude and how accurate it was) is saved with the send. It is removed when you delete the send or your account.',
         'Your safety choices: who you blocked, what you reported, and your privacy setting.',
         'Notifications: if you turn push on, the address your browser or phone gives us to send pushes, plus your push settings.',
-        'Error reports: if the app breaks, it sends us the error message, the screen it happened on and the app version, so we can fix it. No climbs, names or anything you typed.',
+        'Error reports: if the app breaks, it sends us the error message, where in our code it happened, the screen you were on and whether you were on the website or the phone app, so we can fix it. No climbs, names or anything you typed.',
         'Your agreement to these terms: which version you agreed to and when.',
       ],
     },
