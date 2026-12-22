@@ -7,7 +7,6 @@ import { defaultInk } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useAccent, ACCENTS } from '../../design/accent';
 import { GlassSheet, SheetRow, SheetRows, type Detent } from '../../design/sheetKit';
 import { useGym } from '../../gym/GymContext';
 import { useGameOn } from '../../gym/useGameOn';
@@ -22,7 +21,7 @@ import { onboardingHref } from '../../screens/Onboarding';
 import { useMe } from '../../session';
 import { BodyPage, bodySummary, DeletePage, NamePage } from '../../settings/AccountPages';
 import { useAccountEmail, useSavedSwitch } from '../../settings/hooks';
-import { AccentPage, InkPage, inkHex, inkName, PETAL_SIDES, PetalPage, Swatch } from '../../settings/MapPages';
+import { InkPage, inkHex, inkName, PETAL_SIDES, PetalPage, Swatch } from '../../settings/MapPages';
 import { NotificationsPage, pushSummary } from '../../settings/NotificationsPage';
 import { BlockedPage, DataPage, FollowingPage, HealthPage } from '../../settings/PrivacyPages';
 import { FactRow, FillButton, GroupLabel, GroupNote, LinkRow, PageText, SwitchRow } from '../../settings/rows';
@@ -37,7 +36,6 @@ export type SettingsPageId =
   | 'delete'
   | 'ink'
   | 'petal'
-  | 'accent'
   | 'notifications'
   | 'blocked'
   | 'following'
@@ -53,7 +51,6 @@ export const SETTINGS_TITLE: Record<SettingsPageId, string> = {
   delete: 'Delete account',
   ink: 'Your ink',
   petal: 'Log menu side',
-  accent: 'Accent color',
   notifications: 'Notifications',
   blocked: 'Blocked climbers',
   following: 'Following',
@@ -116,7 +113,6 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   else if (page === 'delete') body = <DeletePage onDeleted={onClose} />;
   else if (page === 'ink') body = <InkPage current={profile!.ink ?? defaultInk(profile!.id)} />;
   else if (page === 'petal') body = <PetalPage />;
-  else if (page === 'accent') body = <AccentPage />;
   else if (page === 'notifications') body = <NotificationsPage prefs={profile!.push} />;
   else if (page === 'blocked') body = <BlockedPage />;
   else if (page === 'following') body = <FollowingPage />;
@@ -268,14 +264,12 @@ function MapGroup({ open }: { open: (p: SettingsPageId) => void }) {
   const gameOn = useGameOn();
   const { info } = useGym();
   const [side] = usePetalSide();
-  const [accent] = useAccent();
   return (
     <>
       <GroupLabel>Map</GroupLabel>
       <SheetRows>
         <FactRow title="Territory" value={`${gameOn ? 'On' : 'Off'} at ${info.name}`} data="territory" />
         <SheetRow title="Log menu side" value={PETAL_SIDES.find((p) => p.side === side)?.short} onTap={() => open('petal')} data="petal-side" />
-        <SheetRow title="Accent color (beta)" value={ACCENTS.find((a) => a.accent === accent)?.label} onTap={() => open('accent')} data="accent" />
       </SheetRows>
       <GroupNote>Each gym turns territory on or off for everyone who climbs there.</GroupNote>
     </>
