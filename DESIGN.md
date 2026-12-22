@@ -61,6 +61,7 @@ The one look every screen is built to, climber and setter, signed in and signed 
 
 **Buttons**
 - Three steps: main action 48 px (16 px text), ordinary button 44 px, chip 40 px. A way to another list is words and a chevron, no capsule.
+- The main action is the 48 px pink fill, as wide as its words unless the screen makes it full width. It never stacks above a second button: Save sits beside Cancel.
 - Shapes: round (44 px, icon only) or pill (`rounded-full`, text). No other radius on a button. No cut corners.
 - The filled action is `.vekt-glass-fill` / `.vekt-cta` shape. Everything else is glass. The exceptions are written under Colours.
 - A screen that draws its own button is a bug. Use the kit.
