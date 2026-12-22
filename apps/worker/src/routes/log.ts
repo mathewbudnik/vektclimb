@@ -484,14 +484,15 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     );
     // 6. Fresh-set bar (spec §5.5: every send on the wall from anyone fills it), saved with the sends so it is never
     // lost or counted twice. New, non-repeat sends that count for territory (verified, in hours; held ones count)
-    // advance it, read back from the rows just written: one the INSERT filed as a repeat after all doesn't.
+    // advance it, read back from the rows just written (by id, not the set's every send): one the INSERT filed as a
+    // repeat after all doesn't.
     if (ledger.length > 0) {
       statements.push(
         db
           .prepare(
             `UPDATE sets SET fresh_progress = fresh_progress + (
-               SELECT count(*) FROM ascents a WHERE a.set_id = sets.id AND a.id IN (SELECT value FROM json_each(?1))
-                 AND a.is_repeat = 0 AND a.counts_for_territory = 1)
+               SELECT count(*) FROM json_each(?1) j CROSS JOIN ascents a ON a.id = j.value
+               WHERE a.set_id = sets.id AND a.is_repeat = 0 AND a.counts_for_territory = 1)
              WHERE status = 'fresh' AND ended_at IS NULL AND id IN (SELECT set_id FROM ascents WHERE id IN (SELECT value FROM json_each(?1)))`,
           )
           .bind(JSON.stringify(ledger.map((l) => l.id))),

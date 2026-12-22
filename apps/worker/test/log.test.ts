@@ -1366,6 +1366,7 @@ describe('logging a send: the same answer from fewer reads (D37b)', () => {
   it('signed out is still 401', async () => {
     const r = await logAs({}, batch());
     expect(r.status).toBe(401);
+    expect(r.body).toEqual({ error: 'unauthorized' });
   });
 
   it('reads the tries of every first send in one query', async () => {
