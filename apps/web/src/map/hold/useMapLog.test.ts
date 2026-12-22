@@ -191,6 +191,16 @@ describe('createMapLog: sends', () => {
     expect(state.localSent.has('c1')).toBe(false); // the server list now says sent, and is the truth from here
   });
 
+  it('forgets the ticks made on this phone when another player (or nobody) is signed in', async () => {
+    const { ml } = make();
+    ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    await resolveNext();
+    expect(state.localSent.has('c1')).toBe(true);
+    ml.forgetLocal();
+    expect(state.localSent.size).toBe(0);
+  });
+
   it('a failed post puts the chip back and shows failed', async () => {
     const { deps, ml } = make();
     ml.logSend(climb, false);

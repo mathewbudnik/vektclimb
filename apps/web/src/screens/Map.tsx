@@ -497,9 +497,11 @@ export function MapScreen() {
   }, []);
   const lastOverlay = useRef<MapOverlay | null>(null);
   const sentOnMap = useMemo(() => {
+    // Signed out, an off query still hands back the last player's list: their marks are not drawn for nobody.
+    if (!signedIn) return undefined;
     if (mapLog.localSent.size === 0) return sentOrQueued;
     return sentOrQueued ? new Set([...sentOrQueued, ...mapLog.localSent]) : mapLog.localSent;
-  }, [sentOrQueued, mapLog.localSent]);
+  }, [signedIn, sentOrQueued, mapLog.localSent]);
   const dockRows = layerRows(Boolean(me.data), gameOn, mapLayers, sentOnMap?.size ?? 0);
   // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
   const [storedFilter, setFilter] = useClimbFilter(slug);

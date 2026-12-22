@@ -286,6 +286,13 @@ export function createMapLog(deps: MapLogDeps) {
      * here and a send deleted later (Sessions) reads unsent again. Not the queued sends: a queue entry clears before the
      * list refetches, and the mark would read unsent in between.
      */
+    /** Another player, or nobody: the ticks made on this phone were the last player's. */
+    forgetLocal() {
+      if (localSent.size === 0) return;
+      localSent = new Set();
+      publish();
+    },
+
     confirm(ids: ReadonlySet<string> | undefined) {
       if (!ids) return;
       const before = localSent;
@@ -401,6 +408,13 @@ export function useMapLog(opts: {
       c.dispose();
     };
   }, [c]);
+
+  // A change of player (sign-out, another sign-in): the last player's ticks leave the map.
+  const lastUser = useRef(opts.userId);
+  useEffect(() => {
+    if (lastUser.current !== null && lastUser.current !== opts.userId) c.forgetLocal();
+    lastUser.current = opts.userId;
+  }, [c, opts.userId]);
 
   // After revive, so a remount's first check can publish.
   useEffect(() => {

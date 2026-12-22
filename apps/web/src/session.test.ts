@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const { releasePush } = vi.hoisted(() => ({ releasePush: vi.fn() }));
 vi.mock('./push/usePush', () => ({ releasePush }));
 vi.mock('./gym/GymContext', () => ({ useGym: () => ({ slug: 'sst' }) }));
+vi.mock('@vekt/shared', async (orig) => ({ ...(await orig<typeof import('@vekt/shared')>()), MeSchema: { parse: (b: unknown) => b } }));
 
-import { signOut } from './session';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { fetchMe, signOut } from './session';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -26,5 +28,30 @@ describe('signOut', () => {
     vi.stubGlobal('fetch', fetch);
     await signOut();
     expect(fetch).toHaveBeenCalledWith('/api/auth/sign-out', expect.anything());
+  });
+});
+
+describe('a change of player', () => {
+  it('drops the last player\'s data, even where the map still watches it, and keeps the gym', async () => {
+    const qc = new QueryClient();
+    const answer = (status: number, body: unknown = {}) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })));
+    answer(200, { id: 'a' });
+    await fetchMe('sst', qc);
+    qc.setQueryData(['sent', 'sst'], new Set(['c1']));
+    qc.setQueryData(['profile'], { name: 'A' });
+    qc.setQueryData(['gym', 'sst'], { walls: [] });
+    // The map's sent marks: signed out, the query is off, and an off query still hands back what the cache holds.
+    const sent = new QueryObserver(qc, { queryKey: ['sent', 'sst'], enabled: false });
+    const stop = sent.subscribe(() => {});
+    answer(200, { id: 'a' });
+    await fetchMe('sst', qc);
+    expect(sent.getCurrentResult().data).toEqual(new Set(['c1']));
+
+    answer(401);
+    await fetchMe('sst', qc);
+    expect(sent.getCurrentResult().data).toBeUndefined();
+    expect(qc.getQueryData(['profile'])).toBeUndefined();
+    expect(qc.getQueryData(['gym', 'sst'])).toEqual({ walls: [] });
+    stop();
   });
 });
