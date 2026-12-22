@@ -207,6 +207,7 @@ climbRoutes.post('/climbs/tag', async (c) => {
 
 climbRoutes.get('/climbs/:id', async (c) => {
   c.header('Cache-Control', 'private, no-store');
+  await sessionEmail(c);
   const row = await climbWithGym(c.env.DB, c.req.param('id'));
   if (!row) return fail(c, 404, 'climb_not_found');
   await requireStaff(c, row.gym_id);
@@ -215,6 +216,7 @@ climbRoutes.get('/climbs/:id', async (c) => {
 
 climbRoutes.get('/climbs/:id/walls', async (c) => {
   c.header('Cache-Control', 'private, no-store');
+  await sessionEmail(c);
   const row = await climbWithGym(c.env.DB, c.req.param('id'));
   if (!row) return fail(c, 404, 'climb_not_found');
   await requireStaff(c, row.gym_id);
@@ -224,6 +226,7 @@ climbRoutes.get('/climbs/:id/walls', async (c) => {
 
 climbRoutes.put('/climbs/:id', async (c) => {
   const db = c.env.DB;
+  await sessionEmail(c);
   const id = c.req.param('id');
   const row = await climbWithGym(db, id);
   if (!row) return fail(c, 404, 'climb_not_found');

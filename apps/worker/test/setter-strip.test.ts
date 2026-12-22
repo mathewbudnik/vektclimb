@@ -60,6 +60,19 @@ describe('strip', () => {
   });
 });
 
+describe('signed out', () => {
+  it('is told to sign in before anything about the ids', async () => {
+    const made = crypto.randomUUID();
+    expect((await f.call('POST', '/api/setter/climbs/strip', { ids: [made] })).status).toBe(401);
+    expect((await f.call('POST', '/api/setter/climbs/strip', { setId: made, tags: ['holds-crimp'] })).status).toBe(401);
+    expect((await f.call('DELETE', `/api/setter/climbs/${made}`)).status).toBe(401);
+    expect((await f.call('GET', `/api/setter/climbs/${made}`)).status).toBe(401);
+    expect((await f.call('GET', `/api/setter/climbs/${made}/walls`)).status).toBe(401);
+    expect((await f.call('PUT', `/api/setter/climbs/${made}`, {})).status).toBe(401);
+    expect((await f.call('POST', `/api/setter/climbs/${made}/publish`, {})).status).toBe(401);
+  });
+});
+
 describe('delete', () => {
   it('removes the climb from the set and the map', async () => {
     const w = await wall();

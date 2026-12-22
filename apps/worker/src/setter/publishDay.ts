@@ -4,7 +4,7 @@
 import { Hono } from 'hono';
 import { DayStringSchema, gradeLabelOf, pieceName, problemsText, type DayReady, type GymSlug, type PublishDayResult, type PublishProblem, type ReadyRow } from '@vekt/shared';
 import type { Env } from '../index';
-import { fail, gymOf, requireStaff, type GymRef } from './access';
+import { fail, gymOf, requireStaff, sessionEmail, type GymRef } from './access';
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { localDay } from './assignment';
 import { climbWithGym } from './climbs';
@@ -179,6 +179,7 @@ publishDayRoutes.post('/gyms/:slug/day/:date/publish', async (c) => {
 // Publish one climb later: the forgotten climb, once it is fixed. Its holder or a head setter; its set must be up.
 publishDayRoutes.post('/climbs/:id/publish', async (c) => {
   const db = c.env.DB;
+  await sessionEmail(c);
   const id = c.req.param('id');
   const row = await climbWithGym(db, id);
   if (!row) return fail(c, 404, 'climb_not_found');

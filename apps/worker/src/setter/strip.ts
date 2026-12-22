@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { StripSchema } from '@vekt/shared';
 import type { Env } from '../index';
 import { endSetAndBank } from '../sets/lifecycle';
-import { body, fail, requireStaff, type Staff } from './access';
+import { body, fail, requireStaff, sessionEmail, type Staff } from './access';
 import { dropDeletedClimbMedia } from './media';
 import { requireVektRun } from './sets';
 import { staffName } from './staff';
@@ -65,6 +65,7 @@ export async function takeDown(env: Env, targets: Target[], column: 'stripped_at
 
 stripRoutes.post('/climbs/strip', async (c) => {
   const db = c.env.DB;
+  await sessionEmail(c); // signed out is 401 before anything is said about the ids
   const b = await body(c, StripSchema);
   let rows: Target[];
   if ('ids' in b) {
@@ -102,6 +103,7 @@ stripRoutes.post('/climbs/strip', async (c) => {
 
 stripRoutes.delete('/climbs/:id', async (c) => {
   const db = c.env.DB;
+  await sessionEmail(c);
   const row = await db
     .prepare(`SELECT ${TARGET_COLS} FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id WHERE sc.id = ? AND sc.deleted_at IS NULL`)
     .bind(c.req.param('id'))
