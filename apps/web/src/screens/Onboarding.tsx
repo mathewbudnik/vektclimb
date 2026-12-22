@@ -760,7 +760,7 @@ function CloseButton({ back }: { back: string }) {
     <div className="absolute top-[max(env(safe-area-inset-top),10px)] right-4">
       <PosterGlassLink className="size-11">
         {back === '/' ? (
-          <Link to="/" aria-label="Close" className={look}>
+          <Link to="/" replace aria-label="Close" className={look}>
             {icon}
           </Link>
         ) : (

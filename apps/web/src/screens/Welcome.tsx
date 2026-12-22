@@ -174,12 +174,12 @@ export function WelcomeScreen() {
         {mapFirst ? (
           // A tertiary action: a quiet glass pill, smaller than the two above; 46 px with the glass's 1 px rim, so the link is 44.
           <PosterGlassLink className="mt-2.5 h-[46px] self-center">
-            <Link to="/" data-welcome-skip className={`flex size-full items-center justify-center rounded-full px-5 text-[15px] font-medium whitespace-nowrap ${focus}`}>
+            <Link to="/" replace data-welcome-skip className={`flex size-full items-center justify-center rounded-full px-5 text-[15px] font-medium whitespace-nowrap ${focus}`}>
               Look at the map first
             </Link>
           </PosterGlassLink>
         ) : (
-          <Link to="/" data-welcome-skip className="vekt-press mt-2 flex min-h-11 items-center justify-center self-center px-4 text-[15px] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">
+          <Link to="/" replace data-welcome-skip className="vekt-press mt-2 flex min-h-11 items-center justify-center self-center px-4 text-[15px] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">
             Look at the map first
           </Link>
         )}
