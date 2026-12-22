@@ -163,7 +163,7 @@ function Picker({ slug, gym, grades, floor, first }: { slug: string; gym: GymPay
         className="h-full"
       />
       {open && (
-        <div data-sheets className="absolute inset-0 z-20 flex flex-col items-center gap-5 overflow-y-auto bg-[#121214] px-4 pt-20 pb-56">
+        <div data-sheets className="absolute inset-0 z-20 flex flex-col items-center gap-5 overflow-y-auto bg-bg px-4 pt-20 pb-56">
           <p className="text-[14px] text-fg-muted">Tap a tag to leave it out</p>
           {pages(mine, per).map((page, i) => (
             <Scaled key={i} width={Math.min(width - 32, 640)}>

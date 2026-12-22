@@ -1149,7 +1149,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
       </div>
       {zoneWall && view !== 'map' && (
         // The wall page's tabs for the open zone, over the dimmed map, clear of the chips and of the stack.
-        <div data-view-panel={view} className="absolute inset-x-0 top-0 bottom-0 z-[15] overflow-y-auto bg-[#121214]/85 pr-[52px] pb-4 pl-0 backdrop-blur-md lg:pr-[80px] lg:pl-8" style={{ paddingTop: top + UNDER_CHIPS }}>
+        <div data-view-panel={view} className="absolute inset-x-0 top-0 bottom-0 z-[15] overflow-y-auto bg-bg/85 pr-[52px] pb-4 pl-0 backdrop-blur-md lg:pr-[80px] lg:pl-8" style={{ paddingTop: top + UNDER_CHIPS }}>
           {view === 'wall' && <WallTab slug={slug} wallId={zoneWall.id} climbs={viewClimbs} colors={day.colors} kind={kind} />}
           {view === 'setters' && <SettersView cards={setterCards(viewClimbs, new Map(Object.entries(day.names)), day.colors)} kind={kind} />}
           {view === 'tags' && <TagsView counts={tagCounts(viewClimbs, gymTags)} group={tagGroup} onGroup={setTagGroup} />}

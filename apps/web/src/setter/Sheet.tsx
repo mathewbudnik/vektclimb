@@ -175,7 +175,7 @@ export function Sheet({ label, onClose, children, footer, header: pageHead, onRe
                 <div ref={content} className={pages ? '' : 'flex flex-col gap-3 px-5 pt-2 pb-6'}>{rest}</div>
               </FootContext.Provider>
               {/* Pulled down part way, a sheet of pages keeps its button on the screen. */}
-              <div ref={footRef} data-sheet-foot style={pages && detent !== 'full' ? { bottom: detentOffset(detent, window.innerHeight) - 40 } : undefined} className="sticky -bottom-10 mt-auto border-t border-white/[0.08] bg-[#1C1C21] px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] empty:hidden">{footer}</div>
+              <div ref={footRef} data-sheet-foot style={pages && detent !== 'full' ? { bottom: detentOffset(detent, window.innerHeight) - 40 } : undefined} className="sticky -bottom-10 mt-auto border-t border-white/[0.08] bg-[var(--gk-sheet-fill)] px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] empty:hidden">{footer}</div>
             </div>
           </GlassSheet>
         )}
