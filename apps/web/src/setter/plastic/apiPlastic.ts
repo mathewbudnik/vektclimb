@@ -44,8 +44,8 @@ export const usePlasticPreview = (slug: string, date: string) =>
 export const sendPlasticWall = async (slug: string, date: string, wallId: string, body: PlasticSendBody): Promise<PlasticSendResult> =>
   PlasticSendResultSchema.parse(await plasticCall('POST', `/gyms/${slug}/day/${date}/plastic/${wallId}`, body));
 
-/** What a refusal means, in words for the owner. */
-export function refusalText(e: unknown): string {
+/** What a refusal means, in words for the owner. `other`: the words for a failure with no code the server named. */
+export function refusalText(e: unknown, other = 'That didn’t go through. Try again.'): string {
   const code = e instanceof PlasticSendError ? e.code : '';
   const detail = e instanceof PlasticSendError ? e.detail : null;
   switch (code) {
@@ -73,6 +73,10 @@ export function refusalText(e: unknown): string {
     case 'send_stopped':
       return `Plastic stopped the send${detail ? `: ${detail}` : ''}. Open this page again to see what got there.`;
     default:
-      return 'That didn’t go through. Try again.';
+      return other;
   }
 }
+
+/** What a failed send means. A refusal the server named says why; anything else (no connection, a server error, an answer that
+ *  can't be read) may have got partway to Plastic, so it says to look rather than to try again. */
+export const sendFailureText = (e: unknown): string => refusalText(e, refusalText(new PlasticSendError('send_stopped', null)));
