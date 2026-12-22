@@ -198,7 +198,7 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
   isServedAuthRoute(c.req.method, c.req.path) ? authHandler(c) : c.json({ error: 'not_found' }, 404),
 );
 
-// Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily), lock scouted climbs
+// Every 10 minutes: roll each gym's league week (idempotent; signed-in league reads also roll it lazily), lock scouted climbs
 // that timed out, then purge accounts deleted more than 30 days ago.
 // A second trigger (SYNC_CRON) reads Plastic for set changes, apart from the rest so neither can hold the other up.
 const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) => {
