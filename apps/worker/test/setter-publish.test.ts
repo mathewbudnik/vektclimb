@@ -123,6 +123,20 @@ describe('reset', () => {
     expect(f.db.prepare('select date_set from setter_climbs where set_id = ?').all(s.id)).toEqual([{ date_set: NOW }]);
   });
 
+  it('setNow leaves nothing behind when its climbs fail to save, or when another publish of the wall is going up', async () => {
+    const sets = () => f.db.prepare("select status from setter_sets where wall_id = 'w1' order by status").all();
+    f.db.exec("create trigger cut before insert on setter_climbs begin select raise(abort, 'cut off'); end");
+    expect((await reset(true, { '3': 2 })).status).toBe(500);
+    f.db.exec('drop trigger cut');
+    expect(sets()).toEqual([{ status: 'current' }]);
+    // a set of this wall stamped as going up a moment ago (a publish still running)
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at, published_at) values ('busy', 'sst', 'w1', 'B', ${NOW}, 'past', ${NOW}, ${Date.now()})`);
+    const res = await reset(true, { '3': 2 });
+    expect([res.status, await res.json()]).toEqual([409, { error: 'not_pending' }]);
+    expect(sets()).toEqual([{ status: 'current' }, { status: 'past' }]);
+    expect(f.db.prepare("select count(*) as n from setter_climbs where set_id not in (select id from setter_sets)").get()).toEqual({ n: 0 });
+  });
+
   it('setNow refuses an empty set and climbs with no grade, and leaves nothing behind', async () => {
     const empty = await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Empty', setDate: NOW, distribution: [], setNow: true }, cookie);
     expect([empty.status, await empty.json()]).toEqual([409, { error: 'nothing_to_put_up' }]);
