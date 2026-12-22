@@ -78,7 +78,7 @@ The one look every screen is built to, climber and setter, signed in and signed 
 - One section head: 17 / 600 (`sectionTitle` in `setter/fields.tsx`; 20 / 800 until 2026-12-22).
 - A page title sits at the left beside Back, in `.type-title`, once (the spray screens since 2026-12-22).
 - One Try again: an ordinary 44 px glass pill as wide as its words, under the line that says what failed (`design/TryAgain.tsx`), on the map, the inbox, You and the feed.
-- One confirm: `design/confirm.tsx` (D16). A question line over two 50 px glass tiles, Yes first. The answer that takes something away is red; otherwise Yes is the pink fill; with one answer it is one wide tile. `ask()` answers with a promise and can be called from anywhere; the one `ConfirmHost`, drawn by the app shell for climber and setter alike, shows it over everything. No browser confirm or alert boxes. The setting day board's own question bar stays as it is.
+- One confirm: `design/confirm.tsx` (D16). A question line over two 50 px glass tiles, Yes first. The answer that takes something away is red, `--ink-vermilion-text`, the same red as the climb sheet's delete; otherwise Yes is the pink fill; with one answer it is one wide tile. `ask()` answers with a promise and can be called from anywhere; the one `ConfirmHost`, drawn by the app shell for climber and setter alike, shows it over everything, and focus goes back to the control that asked when it closes. No browser confirm or alert boxes. The setting day board's own question bar stays as it is.
 
 **Icons**
 - Remix Line only (`design/remixIcons.tsx`, `RemixIcon`). Remix Fill only for the active tab. Game marks stay `VektGlyph`. No emoji, no other icon set, no hand-drawn SVG panels.

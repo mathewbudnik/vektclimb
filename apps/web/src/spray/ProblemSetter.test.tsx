@@ -199,7 +199,7 @@ describe('ProblemSetterView holds step', () => {
       const h = html({ wallId: 'w1', useGuard: () => ({ blocked: true, proceed: noop, stay: noop }) });
       const ask = h.match(/<div role="alert" data-ask="leave".*?<\/div><\/div><\/div>/)?.[0] ?? '';
       expect(ask).toContain('data-glass-confirm');
-      expect(ask).toMatch(/data-control="confirm-yes"[^>]*aria-label="Leave"[^>]*style="color:var\(--red\)"[^>]*>Leave</);
+      expect(ask).toMatch(/data-control="confirm-yes"[^>]*aria-label="Leave"[^>]*style="color:var\(--ink-vermilion-text\)"[^>]*>Leave</);
       expect(ask).toMatch(/data-control="confirm-no"[^>]*aria-label="Stay"[^>]*>Stay</);
     } finally {
       flags.mapFirst = false;

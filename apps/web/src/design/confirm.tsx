@@ -9,8 +9,8 @@ import { createPortal } from 'react-dom';
 import { GlassTile } from './sheetKit';
 
 const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
-/** Inline: the kit's glass sets its own text colour over utility classes (glass.css is unlayered). */
-const RED = { color: 'var(--red)' };
+/** Inline: the kit's glass sets its own text colour over utility classes (glass.css is unlayered). The climb sheet's delete red (climbsheet/forms.tsx RED), so the app has one red. */
+const RED = { color: 'var(--ink-vermilion-text)' };
 
 /**
  * A question answered in glass: the climb sheet's delete step (climbsheet/pages.tsx DeleteStep), two kit tiles side by
@@ -47,6 +47,8 @@ export type AskOptions = {
 type Open = AskOptions & { text: string; resolve: (yes: boolean) => void };
 
 let open: Open | null = null;
+/** The control that asked, focused again when the question closes. A newer question keeps the first one's. */
+let opener: HTMLElement | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (l: () => void) => {
@@ -59,7 +61,8 @@ export const openAsk = (): Readonly<Open> | null => open;
 
 /** Ask `text`; true once Yes is tapped, false on No, Escape, a tap outside, or a newer question. */
 export function ask(text: string, options: AskOptions): Promise<boolean> {
-  open?.resolve(false);
+  if (open) open.resolve(false);
+  else if (typeof document !== 'undefined') opener = (document.activeElement as HTMLElement | null) ?? null;
   return new Promise<boolean>((resolve) => {
     open = { ...options, text, resolve };
     emit();
@@ -72,6 +75,10 @@ export function answerAsk(yes: boolean): void {
   if (!a) return;
   open = null;
   emit();
+  // Back to the control that asked, if the answer left it on the page.
+  const back = opener;
+  opener = null;
+  if (back?.isConnected) back.focus({ preventScroll: true });
   a.resolve(yes);
 }
 
