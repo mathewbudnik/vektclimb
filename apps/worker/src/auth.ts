@@ -61,7 +61,7 @@ const DISABLED_PATHS = [
 /** The environments that are not the live site, by name: a mistyped value is none of them, so it turns the test logins off. */
 const isTestEnv = (env: Env, ...names: string[]) => names.includes(env.ENVIRONMENT);
 /** No AUTH_URL (tests, wrangler dev) or one on this machine: a deploy against the live site always has its public URL. */
-const authUrlIsLocal = (env: Env) => !env.AUTH_URL || ['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.AUTH_URL).hostname);
+const authUrlIsLocal = (env: Env) => !env.AUTH_URL || (h => h === 'localhost' || h.endsWith('.localhost') || h === '127.0.0.1' || h === '[::1]')(new URL(env.AUTH_URL).hostname);
 
 export const enabled = (env: Env) => ({
   google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),

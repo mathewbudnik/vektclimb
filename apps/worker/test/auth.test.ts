@@ -81,6 +81,7 @@ describe('POST /api/auth/dev', () => {
     expect(live.headers.getSetCookie()).toEqual([]);
     expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test' }, {}, { ...dev, AUTH_URL: 'http://localhost:5173' })).status).toBe(200);
     expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test' }, {}, { ...dev, AUTH_URL: 'http://127.0.0.1:8787' })).status).toBe(200);
+    expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test' }, {}, { ...dev, AUTH_URL: 'http://loop.localhost:5190' })).status).toBe(200);
   });
 
   it('a mistyped ENVIRONMENT turns the preview login and the console code off', async () => {
