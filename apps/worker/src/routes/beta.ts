@@ -121,22 +121,25 @@ betaRoutes.put('/climbs/:climbId', async (c) => {
   if ((others?.n ?? 0) + bytes > BETA_MAX_TOTAL_BYTES) return c.json({ error: 'over_quota' }, 413);
   if (!(await takeAct(db, player.id, 'beta_upload', Date.now()))) return c.json({ error: 'rate_limited' }, 429);
 
-  const previous = await db
-    .prepare('SELECT id, content_type FROM beta_clips WHERE user_id = ? AND climb_id = ?')
-    .bind(player.id, climbId)
-    .first<{ id: string; content_type: string }>();
   const id = crypto.randomUUID();
   await bucket.put(videoKey(id, BETA_CLIP_TYPES[type]), c.req.raw.body, { httpMetadata: { contentType: type } });
+  // The clip this one replaces is read in the same batch as the write, after the body arrived: an upload that overlapped
+  // and landed first is the one replaced, so its objects go too.
+  let previous: { id: string; content_type: string } | undefined;
   let written;
   try {
-    written = await db
-      .prepare(
-        `INSERT INTO beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9 WHERE ${othersBytes('?2', '?3')} + ?7 <= ?10
-         ON CONFLICT (user_id, climb_id) DO UPDATE SET id = ?1, gym_id = ?4, kind = ?5, duration_ms = ?6, bytes = ?7, content_type = ?8, has_poster = 0, created_at = ?9`,
-      )
-      .bind(id, player.id, climbId, climb.gym_id, kind, durationMs, bytes, type, Date.now(), BETA_MAX_TOTAL_BYTES)
-      .run();
+    const [before, upsert] = await db.batch([
+      db.prepare('SELECT id, content_type FROM beta_clips WHERE user_id = ? AND climb_id = ?').bind(player.id, climbId),
+      db
+        .prepare(
+          `INSERT INTO beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at)
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9 WHERE ${othersBytes('?2', '?3')} + ?7 <= ?10
+           ON CONFLICT (user_id, climb_id) DO UPDATE SET id = ?1, gym_id = ?4, kind = ?5, duration_ms = ?6, bytes = ?7, content_type = ?8, has_poster = 0, created_at = ?9`,
+        )
+        .bind(id, player.id, climbId, climb.gym_id, kind, durationMs, bytes, type, Date.now(), BETA_MAX_TOTAL_BYTES),
+    ]);
+    previous = (before!.results as { id: string; content_type: string }[])[0];
+    written = upsert!;
   } catch (err) {
     await deleteClipObjects(c.env, id, BETA_CLIP_TYPES[type]); // no row points at it
     throw err;

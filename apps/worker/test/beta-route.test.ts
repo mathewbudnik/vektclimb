@@ -184,6 +184,24 @@ describe('beta routes', () => {
     expect(rows()).toEqual([{ id: second, user_id: me.id, climb_id: 'c1', kind: 'send', duration_ms: 12000, bytes: 10, content_type: 'video/mp4', has_poster: 0 }]);
   });
 
+  it('two overlapping uploads of one clip leave only the winning video in the bucket', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    const bucket = f.env.BETA as unknown as { put: (...a: unknown[]) => Promise<unknown> };
+    const put = bucket.put.bind(bucket);
+    let overlapped = false;
+    bucket.put = async (...a: unknown[]) => {
+      if (!overlapped) {
+        overlapped = true;
+        await upload(me.cookie, 'c1'); // the second upload lands while the first one's body is still arriving
+      }
+      return put(...a);
+    };
+    const winner = await upload(me.cookie, 'c1');
+    expect(rows()).toMatchObject([{ id: winner }]);
+    expect([...f.r2.keys()]).toEqual([`beta/${winner}.mp4`]);
+  });
+
   it('poster: owner only, jpeg only, at most 300000 bytes', async () => {
     const me = await player('Mat');
     const other = await player('Lena');
