@@ -1,4 +1,8 @@
-# Runs on every pull request into main: typecheck, then unit tests.
+# PAUSED until 2027-01-01: the workflow is switched off in GitHub's settings (Actions), not in this file, so
+# nothing runs on a pull request until someone switches it back on. Until then run `npm run check` before merging:
+# it does the same typecheck, unit tests and smoke specs on your machine.
+# When it comes back on, also add the worker dry-run build and a desktop-width smoke run.
+# Once on: runs on every pull request into main: typecheck, then unit tests.
 # A red run blocks the merge once branch protection requires it.
 # e2e-smoke runs a small set of end-to-end specs at phone width. The full suite and the screenshot comparison are the next step.
 name: Checks
