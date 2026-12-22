@@ -157,14 +157,14 @@ export function GymSettingsScreen() {
   const gym = useSetterGym(slug);
   const isAdmin = gym.data?.role === 'admin';
   const settings = useGymSettings(slug, isAdmin);
-  if (gym.isPending) return <SetterShell title="Gym settings"><Note>Loading…</Note></SetterShell>;
-  if (gym.isError || !gym.data) return <SetterShell title="Gym settings"><Note>You don’t have access to this gym.</Note></SetterShell>;
+  if (gym.isPending) return <SetterShell column="lg:max-w-xl" title="Gym settings"><Note>Loading…</Note></SetterShell>;
+  if (gym.isError || !gym.data) return <SetterShell column="lg:max-w-xl" title="Gym settings"><Note>You don’t have access to this gym.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!isAdmin) return <SetterShell gym={shell} title="Gym settings"><Note>Only admins can change the gym’s settings.</Note></SetterShell>;
-  if (!settings.data) return <SetterShell gym={shell} title="Gym settings"><Note>{settings.isError ? 'The settings didn’t load. Try again.' : 'Loading…'}</Note></SetterShell>;
+  if (!isAdmin) return <SetterShell column="lg:max-w-xl" gym={shell} title="Gym settings"><Note>Only admins can change the gym’s settings.</Note></SetterShell>;
+  if (!settings.data) return <SetterShell column="lg:max-w-xl" gym={shell} title="Gym settings"><Note>{settings.isError ? 'The settings didn’t load. Try again.' : 'Loading…'}</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title="Gym settings">
+    <SetterShell column="lg:max-w-xl" gym={shell} title="Gym settings">
       <SettingsForm slug={slug} start={settings.data} />
       <WhoRuns slug={slug} name={g.name} />
     </SetterShell>

@@ -79,10 +79,10 @@ export function ExportScreen() {
   const gym = useSetterGym(slug);
   const due = useSetterDue(slug);
   const title = 'Export';
-  if (gym.isPending || due.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data || !due.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  if (gym.isPending || due.isPending) return <SetterShell column="lg:max-w-2xl" title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data || !due.data) return <SetterShell column="lg:max-w-2xl" title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   return (
-    <SetterShell gym={{ slug: gym.data.slug, name: gym.data.name, role: gym.data.role }} title={title}>
+    <SetterShell column="lg:max-w-2xl" gym={{ slug: gym.data.slug, name: gym.data.name, role: gym.data.role }} title={title}>
       <Body slug={slug} today={due.data.today} />
     </SetterShell>
   );

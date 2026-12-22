@@ -176,14 +176,14 @@ export function AutoReportsScreen() {
   const reports = useAutoReports(slug);
   const contacts = useContacts(slug);
   const title = 'Automated reports';
-  if (gym.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  if (gym.isPending) return <SetterShell column="lg:max-w-xl" title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell column="lg:max-w-xl" title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const shell = { slug: gym.data.slug, name: gym.data.name, role: gym.data.role };
-  if (gym.data.role !== 'admin') return <SetterShell gym={shell} title={title}><Note>Only admins can see the automated reports.</Note></SetterShell>;
-  if (reports.isPending || contacts.isPending) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
-  if (!reports.data || !contacts.data) return <SetterShell gym={shell} title={title}><Note>The reports didn’t load. Reload and try again.</Note></SetterShell>;
+  if (gym.data.role !== 'admin') return <SetterShell column="lg:max-w-xl" gym={shell} title={title}><Note>Only admins can see the automated reports.</Note></SetterShell>;
+  if (reports.isPending || contacts.isPending) return <SetterShell column="lg:max-w-xl" gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
+  if (!reports.data || !contacts.data) return <SetterShell column="lg:max-w-xl" gym={shell} title={title}><Note>The reports didn’t load. Reload and try again.</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title}>
+    <SetterShell column="lg:max-w-xl" gym={shell} title={title}>
       <AutoReportsView slug={slug} configs={reports.data} contacts={contacts.data}
         contactsLink={<Link to={`/setter/${slug}/contacts`} state={{ from: `/setter/${slug}/auto-reports` }} className={glassLink}>Go to Contacts</Link>} />
     </SetterShell>
