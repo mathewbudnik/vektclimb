@@ -1,6 +1,7 @@
 // The sheets the host can open (README.md has the contract). Each loads on first use and at idle once the map is up,
 // so the map's first paint does not wait for them.
 import { createElement, lazy, useState, type ComponentType } from 'react';
+import { PARKED } from '../parked';
 
 const load = {
   climb: () => import('../climbsheet/ClimbSheet'),
@@ -61,7 +62,12 @@ export const InboxSheet = inbox.Sheet;
 export const SettingsSheet = settings.Sheet;
 export const GymSheet = gym.Sheet;
 
-/** Warms every sheet's chunk; a failed fetch just means the first open loads it. */
+/** Warms the chunk of each sheet anyone can open (the feed only when it is not parked); a failed fetch just means the first open loads it. */
 export function preloadSheets(): void {
-  for (const s of [climb, zone, profile, session, feed, projects, inbox, settings, gym]) void s.warm().catch(() => {});
+  for (const s of [climb, zone, profile, settings, gym, ...(PARKED.feed ? [] : [feed])]) void s.warm().catch(() => {});
+}
+
+/** Warms the sheets only a signed-in climber opens, once someone is. */
+export function preloadSignedInSheets(): void {
+  for (const s of [session, projects, inbox]) void s.warm().catch(() => {});
 }

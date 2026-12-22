@@ -21,7 +21,7 @@ import { parseShow, type GymShow } from './spray/gymPages';
 import { SprayWallLoading } from './spray/SprayWallLoading';
 import { mapFirstOn } from './map/mapFirst';
 import { PARKED } from './parked';
-import { preloadSheets } from './mapfirst/registry';
+import { preloadSheets, preloadSignedInSheets } from './mapfirst/registry';
 import { sheetOf } from './mapfirst/routes';
 import { useMe } from './session';
 import { isSetterPath, setterRoutes } from './setter/routes';
@@ -163,6 +163,7 @@ function ProfilePrefetch() {
     return whenIdle(() => {
       prefetched.current = true;
       prefetchProfileIfSignedIn(qc, me.data);
+      if (mapFirstOn()) preloadSignedInSheets();
     });
   }, [signedIn, qc]);
   return null;

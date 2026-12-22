@@ -2,7 +2,13 @@ import { Suspense } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 
+const loaded = vi.hoisted(() => new Set<string>());
 vi.mock('./sheets/SettingsSheet', () => ({ SettingsSheet: () => <p>settings</p> }));
+vi.mock('./sheets/FeedSheet', () => (loaded.add('feed'), { FeedSheet: () => null }));
+vi.mock('./sheets/InboxSheet', () => (loaded.add('inbox'), { InboxSheet: () => null }));
+vi.mock('./sheets/ProjectsSheet', () => (loaded.add('projects'), { ProjectsSheet: () => null }));
+vi.mock('./sheets/SessionSheet', () => (loaded.add('session'), { SessionSheet: () => null }));
+vi.mock('../parked', async (orig) => ({ PARKED: { ...(await orig<typeof import('../parked')>()).PARKED, feed: true } }));
 
 // 2026-12-19: a sheet's first open sat still for a third of a second, because React.lazy waits a turn even for a loaded
 // chunk, and React holds what follows that wait back for 300 ms.
@@ -28,4 +34,15 @@ it('a sheet whose chunk failed to load loads again on the next open', async () =
   };
   draw();
   await vi.waitFor(() => expect(draw()).toBe('<p>sheet</p>'));
+});
+
+// A first visit on mobile data warms only what that visitor can open: not the parked feed, and the signed-in sheets
+// only once someone is signed in.
+it('the idle warm-up skips the parked feed, and the signed-in sheets until someone signs in', async () => {
+  const { SettingsSheet, preloadSheets, preloadSignedInSheets } = await import('./registry');
+  preloadSheets();
+  await vi.waitFor(() => expect(renderToStaticMarkup(<SettingsSheet onClose={() => {}} />)).toBe('<p>settings</p>'));
+  expect([...loaded]).toEqual([]);
+  preloadSignedInSheets();
+  await vi.waitFor(() => expect([...loaded].sort()).toEqual(['inbox', 'projects', 'session']));
 });
