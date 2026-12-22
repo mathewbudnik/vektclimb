@@ -87,6 +87,14 @@ async function readJobs(qc: QueryClient, slug: string): Promise<JobsRead> {
 }
 
 const RETRY_MS = 2500;
+/** A change that didn't go: send it again after `wait` ms, stop until the setter signs in again, or drop it. `tries`: the server's answers to it so far. */
+export function afterFail(e: unknown, tries: number): { wait: number } | 'signin' | 'drop' {
+  if (isNoConnection(e)) return { wait: RETRY_MS };
+  if (!(e instanceof SetterError)) return 'drop';
+  if (e.status === 401) return 'signin';
+  if (e.status === 429 || (e.status >= 500 && tries < 4)) return { wait: RETRY_MS };
+  return 'drop';
+}
 /** What has not been sent yet, kept on the phone so a reload with no signal loses nothing. A day-old leftover is dropped. */
 const keptKey = (slug: string) => `vekt:setting-day:${slug}`;
 const keep = (slug: string, me: string | undefined, list: Change[]) => {
@@ -150,10 +158,17 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
         setOffline(false);
         tries = 0;
       } catch (e) {
-        // No signal, or the server stumbled: the change stays first in line and goes again.
-        if (isNoConnection(e) || (e instanceof SetterError && e.status >= 500 && ++tries < 4)) {
+        if (e instanceof SetterError) tries += 1;
+        const next = afterFail(e, tries);
+        // The sign-in ran out: the changes stay on the phone (sent again once signed back in), and reading who is signed in sends the shell to sign-in.
+        if (next === 'signin') {
+          void qc.invalidateQueries({ queryKey: KEYS.me });
+          break;
+        }
+        // No signal, or the server stumbled or asked to slow down: the change stays first in line and goes again.
+        if (next !== 'drop') {
           if (isNoConnection(e)) setOffline(true);
-          await new Promise((r) => setTimeout(r, RETRY_MS));
+          await new Promise((r) => setTimeout(r, next.wait));
           continue;
         }
         tries = 0;
