@@ -8,7 +8,6 @@ import {
   LiveSetChoicesSchema,
   SetterClimbSchema,
   pieceName,
-  type AdminGymSettings,
   type AdminWall,
   type AdminWalls,
   type EditMany,
@@ -47,10 +46,15 @@ export const useGymDrawing = (slug: string, enabled = true) =>
     enabled,
   });
 
+/** The settings as the server answers them; `owner` (may this person change the name and time zone) is missing from an
+ *  older server, which reads as not the owner. */
+const GymSettingsSchema = AdminGymSettingsSchema.extend({ owner: z.boolean().optional() });
+export type GymSettings = z.infer<typeof GymSettingsSchema>;
+
 export const useGymSettings = (slug: string, enabled = true) =>
   useQuery({
     queryKey: ADMIN_KEYS.settings(slug),
-    queryFn: async (): Promise<AdminGymSettings> => AdminGymSettingsSchema.parse(await call('GET', `/gyms/${slug}/admin/settings`)),
+    queryFn: async (): Promise<GymSettings> => GymSettingsSchema.parse(await call('GET', `/gyms/${slug}/admin/settings`)),
     retry: false,
     enabled,
   });
@@ -74,7 +78,7 @@ export const createWall = async (slug: string, name: string, line: [number, numb
   z.object({ id: z.string() }).parse(await call('POST', `/gyms/${slug}/admin/walls`, { name, line }));
 /** Move, turn or redraw the line of a wall added in VEKT; its placed climbs go with it. */
 export const saveWallLine = (wallId: string, line: [number, number][]) => call('PUT', `/walls/${wallId}/line`, { line });
-export const saveGymSettings = async (slug: string, s: AdminGymSettings) => AdminGymSettingsSchema.parse(await call('PUT', `/gyms/${slug}/admin/settings`, s));
+export const saveGymSettings = async (slug: string, s: GymSettings) => GymSettingsSchema.parse(await call('PUT', `/gyms/${slug}/admin/settings`, s));
 /** Run a Plastic gym in VEKT (owner). */
 export const adoptGym = (slug: string) => call('POST', `/gyms/${slug}/adopt`, {});
 /** Hand the gym back to Plastic (owner). Refused (409 `open_jobs`) while areas are open; the error's `count` is how many. */
