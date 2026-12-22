@@ -5,7 +5,7 @@
 // held by that sheet's backdrop-filter. As the old sheet: a labelled dialog, the title takes the focus, Escape closes it,
 // and taps inside do not reach what is behind. It opens half way up, or all the way when what it holds would run past
 // the half; dragging it down to the low stop closes it.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as KeyEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { DETENT_FRACTION } from '../design/sheetDetents';
 import { GlassSheet, SheetHeadButton, type Detent } from '../design/sheetKit';
@@ -24,6 +24,25 @@ export function SpraySheet({ title, onClose, children, detent = 'half' }: Props)
   );
 }
 
+/** What Tab stops on inside a sheet. */
+const STOPS = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+/** Tab from the last stop goes to the first, and Shift+Tab from the first to the last, so focus stays in the sheet. */
+function keepTab(e: KeyEvent<HTMLElement>) {
+  const box = e.currentTarget;
+  // A sheet opened from inside this one is portalled beside it; its keys bubble here through React and are its own.
+  if (e.key !== 'Tab' || !box.contains(e.target as Node)) return;
+  const stops = [...box.querySelectorAll<HTMLElement>(STOPS)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  if (!first || !last) return e.preventDefault();
+  const at = document.activeElement;
+  // Before the first stop counts too: the sheet itself or its title, which take the focus when it opens.
+  const before = at === first || (at instanceof Node && !!(first.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_PRECEDING));
+  if (e.shiftKey && before) (e.preventDefault(), last.focus());
+  else if (!e.shiftKey && at === last) (e.preventDefault(), first.focus());
+}
+
 /** The grabber (5 px and its 6 px margin) and the kit's pb-10 under the sheet's body. The body's pt-4 leaves room for
  * the old sheets' -mt-4 (the grade sheet's chart), as the old sheet's header gap did. */
 const CHROME = 11 + 40;
@@ -34,7 +53,14 @@ function GlassModal({ title, onClose, start, children }: { title: string; onClos
   const heading = useRef<HTMLHeadingElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    // On close, focus goes back to what opened the sheet.
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    heading.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
   useEffect(() => {
     // Capture, so Escape closes this sheet and not the screen's own sheet underneath.
     const onKey = (e: KeyboardEvent) => {
@@ -62,7 +88,7 @@ function GlassModal({ title, onClose, start, children }: { title: string; onClos
   return createPortal(
     // React events bubble through portals: keep taps in here from reaching the screen behind.
     // The dialog box is the whole screen (its scrim and its sheet), so it has a size and reads as visible.
-    <div role="dialog" aria-modal="true" aria-labelledby={titleId} data-spray-sheet onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} className="fixed inset-0 z-40">
+    <div role="dialog" aria-modal="true" aria-labelledby={titleId} data-spray-sheet onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onKeyDown={keepTab} className="fixed inset-0 z-40">
       <div aria-hidden="true" data-spray-scrim onClick={onClose} className="absolute inset-0 bg-black/35" />
       <GlassSheet
         name="spray-sheet"
