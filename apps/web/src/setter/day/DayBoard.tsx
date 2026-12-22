@@ -31,11 +31,17 @@ import './day.css';
 /** The card belt: on in the builds that set VITE_BELT (live, staging, the apps), and nowhere else. */
 export const BELT = import.meta.env.VITE_BELT === '1';
 type Pt = [number, number];
-const PINK = '#FF4FA3';
-const TAKEN = '#FF5A4F';
-const SOLID = '#26262A';
-const INK = '#F2F2F3';
-const HALO = '0 0 2px #121214, 0 0 4px #121214, 0 0 4px #121214, 0 0 10px #121214, 0 0 16px #121214';
+// The board's colors are tokens (styles/tokens.css, --day-*). The hexes are for what can't read a CSS variable: the
+// brackets' SVG, the map's outline, a tag's paint.
+const PINK = 'var(--day-pink)';
+const ON_PINK = 'var(--on-day-pink)';
+const SOLID = 'var(--day-solid)';
+const INK = 'var(--day-ink)';
+const TAKEN = 'var(--taken)';
+const HALO = 'var(--day-halo)';
+const PINK_HEX = '#FF4FA3';
+const TAKEN_HEX = '#FF5A4F';
+const SOLID_HEX = '#26262A';
 /** V0 to V14: most days live in the first nine, the rest are a swipe away. */
 const GRADES = Array.from({ length: 15 }, (_, g) => g);
 const boulders = (n: number) => `${n} boulder${n === 1 ? '' : 's'}`;
@@ -679,7 +685,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       const [jid, i] = parse(id);
       const j = jobs.find((x) => x.id === jid);
       const s = j?.spots[i];
-      return j && s ? { side: { job: j.id, id: s.id, wallId: s.wallId, order: s.order, pin: s.pin }, live: j.live[s.id] ?? null, up: j.state === 'up', tag: started(s) ? { text: s.grade === null ? '' : `V${s.grade}`, hex: hexOf.get(s.colorId ?? '') ?? SOLID } : null, place: placesFor(line, j)[i]! } : null;
+      return j && s ? { side: { job: j.id, id: s.id, wallId: s.wallId, order: s.order, pin: s.pin }, live: j.live[s.id] ?? null, up: j.state === 'up', tag: started(s) ? { text: s.grade === null ? '' : `V${s.grade}`, hex: hexOf.get(s.colorId ?? '') ?? SOLID_HEX } : null, place: placesFor(line, j)[i]! } : null;
     }
     const c = line.byId.get(id);
     return c ? { side: { job: null, id: c.id, wallId: c.wallId, order: c.index, pin: c.pin }, live: c.id, up: true, tag: { text: c.grade, hex: c.hex }, place: { wallId: c.wallId, u: uOf(line, c.wallId, c.index) } } : null;
@@ -845,7 +851,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     const plates = secs.length ? layZones({ view: o.view, angle: o.angle }, o.size, secs).plates : [];
     const node = (
       <>
-        {!whole && <Brackets o={o} secs={secs} pink={PINK} red={TAKEN} />}
+        {!whole && <Brackets o={o} secs={secs} pink={PINK_HEX} red={TAKEN_HEX} />}
         <div className="pointer-events-none absolute inset-0" style={{ zIndex: 4 }}>
           <ClimbRows layout={{ runs: R.runs, rows: { ...R.rows, placed: shown.filter((m) => info.has(m.id) && m.id !== lift?.id) }, info }} at={null} selected={null} hot={null} picked={faded} />
         </div>
@@ -950,7 +956,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
 
   // ----- the bar at the foot -----
   const main = (text: string, on: () => void, pink = true) => (
-    <button type="button" data-main onClick={on} className="vekt-press h-[50px] rounded-full px-6 text-[16px] font-semibold whitespace-nowrap" style={{ background: pink ? PINK : SOLID, color: pink ? '#121214' : INK }}>
+    <button type="button" data-main onClick={on} className="vekt-press h-[50px] rounded-full px-6 text-[16px] font-semibold whitespace-nowrap" style={{ background: pink ? PINK : SOLID, color: pink ? ON_PINK : INK }}>
       {text}
     </button>
   );
@@ -1004,7 +1010,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       key: 'taken',
       node: (
         <div className="flex flex-col items-center gap-3">
-          <div data-taken role="alert" className="flex flex-col items-center rounded-[16px] px-5 py-[10px] text-center" style={{ background: TAKEN, color: '#121214' }}>
+          <div data-taken role="alert" className="flex flex-col items-center rounded-[16px] px-5 py-[10px] text-center" style={{ background: TAKEN, color: ON_PINK }}>
             <span className="text-[17px] leading-tight font-semibold">{short(heldBy(job, takenBy.i)!)} has {job.kind === 'fill' ? 'this one' : 'this section'}</span>
             {job.kind === 'strip' && <span className="mt-[2px] text-[14px] tabular-nums">{g.filter((k) => isSpotSet(job.spots[k]!)).length} of {g.length} set</span>}
           </div>
@@ -1125,7 +1131,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
         alsoLit={wall ? new Set(climber.walls.map((w) => w.id)) : undefined}
         wallFocus={near}
         onWhole={goHome}
-        outline={{ ids: new Set(job ? wallsFor(job) : wall ? [wall] : []), color: PINK }}
+        outline={{ ids: new Set(job ? wallsFor(job) : wall ? [wall] : []), color: PINK_HEX }}
         wallInset={desktop ? DESK : PHONE}
         cornerTop={12}
         compact={!desktop}

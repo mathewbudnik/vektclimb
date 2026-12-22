@@ -27,8 +27,8 @@ export function BeltInfo({ id, grade, hex, zone, setAt, onChange, onStrip, onClo
           <div className="mt-1 text-[54px] leading-none font-semibold tracking-[-2px] tabular-nums">{grade}</div>
         </div>
         <div className="flex shrink-0 gap-2">
-          {onStrip && <button type="button" data-belt-strip onClick={() => performance.now() - since.current > 350 && onStrip()} className="vekt-press pointer-events-auto h-11 rounded-full px-4 text-[15px] font-semibold whitespace-nowrap" style={{ background: '#26262A', color: '#F2F2F3' }}>Strip from here</button>}
-          {onChange && <button type="button" onClick={() => performance.now() - since.current > 350 && onChange()} className="vekt-press pointer-events-auto h-11 rounded-full px-5 text-[15px] font-semibold" style={{ background: '#FF4FA3', color: '#121214' }}>Change</button>}
+          {onStrip && <button type="button" data-belt-strip onClick={() => performance.now() - since.current > 350 && onStrip()} className="vekt-press pointer-events-auto h-11 rounded-full px-4 text-[15px] font-semibold whitespace-nowrap" style={{ background: 'var(--day-solid)', color: 'var(--day-ink)' }}>Strip from here</button>}
+          {onChange && <button type="button" onClick={() => performance.now() - since.current > 350 && onChange()} className="vekt-press pointer-events-auto h-11 rounded-full px-5 text-[15px] font-semibold" style={{ background: 'var(--day-pink)', color: 'var(--on-day-pink)' }}>Change</button>}
         </div>
       </div>
       <div className="pointer-events-none relative mt-4 grid grid-cols-4 gap-2">

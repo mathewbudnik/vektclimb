@@ -58,6 +58,15 @@
      picked segment, a pressed chip. Pink with aubergine words, no glow, no rim. Not for main actions or hold colours. */
   --select: #FF4FA3;
   --on-select: #1A0B3D;
+  /* The setting day board's own look (setter/day, approved on staging 2026-12-18): solid controls rather than glass, a
+     50 px pink main button with near-black words. Fixed values, so the board stays pink under the beta accents. */
+  --day-pink: #FF4FA3;
+  --on-day-pink: #121214;
+  --day-solid: #26262A;
+  --day-solid-pressed: #36363B;
+  --day-ink: #F2F2F3;
+  --taken: #FF5A4F;
+  --day-halo: 0 0 2px #121214, 0 0 4px #121214, 0 0 4px #121214, 0 0 10px #121214, 0 0 16px #121214;
   --accent-mark: var(--indigo);
   --glass: rgb(40 40 46 / 0.7);
   --glass-line: rgb(255 255 255 / 0.16);
