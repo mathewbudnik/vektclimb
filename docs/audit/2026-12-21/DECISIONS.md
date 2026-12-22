@@ -150,3 +150,14 @@ Three reviewers checked every call against the code. Where they said "change", t
 - **D21, links.** A link that opens a sheet on a page (a list, delete account) closes to the map with one Back. Opening a climb straight to "Your take" still takes two (Back returns to the climb): left as is.
 - **Fonts.** The website bundles its typeface and asks Google Fonts for nothing; the policy line about Google Fonts is removed.
 - **Terms.** The server stamps its own terms version when someone agrees. A phone still on an older build shows the older text but the agreement is stored as the new version, so ship the new iPhone build with the live deploy.
+
+## Click-through of claude/audit-look on a local copy (2026-12-22)
+
+Seen at 390 px and 1280 px, signed in with local test accounts, local seed data:
+map, wall, climb sheet, comments box, You, Settings and its pages, delete account and restore, Inbox, Projects (one Back to the map), privacy page; setter map, wall view, climb belt, Gym, Settings list, Gym settings (no Adopt or Hand back for a non-owner admin), Walls, the confirm panel (Retire, then Cancel), Setters.
+
+Fixed from it: the Private account line in both Settings screens still said the old rule; it now reads as the policy does (6aee82a9).
+
+Not seen: any spray wall screen (the local copy has no spray wall), a session comment, the setter "Leave without saving?" question, "Strip from here" and "Today's plan", the offline pill. Motion could not be judged: the browser pane was in the background and ran slowly.
+
+Notes: a new account's first load asks for its sends before the profile is done and gets a 403 (profile_incomplete); harmless. A deleted account that is still on the staff list can open setter pages until it restores or the 30 days pass. Delete account has no second question; its own page is the confirmation and it can be undone for 30 days.
