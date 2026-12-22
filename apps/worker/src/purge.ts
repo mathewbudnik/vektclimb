@@ -110,7 +110,8 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
       `DELETE FROM reactions WHERE user_id = ?1
          OR (target_type = 'ascent' AND target_id IN (SELECT id FROM ascents WHERE user_id = ?1))
          OR (target_type = 'banner' AND target_id IN (SELECT id FROM banners WHERE user_id = ?1))
-         OR (target_type = 'fa' AND target_id IN (SELECT id FROM climbs WHERE fa_user_id = ?1))`,
+         OR (target_type = 'fa' AND target_id IN (SELECT id FROM climbs WHERE fa_user_id = ?1))
+         OR (target_type IN ('session', 'milestone') AND target_id > ?1 || ':' AND target_id < ?1 || ';')`, // ids that start with the author's id
       id,
     ),
     // Comments they wrote or got on their sessions go, with the reports and holds on them.
