@@ -57,7 +57,7 @@ function RouteSheet({ route, sentHere, onClose, onOpenClimb, onWall }: { route: 
   }
 }
 
-/** A sheet that throws while drawing (or whose chunk would not load) shows this in its place; the map stays. */
+/** A sheet or zone card that throws while drawing (or whose chunk would not load) shows this in its place; the map stays. */
 class SheetError extends Component<{ onClose: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -173,7 +173,9 @@ export function SheetHost({ onWall, ask = null, sentHere }: { onWall?: (wallId: 
       <AnimatePresence>
         {zone && (
           <Suspense key={`zone:${zone.wallId}`} fallback={null}>
-            <ZoneCard wallId={zone.wallId} anchor={zone.anchor} onClose={closeZone} onZone={onWall} />
+            <SheetError onClose={closeZone}>
+              <ZoneCard wallId={zone.wallId} anchor={zone.anchor} onClose={closeZone} onZone={onWall} />
+            </SheetError>
           </Suspense>
         )}
       </AnimatePresence>
