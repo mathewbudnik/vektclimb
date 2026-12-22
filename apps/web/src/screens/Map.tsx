@@ -407,6 +407,7 @@ export function MapScreen() {
     gameOn,
     perSend,
     sentIds: sentOrQueued,
+    serverSent: sent.data,
     onSettled,
     onOutcome: (climb, outcome) => {
       const run = captureRun(climb, outcome, { gameOn, me: userId, perSend });

@@ -181,6 +181,8 @@ describe('createMapLog: sends', () => {
   it('hands a synced send to the server list once it has it, so a send deleted later reads unsent again', async () => {
     const { ml } = make();
     ml.logSend(climb, false);
+    ml.confirm(new Set());
+    expect(state.localSent.has('c1')).toBe(true); // held for Undo
     await vi.advanceTimersByTimeAsync(UNDO_MS);
     await resolveNext();
     ml.confirm(new Set());

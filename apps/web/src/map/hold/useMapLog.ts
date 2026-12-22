@@ -282,8 +282,9 @@ export function createMapLog(deps: MapLogDeps) {
     },
 
     /**
-     * The sent list (`sentIds`) has new data: a climb it has no longer needs its local tick, so the list is the truth from
-     * here and a send deleted later (Sessions) reads unsent again.
+     * The server's sent list has new data: a climb it has no longer needs its local tick, so the list is the truth from
+     * here and a send deleted later (Sessions) reads unsent again. Not the queued sends: a queue entry clears before the
+     * list refetches, and the mark would read unsent in between.
      */
     confirm(ids: ReadonlySet<string> | undefined) {
       if (!ids) return;
@@ -323,6 +324,8 @@ export function useMapLog(opts: {
   /** Points one send at your tier is worth here, for the wall line (gym.config.atTierPoints, default 100). */
   perSend: number;
   sentIds: ReadonlySet<string> | undefined;
+  /** The server's sent list alone (GET /api/me/sent, no queued sends): a climb on it drops its local tick (`confirm`). */
+  serverSent?: ReadonlySet<string>;
   /** A send's post settled: the map refetches its live state. */
   onSettled?: (wallId: string, status: LogOutcome['status']) => void;
   /** The server's answer for a send, for the capture moment. */
@@ -401,8 +404,8 @@ export function useMapLog(opts: {
 
   // After revive, so a remount's first check can publish.
   useEffect(() => {
-    c.confirm(opts.sentIds);
-  }, [c, opts.sentIds]);
+    c.confirm(opts.serverSent);
+  }, [c, opts.serverSent]);
 
   return { bar: state.bar, localSent: state.localSent, triesOf, warm: c.warm, logSend: c.logSend, logTry: c.logTry, undo: c.undo, openDetails: c.openDetails, dismiss: c.dismiss };
 }
