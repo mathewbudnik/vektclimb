@@ -82,7 +82,7 @@ export const useConfirm = (): typeof ask => ask;
 export function ConfirmQuestion({ id, question: a }: { id?: string; question: Readonly<Open> }) {
   return (
     <>
-      <p id={id} className="text-[16px] leading-[1.4] font-medium text-balance whitespace-pre-line">
+      <p id={id} className="text-[16px] leading-[1.4] font-medium whitespace-pre-line">
         {a.text}
       </p>
       <div className="mt-4">
