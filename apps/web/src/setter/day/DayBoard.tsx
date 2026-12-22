@@ -28,18 +28,8 @@ import { Belt } from './Belt';
 import { BeltInfo } from './BeltInfo';
 import './day.css';
 
-/** In a build without VITE_BELT (development, staging), ?belt=1 turns the belt on for this browser. Blocked storage leaves it off. */
-const switchBelt = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  try {
-    if (new URLSearchParams(location.search).get('belt') === '1') localStorage.setItem('vekt.mock.cards', '1');
-    return !!localStorage.getItem('vekt.mock.cards');
-  } catch {
-    return false;
-  }
-};
-/** The card belt: on in the live and app builds (VITE_BELT), which never read the switch. */
-export const BELT = import.meta.env.VITE_BELT === '1' || switchBelt();
+/** The card belt: on in the builds that set VITE_BELT (live, staging, the apps), and nowhere else. */
+export const BELT = import.meta.env.VITE_BELT === '1';
 type Pt = [number, number];
 const PINK = '#FF4FA3';
 const TAKEN = '#FF5A4F';
@@ -92,8 +82,9 @@ type Props = {
   boulder: (wallId: string) => boolean;
   /** The climbs as plan points, by id. */
   pins: Map<string, Pt>;
-  /** Today was planned the old way: the old plans' reset waits for that board. */
-  plans: boolean;
+  /** Today was planned the old way, these walls: a link opens that board, and the old plans' reset waits for it. */
+  plans: string[];
+  onPlan: () => void;
   /** Walls left with an earlier day's plan, or bare: reset from here. */
   old: ResetWall[];
   lookOld: () => Promise<ResetWall[]>;
@@ -106,7 +97,7 @@ type Props = {
   viewOnly?: boolean;
 };
 
-export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, desktop, onOpen, onDays, viewOnly = false }: Props) {
+export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, onPlan, old, lookOld, resetOld, desktop, onOpen, onDays, viewOnly = false }: Props) {
   // Silver Street only until it has been tried at the other gyms.
   const beltOn = BELT && slug === 'sst';
   const reduced = useReducedMotion() ?? false;
@@ -158,7 +149,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     setNote(code === 'taken' ? 'Someone else has that section now.' : (REFUSED[code] ?? 'That didn’t go through. Try again.'));
   };
   // Plastic runs the gym: any job left open is only in the way, as every change to it is refused. None is shown or polled.
-  const { data, waiting, failed, change, offline } = useJobs(slug, refused, !viewOnly);
+  const { data, waiting, failed, change, offline, stuck } = useJobs(slug, refused, !viewOnly);
   const gym = useMemo(() => waiting.reduce(applyToGym, gymRead), [waiting, gymRead]);
   const me = data?.me ?? '';
   const jobs = useMemo(() => (viewOnly ? [] : (data?.jobs ?? [])), [data, viewOnly]);
@@ -923,6 +914,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     link = { text: 'Cancel', on: () => setClearing(null) };
   } else if (marks.a) {
     status = `${climbs(stretch.length)} marked`;
+    if (marks.b === marks.a) hint = 'Tap the last climb coming down';
     const was = marks;
     link = { text: 'Start over', on: () => (setMarks(none), act('starting over', [], () => setMarks(was))) };
   } else if (adding) {
@@ -950,11 +942,11 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       const on = cardAt ? cardOf.get(cardAt)!.wallId : wall;
       const l = [...cardOf.values()].filter((c) => c.wallId === on);
       const k = l.findIndex((c) => c.id === cardAt);
-      hint = cardAt ? `${flip ? l.length - k : k + 1} of ${l.length}` : `${climbs(l.length)}. Tap one`;
+      hint = cardAt ? `${flip ? l.length - k : k + 1} of ${l.length}` : `${climbs(l.length)}. Tap one${viewOnly ? '' : ', or bare wall to add'}`;
     } else hint = 'Or bare wall, to add a boulder';
   }
   const lateHere = whole ? late.jobs.length > 0 : !!job && !sel && late.jobs.some((j) => j.id === job.id);
-  const said = offline ? 'No connection. It’s saved here and sends when you’re back.' : (note ?? (lateHere ? late.text : hint));
+  const said = offline ? 'No connection. It’s saved here and sends when you’re back.' : stuck ? 'Not sent yet. It’s saved here and keeps trying.' : (note ?? (lateHere ? late.text : hint));
 
   // ----- the bar at the foot -----
   const main = (text: string, on: () => void, pink = true) => (
@@ -1056,8 +1048,17 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       const [jid, i] = parse(c.id);
       choose(jobs.find((j) => j.id === jid)!, i);
     };
+    // The first of a strip, as a stretch of one: the next tap on a climb is the last.
+    const stripFrom = () => {
+      setInfo(false);
+      setCard(null);
+      setEdited(false);
+      calm();
+      setMarks({ a: c.id, b: c.id });
+      pressFeedback('tick');
+    };
     bar = info
-      ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={viewOnly ? undefined : change} onClose={() => setInfo(false)} /> }
+      ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={viewOnly ? undefined : change} onStrip={viewOnly || isNew(c.id) ? undefined : stripFrom} onClose={() => setInfo(false)} /> }
       : { key: 'belt', node: <div style={{ width: root.current?.clientWidth ?? innerWidth }}><Belt key={cardRegion} cards={belt.cards} loop={belt.loop} at={cardAt} wide={(root.current?.clientWidth ?? innerWidth) >= 700} onAt={beltAt} onOpen={(id) => { setCard(id); setInfo(true); pressFeedback('tick'); }} /></div> };
   }
   // A question waits over whatever else is open.
@@ -1127,6 +1128,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
         outline={{ ids: new Set(job ? wallsFor(job) : wall ? [wall] : []), color: PINK }}
         wallInset={desktop ? DESK : PHONE}
         cornerTop={12}
+        compact={!desktop}
         hold={viewOnly ? undefined : hold}
         onReady={(api) => (pan.current = api.panBy)}
         className="h-full"
@@ -1166,13 +1168,18 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       )}
       <motion.div initial={false} animate={{ y: top - 14 }} transition={{ duration: reduced ? 0 : 0.25 }} className="pointer-events-none absolute left-4 z-20 mt-[env(safe-area-inset-top)] flex flex-col items-start" style={{ top: 14, textShadow: HALO, maxWidth: `calc(100% - ${acts.length || desktop ? 140 : 86}px)` }}>
         <div data-day-line className="text-[17px] leading-tight font-semibold tabular-nums">{status}</div>
-        {said && <div data-note role="status" className="mt-1 text-[14px]" style={{ color: note || offline || lateHere || cutOff ? INK : '#A9A8B0' }}>{said}</div>}
+        {said && <div data-note role="status" className="mt-1 text-[14px]" style={{ color: note || offline || stuck || lateHere || cutOff ? INK : '#A9A8B0' }}>{said}</div>}
         {link && (
           <button type="button" data-back onClick={link.on} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{link.text}</span>
           </button>
         )}
-        {whole && !viewOnly && !plans && old.length > 0 && (
+        {whole && !viewOnly && plans.length > 0 && (
+          <button type="button" data-back data-todays-plan onClick={onPlan} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] max-w-full items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
+            <span className="truncate rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{`Today’s plan: ${plans.join(', ')}`}</span>
+          </button>
+        )}
+        {whole && !viewOnly && !plans.length && old.length > 0 && (
           <button type="button" data-back data-old-plans onClick={() => void askOld()} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{`${old.length} old ${old.length === 1 ? 'plan' : 'plans'} to reset`}</span>
           </button>

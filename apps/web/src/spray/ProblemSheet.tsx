@@ -45,6 +45,7 @@ import { SprayActivity } from './SprayActivity';
 import { SprayComments } from './SprayComments';
 import { GradeSheetBody, LogSheetBody, sentState, type Done } from './SprayLogPanel';
 import { crowdLine, hiddenNoLog, logError, logGroup, yourLogs } from './socialCopy';
+import { useSprayDone } from './SprayBack';
 import { useBrowse } from './useBrowse';
 import { useProblemActions } from './useProblems';
 import { useLike, usePendingLogs, useSocial } from './useSocial';
@@ -198,6 +199,7 @@ function Loaded({ p, top, nav, still, push, pop, pageKey, offline, go, onClose, 
   const published = p.status === 'published';
   const open = published && !p.hidden;
   const wallHref = `/spray/${encodeURIComponent(p.wall.id)}`;
+  const leaveTo = useSprayDone(go);
   const actions = useProblemActions();
   const social = useSocial(p.id, open).data;
   const pending = usePendingLogs(p.id);
@@ -318,7 +320,7 @@ function Loaded({ p, top, nav, still, push, pop, pageKey, offline, go, onClose, 
 
   // ----- body -----
   let body: ReactNode;
-  if (top) body = <Page sub={top} p={p} social={social} pending={pending} done={done} setDone={setDone} listData={listData} offline={offline} busy={busy} error={error} go={go} pop={pop} onDelete={() => void run(async () => { await actions.remove(p.id); go(wallHref, { replace: true }); })} />;
+  if (top) body = <Page sub={top} p={p} social={social} pending={pending} done={done} setDone={setDone} listData={listData} offline={offline} busy={busy} error={error} go={go} pop={pop} onDelete={() => void run(async () => { await actions.remove(p.id); leaveTo(wallHref); })} />;
   else {
     const logLabel = flashed ? 'Flashed' : sent ? 'Sent' : 'Log a send';
     const crowd = social && social.crowd.grade !== null ? gradeLabelOf(social.crowd.grade, 'boulder') : null;

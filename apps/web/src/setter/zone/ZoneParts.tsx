@@ -44,7 +44,6 @@ const menuIcon: Record<MenuId, RemixName> = {
   select: 'listCheck3',
   tagMode: 'tag',
   refresh: 'refresh',
-  publishFinished: 'check',
   planDay: 'calendarPlus',
   wallTab: 'barChart',
   settersTab: 'group',

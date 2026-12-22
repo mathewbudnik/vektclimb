@@ -26,7 +26,7 @@ import { ListLink } from './ListLink';
 import { ListOrderEditor } from './ListOrderEditor';
 import { sprayListShareUrl } from './listsApi';
 import * as copy from './listsCopy';
-import { SprayBack } from './SprayBack';
+import { SprayBack, useSprayDone } from './SprayBack';
 import { refreshLists, useListActions, useSaved, useSprayList } from './useSprayLists';
 
 const BTN = `${pill} px-4 disabled:opacity-40 ${FOCUS_RING}`;
@@ -109,6 +109,7 @@ type Step = 'idle' | 'rename' | 'delete';
 
 function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline: boolean; go: Go; onOrder: () => void }) {
   const actions = useListActions();
+  const leaveTo = useSprayDone(go);
   // Map-first: the kit's field, glass pills (Save filled) and the red glass confirm for Delete. Off: unchanged.
   const glass = useSprayGlass();
   const [step, setStep] = useState<Step>('idle');
@@ -162,7 +163,7 @@ function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline
           no={copy.cancel}
           busy={busy}
           onYes={() => {
-            if (!offline) void run(() => actions.remove(id), () => go(wallHref(page.wall.id), { replace: true }));
+            if (!offline) void run(() => actions.remove(id), () => leaveTo(wallHref(page.wall.id)));
           }}
           onNo={() => {
             setStep('idle');
@@ -177,7 +178,7 @@ function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline
         <p className="text-[15px] leading-[1.4]">{copy.deleteAsk(benchmarks)}</p>
         {error && <p className="text-[15px]">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={off} onClick={() => void run(() => actions.remove(id), () => go(wallHref(page.wall.id), { replace: true }))} className={BTN}>{copy.deleteWord}</button>
+          <button type="button" disabled={off} onClick={() => void run(() => actions.remove(id), () => leaveTo(wallHref(page.wall.id)))} className={BTN}>{copy.deleteWord}</button>
           <button type="button" disabled={busy} onClick={() => { setStep('idle'); setError(''); }} className={BTN}>{copy.cancel}</button>
         </div>
       </div>

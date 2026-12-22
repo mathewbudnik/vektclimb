@@ -25,6 +25,12 @@ describe('the line of climbs', () => {
     expect(run('a2', 'a2')).toBe('a2');
   });
 
+  it('from one climb marked as a stretch of one, a tap on another grows it, and on the same one clears it', () => {
+    const one: Marks = { a: 'a2', b: 'a2' };
+    expect(stretchOf(line, nextMarks(line, one, 'b2'), new Set()).map((c) => c.id).sort().join()).toBe('a2,a3,b2');
+    expect(nextMarks(line, one, 'a2')).toEqual({ a: null, b: null });
+  });
+
   it('goes from a place along the wall to its place in the order and back', () => {
     for (const w of ['a', 'b']) for (const u of [0.05, 0.3, 0.5, 0.77, 0.95]) expect(uOf(line, w, orderAt(line, w, u))).toBeCloseTo(u, 5);
     const order = orderAt(line, 'a', (uOf(line, 'a', 1) + uOf(line, 'a', 2)) / 2);

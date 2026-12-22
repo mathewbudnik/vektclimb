@@ -6,19 +6,32 @@ import { GlassBack, useSprayGlass } from './glass';
 
 export const backTarget = (history: { canGoBack: () => boolean }, fallback: string): 'back' | string => (history.canGoBack() ? 'back' : fallback);
 
-/** What back does on a problem screen: the app's earlier entry, else `fallback`. The map-first problem sheet's close does the same. */
-export function useSprayLeave(go: (href: string) => void, fallback: string): () => void {
+/**
+ * What back does on a problem screen: the app's earlier entry, else `fallback`. The map-first problem sheet's close does the same.
+ * `first`: a screen with steps steps back one itself, answering true, and is left only from its first step.
+ */
+export function useSprayLeave(go: (href: string) => void, fallback: string, first?: () => boolean): () => void {
   const router = useRouter();
   return () => {
+    if (first?.()) return;
     const t = backTarget(router.history, fallback);
     if (t === 'back') router.history.back();
     else go(t);
   };
 }
 
-export function SprayBack({ go, fallback }: { go: (href: string) => void; fallback: string }) {
+/** After a save or a delete: the app's earlier entry, else `fallback` in place of this one, so Back never shows the same page twice. */
+export function useSprayDone(go: (href: string, opts?: { replace?: boolean }) => void): (fallback: string) => void {
+  const router = useRouter({ warn: false });
+  return (fallback) => {
+    if (router && backTarget(router.history, fallback) === 'back') router.history.back();
+    else go(fallback, { replace: true });
+  };
+}
+
+export function SprayBack({ go, fallback, first }: { go: (href: string) => void; fallback: string; first?: () => boolean }) {
   const glass = useSprayGlass();
-  const back = useSprayLeave(go, fallback);
+  const back = useSprayLeave(go, fallback, first);
   if (glass) return <GlassBack onBack={back} />;
   return (
     <button

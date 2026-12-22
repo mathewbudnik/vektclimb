@@ -18,7 +18,7 @@ import { gradeLabel, nClimbs } from './grades';
 import { GymFloorMap } from './GymFloorMap';
 import { WallView3D, zoneAccent } from './WallView3D';
 import { openingAngle } from '../map/camera';
-import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
+import { boardAfterSave, lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
 import { Note, SetterShell } from './SetterShell';
 import { Btn, CheckBox, Rows, ViewSwitch, glassLink, rowLight, sectionTitle, tab as tabClass } from './fields';
 import { joinNames } from './wallList';
@@ -125,7 +125,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
     try {
       await call('PUT', `/gyms/${g.slug}/day/${date}`, { walls: payload, rev: day.rev });
       await refresh();
-      void navigate({ to: '/setter/$gym/day/$date', params: { gym: g.slug, date } });
+      void navigate(boardAfterSave(g.slug, date, payload.length));
     } catch (e) {
       const code = e instanceof SetterError ? e.code : '';
       if (code === 'slot_taken') {
@@ -419,7 +419,7 @@ export function PlanScreen() {
   if (!gym.data) return <SetterShell title={title} back={back}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the Home page.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. The owner can move it to VEKT in Gym settings.</Note></SetterShell>;
   if (due.data && day.isPending) return <SetterShell gym={shell} title={title} back={back}><Note>Loading…</Note></SetterShell>;
   if (!due.data || !day.data) return <SetterShell gym={shell} title={title} back={back}><Note>The day didn’t load. Reload and try again.</Note></SetterShell>;
   return (

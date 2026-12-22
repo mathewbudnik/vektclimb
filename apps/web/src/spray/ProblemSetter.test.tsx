@@ -20,7 +20,7 @@ vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: noop, history: { back: noop } }), useParams: () => ({}), useBlocker: () => {} }));
 
-const { ProblemSetterView, DetailsStep, CheckStep, ProblemSaveError } = await import('./ProblemSetter');
+const { ProblemSetterView, DetailsStep, CheckStep, ProblemSaveError, stepBefore, stepBackFirst } = await import('./ProblemSetter');
 const { initForm } = await import('./problemForm');
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -411,5 +411,26 @@ describe('an old draft (S6)', () => {
   });
   it('shows Publish when it can', () => {
     expect(text(view(true))).toMatch(/\bPublish\b/);
+  });
+});
+
+describe('the header Back', () => {
+  it('steps back one step, and leaves only from the first', () => {
+    expect(stepBefore('check')).toBe('details');
+    expect(stepBefore('details')).toBe('holds');
+    expect(stepBefore('holds')).toBeNull();
+  });
+
+  // The header Back's `first` handler. (No live DOM renderer in this repo and a static render runs no effects, so this
+  // tests the handler itself rather than a click through ProblemSetterView.)
+  it('on step 2 the header Back goes to step 1, and does nothing while a save is under way', () => {
+    const goStep = vi.fn();
+    expect(stepBackFirst('details', false, goStep)).toBe(true);
+    expect(goStep).toHaveBeenCalledWith('holds');
+    goStep.mockClear();
+    expect(stepBackFirst('check', true, goStep)).toBe(true);
+    expect(goStep).not.toHaveBeenCalled();
+    expect(stepBackFirst('holds', false, goStep)).toBe(false);
+    expect(goStep).not.toHaveBeenCalled();
   });
 });

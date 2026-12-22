@@ -20,7 +20,7 @@ import {
   type SprayRole,
   type SprayWallPage,
 } from '@vekt/shared';
-import { useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { GLASS_PILL, SprayFrame, SprayPill, sprayTextButton, useSprayGlass } from './glass';
 import { Pick, Radio, SelectRow } from './glassRows';
 import { SheetRow } from '../design/sheetKit';
@@ -29,7 +29,7 @@ import { Segmented } from '../design/Segmented';
 import { pill } from '../design/pill';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
-import { SprayBack } from './SprayBack';
+import { SprayBack, useSprayDone } from './SprayBack';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
 import { CHIP } from './chipStyle';
 import { HoldPicker } from './HoldPicker';
@@ -66,6 +66,19 @@ const ROLE_ORDER: SprayRole[] = ['start', 'hand', 'foot', 'finish'];
 const ROLE_WORD: Record<SprayRole, string> = { start: 'Start', hand: 'Hand', foot: 'Foot', finish: 'Finish' };
 const STEPS = { holds: 'Step 1 of 3: Holds', details: 'Step 2 of 3: Details', check: 'Step 3 of 3: Check' } as const;
 type Step = keyof typeof STEPS;
+/** The step the header Back goes to; none from the first, where Back leaves the screen. */
+export const stepBefore = (s: Step): Step | null => (s === 'check' ? 'details' : s === 'details' ? 'holds' : null);
+
+/** The header Back's first try (SprayBack `first`): steps back one and answers true, doing nothing mid-save; false from the first step, so Back leaves. */
+export function stepBackFirst(step: Step, saving: boolean, goStep: (s: Step) => void): boolean {
+  const s = stepBefore(step);
+  if (!s) return false;
+  if (!saving) goStep(s);
+  return true;
+}
+const noStep = () => false;
+/** The header Back's first try: the steps' body steps back one and answers true, else Back leaves (SprayBack `first`). */
+const StepBack = createContext<RefObject<() => boolean> | null>(null);
 
 const Quiet = ({ children }: { children: ReactNode }) => <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
 
@@ -432,6 +445,9 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const [saving, setSaving] = useState(false);
   const once = useRef(makeOnce()).current;
   const savedRef = useRef(false);
+  const leaveTo = useSprayDone(go);
+  // To the saved problem: a new one takes the editor's place; an edit goes back to the page it was opened from, so Back doesn't show it twice.
+  const openSaved = (id: string) => (problem ? leaveTo(`/spray/problem/${encodeURIComponent(id)}`) : go(`/spray/problem/${encodeURIComponent(id)}`, { replace: true }));
   const lastKind = useRef<SaveKind>('draft');
   const [error, setError] = useState<unknown>(null);
   const [asking, setAsking] = useState(false);
@@ -517,7 +533,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
           setUnsavedId(saved.id);
           return;
         }
-        go(`/spray/problem/${encodeURIComponent(saved.id)}`, { replace: true });
+        openSaved(saved.id);
       } catch (e) {
         const o = e as { status?: unknown; code?: unknown; reason?: unknown };
         if (o.status === 401) writeBackup(user, scope, { form: f, picks: picked });
@@ -545,6 +561,15 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
     const scroller = top.current?.closest('[data-setter-scroll]');
     if (scroller) scroller.scrollTop = 0;
   };
+  // The header Back steps back one step past the first; mid-save it does nothing, as the Check step's own Back is off then.
+  const stepBack = useContext(StepBack);
+  useEffect(() => {
+    if (!stepBack) return;
+    stepBack.current = () => stepBackFirst(step, saving, goStep);
+    return () => {
+      stepBack.current = noStep;
+    };
+  });
   const names = f.tags.map((t) => tagName(BUILTIN_SETTER_TAGS, t));
   const summary: Summary = { name: f.name.trim(), grade: f.grade, rule: footRuleLabel(f.footKey, f.footText.trim() || null), roles: roleSummaryText(counts), tags: names, angleDeg };
   const ratio = { aspectRatio: `${photo.width} / ${photo.height}`, maxHeight: step === 'holds' ? '55dvh' : '45dvh' };
@@ -643,7 +668,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
             unsavedId !== null ? (
               <div className="flex flex-col items-start gap-1 px-4 pt-3">
                 <p role="status" className="text-[15px] leading-[1.4]">{sentUnsaved}</p>
-                <SprayPill onClick={() => go(`/spray/problem/${encodeURIComponent(unsavedId)}`, { replace: true })} plain={BTN}>Open the problem</SprayPill>
+                <SprayPill onClick={() => openSaved(unsavedId)} plain={BTN}>Open the problem</SprayPill>
               </div>
             ) :
             error !== null &&
@@ -737,6 +762,7 @@ export function ProblemSetterView({ wallId, problemId, go, back, useGuard = noGu
   if (pq.data && !firstProblem.current) firstProblem.current = pq.data;
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
   const what = editing ? 'problem' : 'spray wall';
+  const stepBack = useRef<() => boolean>(noStep);
 
   let body: ReactNode;
   if ((!me.isPending && !me.isError && !ok) || signedOut(q.error))
@@ -796,12 +822,20 @@ export function ProblemSetterView({ wallId, problemId, go, back, useGuard = noGu
   }
 
   return (
-    <SprayFrame name="setter" title={editing ? 'Edit problem' : 'Set a problem'} back={back}>
-      <div data-setter-scroll className="absolute inset-0 flex flex-col overflow-y-auto">
-        <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
-      </div>
-    </SprayFrame>
+    <StepBack.Provider value={stepBack}>
+      <SprayFrame name="setter" title={editing ? 'Edit problem' : 'Set a problem'} back={back}>
+        <div data-setter-scroll className="absolute inset-0 flex flex-col overflow-y-auto">
+          <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
+        </div>
+      </SprayFrame>
+    </StepBack.Provider>
   );
+}
+
+/** The setter's header Back: one step back past the first step, else away from the screen. */
+function SetterBack({ go, fallback }: { go: Go; fallback: string }) {
+  const stepBack = useContext(StepBack);
+  return <SprayBack go={go} fallback={fallback} first={() => stepBack?.current() ?? false} />;
 }
 
 function useLeaveGuard(isDirty: () => boolean): Guard {
@@ -813,12 +847,12 @@ export function ProblemNewScreen() {
   const router = useRouter();
   const { wallId } = useParams({ from: '/spray/$wallId/new' });
   const go: Go = (href, opts) => void router.navigate(navigateOptions(href, opts));
-  return <ProblemSetterView wallId={wallId} go={go} back={<SprayBack go={go} fallback={`/spray/${encodeURIComponent(wallId)}`} />} useGuard={useLeaveGuard} />;
+  return <ProblemSetterView wallId={wallId} go={go} back={<SetterBack go={go} fallback={`/spray/${encodeURIComponent(wallId)}`} />} useGuard={useLeaveGuard} />;
 }
 
 export function ProblemEditScreen() {
   const router = useRouter();
   const { problemId } = useParams({ from: '/spray/problem/$problemId/edit' });
   const go: Go = (href, opts) => void router.navigate(navigateOptions(href, opts));
-  return <ProblemSetterView problemId={problemId} go={go} back={<SprayBack go={go} fallback={`/spray/problem/${encodeURIComponent(problemId)}`} />} useGuard={useLeaveGuard} />;
+  return <ProblemSetterView problemId={problemId} go={go} back={<SetterBack go={go} fallback={`/spray/problem/${encodeURIComponent(problemId)}`} />} useGuard={useLeaveGuard} />;
 }

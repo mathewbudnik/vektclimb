@@ -110,6 +110,8 @@ type Props = {
   alsoLit?: ReadonlySet<string>;
   /** Map-first: how far down the whole-gym button sits, px, clear of the screen's corner controls; the turn buttons go under it. */
   cornerTop?: number;
+  /** Map-first, on a phone: no wall shows as a bare number, and at the whole gym a name shows with its who line only (no date or age). */
+  compact?: boolean;
 };
 
 type AgeTone = 'none' | 'orange' | 'red';
@@ -624,7 +626,7 @@ export type Stood = { wall: Wall; height: number };
 export function overlayLayout(
   o: { view: View; angle: number; size: [number, number] },
   walls: Stood[],
-  opts: { nameOf: (name: string) => string; selectedWallId?: string | null; chips?: boolean; colors: Map<string, SetterColor>; label: (wallId: string, grade: number | null) => string; whoOf?: (wallId: string) => string | null; focus?: ReadonlySet<string>; tagChars?: (wallId: string) => number; tagLine?: (wallId: string) => string | undefined; taken?: Box[] },
+  opts: { nameOf: (name: string) => string; selectedWallId?: string | null; chips?: boolean; colors: Map<string, SetterColor>; label: (wallId: string, grade: number | null) => string; whoOf?: (wallId: string) => string | null; focus?: ReadonlySet<string>; tagChars?: (wallId: string) => number; tagLine?: (wallId: string) => string | undefined; taken?: Box[]; compact?: boolean; noShort?: boolean },
 ): { labels: Placed[]; dots: SpotDot[] } {
   const proj = projector({ angle: o.angle });
   const at = (x: number, y: number, z: number): Pt => toScreen(o.view, proj(x, y, z));
@@ -646,8 +648,10 @@ export function overlayLayout(
     // A who line ("You, Juliana") can be wider than the name, and takes the place of the date and age.
     // A tag's line is in the smaller type, so it counts for less than a name's characters.
     chars: Math.max(opts.nameOf(wall.name).length + (opts.tagChars?.(wall.id) ?? 0), Math.ceil((opts.whoOf?.(wall.id)?.length ?? 0) * 0.85), Math.ceil((opts.tagLine?.(wall.id)?.length ?? 0) * 0.8)),
-    short: shortName(opts.nameOf(wall.name)).length || undefined,
-    most: opts.whoOf?.(wall.id) || opts.tagChars ? 2 : wall.setDate == null ? 2 : 3,
+    // A phone (compact, noShort): a name with no room is left off, not shortened to a bare number ("8"); at the whole
+    // gym (compact) a name keeps only its who line ("3 of 5 set"), and the date and age come back from the first zoom in.
+    short: opts.compact || opts.noShort ? undefined : shortName(opts.nameOf(wall.name)).length || undefined,
+    most: opts.whoOf?.(wall.id) ? 2 : opts.compact ? 1 : opts.tagChars ? 2 : wall.setDate == null ? 2 : 3,
     fixed: wall.id === opts.selectedWallId || undefined,
     // The map board's names are its controls: each lit one always shows, in full.
     always: (!!opts.tagChars && !!opts.focus?.has(wall.id)) || undefined,
@@ -736,7 +740,7 @@ function ZoneOutline({ o, ids, color }: { o: MapOverlay; ids: ReadonlySet<string
   );
 }
 
-function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN, alsoLit, cornerTop, hold, outline, onWhole }: Props & { climber: GymPayload }) {
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN, alsoLit, cornerTop, hold, outline, onWhole, compact = false }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
   // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
   // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
@@ -820,7 +824,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
   // The layer stays up while the map moves: names and pills follow the camera (map/liveOverlay.ts), the lit faces redraw.
   const overlay = (o: MapOverlay) => {
     const extra = layer?.(o, walls);
-    const layout = overlayLayout(o, walls, { nameOf, selectedWallId, chips, colors, label, whoOf, focus, tagChars: nameTag ? (id) => nameTag(id)?.chars ?? 0 : undefined, tagLine: nameTag ? (id) => nameTag(id)?.line : undefined, taken: extra?.taken });
+    const layout = overlayLayout(o, walls, { nameOf, selectedWallId, chips, colors, label, whoOf, focus, tagChars: nameTag ? (id) => nameTag(id)?.chars ?? 0 : undefined, tagLine: nameTag ? (id) => nameTag(id)?.line : undefined, taken: extra?.taken, compact: compact && o.level === 'gym', noShort: compact });
     const byId = new Map(walls.map((w) => [w.wall.id, w.wall]));
     const heightOf = new Map(walls.map((w) => [w.wall.id, w.height]));
     // What the map is about, lit (owner 2026-12-15: "quite difficult to determine what's being selected, the only change is

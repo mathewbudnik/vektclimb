@@ -1,5 +1,6 @@
 // The setter app's calls to /api/setter and the queries the screens share.
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 import {
   AssignmentSchema,
   SetterCalendarSchema,
@@ -119,15 +120,34 @@ export async function readDay(qc: QueryClient, slug: string, date: string): Prom
   return SetterDaySchema.parse(res);
 }
 
-/** The day, re-read every 4 seconds while the tab is visible; `poll: false` reads it once (the plan, which must not change under the setter). */
+/** What the day poll last saw change: the data (by reference: a 204 and an equal answer keep the cached object) and when. */
+export type DayPollSeen = { data: unknown; at: number };
+
+/**
+ * How long until the next poll of the day: 4 s, or 8 s once a full minute has gone by with no change in it. Any change,
+ * someone else's or the setter's own (written into the cache), puts it back to 4 s at once.
+ */
+export function dayPollMs(seen: DayPollSeen, data: unknown, updatedAt: number, now: number): { seen: DayPollSeen; ms: number } {
+  const next = data !== seen.data ? { data, at: updatedAt } : seen;
+  return { seen: next, ms: next.data !== undefined && now - next.at >= 60_000 ? 8000 : 4000 };
+}
+
+/** The day, re-read every 4 seconds (8 after a quiet minute, dayPollMs) while the tab is visible; `poll: false` reads it once (the plan, which must not change under the setter). */
 export function useSetterDay(slug: string, date: string, { poll = true }: { poll?: boolean } = {}) {
   const qc = useQueryClient();
+  const seen = useRef<DayPollSeen>({ data: undefined, at: 0 });
   return useQuery({
     queryKey: KEYS.day(slug, date),
     queryFn: () => readDay(qc, slug, date),
     enabled: date !== '',
     retry: false,
-    refetchInterval: poll ? 4000 : false,
+    refetchInterval: poll
+      ? (query) => {
+          const next = dayPollMs(seen.current, query.state.data, query.state.dataUpdatedAt, Date.now());
+          seen.current = next.seen;
+          return next.ms;
+        }
+      : false,
     refetchIntervalInBackground: false,
   });
 }

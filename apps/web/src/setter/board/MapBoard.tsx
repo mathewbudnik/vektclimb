@@ -14,7 +14,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { useMemo, useRef, useState } from 'react';
 import { projector } from '@vekt/geometry';
-import { SETTER_STATUS, SetterDaySchema, type SetterClimb, type SetterDay, type SetterFloor, type SetterRopes } from '@vekt/shared';
+import { SETTER_STATUS, SetterDaySchema, type SetterClimb, type SetterDay, type SetterFloor, type SetterRole, type SetterRopes } from '@vekt/shared';
 import { GlassMenu, boxOf, type Box as MenuBox, type GlassMenuItem } from '../../design/GlassMenu';
 import { pressFeedback } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
@@ -23,7 +23,7 @@ import { toScreen } from '../../map/model';
 import { KEYS, SetterError, call, wallLabel } from '../api';
 import { useGymTags } from '../apiTags';
 import { Corner, CornerStack, PinkPill, WallChip, useCornerTop } from '../Corners';
-import { nClimbs } from '../grades';
+import { notSetLine } from '../wallList';
 import { SettersView } from '../zone/SettersTab';
 import { WallTab } from '../zone/StatsTab';
 import { TagsView } from '../zone/TagsTab';
@@ -43,6 +43,7 @@ import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { liftTarget, useLift } from './useLift';
 import { readyToPublish, todayWalls, wallState, whiteboard } from './whiteboard';
 import { dropsOn, groupOf, stripZones } from './zoneGroup';
+import { usePlasticAccess, type PlasticAccess } from '../plastic/apiPlastic';
 
 /** A chip's height on screen at its largest, px; it is 1.55 times as wide, as the climber map's marks are. */
 const SPOT_H = 20;
@@ -389,12 +390,14 @@ export function pinText(s: ReturnType<typeof wallState>, up: boolean): string {
   return s.open > 0 ? `${s.open} open` : '';
 }
 
-/** The Publish pill's wall: the zone open while its set is not up yet, finished or not (publishing all is allowed with Not set climbs). */
-export const publishPillFor = (w: DayWall | undefined): { setId: string; n: number; finished: boolean } | null =>
-  w?.set?.status === 'pending' ? { setId: w.set.id, n: wallState(w, '').total, finished: readyToPublish(w) } : null;
-
-/** The question before publishing a zone not all finished, as the wall page asks it: `up` climbs now on the wall come off the map. */
-export const publishAsk = (name: string, up: number): string => (up ? `Publish ${name}? The ${nClimbs(up)} up now come off the climber map.` : `Publish ${name}?`);
+/**
+ * The Publish pill's wall: the zone open while its set is not up yet, finished or not (publishing all is allowed with Not set
+ * climbs). A set goes up whole (D11): `why` names what is left while a climb has no grade or color, and the pill is grey.
+ */
+export const publishPillFor = (w: DayWall | undefined): { setId: string; n: number; finished: boolean; why: string | null } | null =>
+  w?.set?.status === 'pending'
+    ? { setId: w.set.id, n: wallState(w, '').total, finished: readyToPublish(w), why: notSetLine(w.set.climbs.filter((c) => !c.stripped)) }
+    : null;
 
 /**
  * One press of Publish. Up: `onUp` (back to the gym). Refused for any reason: `onFail` with the refusal (the pill shakes).
@@ -409,6 +412,10 @@ export const pressPublish = (setId: string, h: { publish?: (id: string) => Promi
     { onFail: h.onFail, refresh: h.refresh },
   );
 
+/** Send to Plastic, for the owner only (anyone else's access read is a 404) and only once the gym is run by VEKT. */
+export const plasticRows = (access: PlasticAccess | null | undefined): GlassMenuItem[] =>
+  access?.runByVekt ? [{ id: 'plastic', label: 'Send to Plastic', icon: 'arrowRightS' }] : [];
+
 /** The views of the open zone, in the stack under Publish: the map, then the wall page's Wall, Setters and Tags tabs. */
 const VIEWS = [
   { id: 'map', label: 'Map', icon: 'map' },
@@ -418,13 +425,14 @@ const VIEWS = [
 ] as const;
 type View = (typeof VIEWS)[number]['id'];
 
-/** `today`: the gym's own today, so another day reads as its date; `onPickDay` puts the date list in the wall chip's menu and `onPlanDay` Plan a day (Assignment). */
-type Props = { slug: string; day: SetterDay; floor: SetterFloor; ropes?: SetterRopes; today?: string; onPickDay?: () => void; onPlanDay?: () => void };
+/** `today`: the gym's own today, so another day reads as its date; `onPickDay` puts the date list in the wall chip's menu and `onPlanDay` Plan a day (Assignment). `role`: only an admin's board asks whether to offer Send to Plastic. */
+type Props = { slug: string; day: SetterDay; floor: SetterFloor; ropes?: SetterRopes; today?: string; role?: SetterRole; onPickDay?: () => void; onPlanDay?: () => void };
 
-export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay }: Props) {
+export function MapBoard({ slug, day, floor, ropes, today, role, onPickDay, onPlanDay }: Props) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const gymTags = useGymTags(slug).data ?? [];
+  const plastic = usePlasticAccess(slug, role === 'admin').data;
   /** The open zone's view (the stack under Publish), and the wall chip's menu. */
   const [view, setView] = useState<View>('map');
   const [tagGroup, setTagGroup] = useState('all');
@@ -1004,17 +1012,16 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
   const zoneWall = zone ? wallOf(zone) : undefined;
   const pill = publishPillFor(zoneWall);
   /**
-   * Publishes the open zone. All finished: as the finished-wall tile did (allFinished, no question). Not all finished: the
-   * wall page's Publish all, after its question. Up, the board goes back to the gym; refused, the pill shakes and the day
-   * is read again.
+   * Publishes the open zone, whole: the pill is grey until every climb has a grade and a color (D11). All finished: as the
+   * finished-wall tile did (allFinished). Not all finished: the wall page's Publish all. Neither asks first. Up, the board
+   * goes back to the gym; refused, the pill shakes and the day is read again.
    */
   const publish = async () => {
-    if (!pill || !zoneWall || publishing || inFlight > 0) return;
-    if (!pill.finished && !window.confirm(publishAsk(wallLabel(slug, zoneWall.name), zoneWall.live.length))) return;
+    if (!pill || !zoneWall || pill.why || publishing || inFlight > 0) return;
     setPublishing(true);
     pressFeedback('commit');
     await pressPublish(pill.setId, {
-      publish: pill.finished ? publishFinishedWall : (id) => publishWall(id, false),
+      publish: pill.finished ? publishFinishedWall : publishWall,
       onUp: () => {
         setSelected(null);
         // Its neighbours stay open: the crew goes on with them.
@@ -1042,6 +1049,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
     [
       ...(onPlanDay ? [{ id: 'plan', label: 'Plan a day', icon: 'calendarPlus' as const }] : []),
       ...(zoneWall ? [{ id: 'page', label: 'Wall page', detail: 'List, add, tools', icon: 'arrowRightS' as const }] : []),
+      ...plasticRows(plastic),
     ],
     resetRows(resettable.length, resets.others.length),
   ].filter((g) => g.length > 0);
@@ -1067,6 +1075,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
       setSelected(null);
       setZone(null);
     } else if (id === 'page' && zoneWall) void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: zoneWall.id }, search: zoneWall.set ? { set: zoneWall.set.id } : {} });
+    else if (id === 'plastic') void navigate({ to: '/setter/$gym/plastic/$date', params: { gym: slug, date: day.date } });
     else if (id.startsWith('zone:')) {
       setView('map');
       onWall(id.slice(5));
@@ -1111,7 +1120,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
       <Corner slot="under">{chip}</Corner>
       {pill && (
         <Corner slot="action">
-          <PinkPill attr={{ 'data-pill': 'publish' }} disabled={publishing || inFlight > 0} shaking={publishShake} onClick={() => void publish()}>
+          <PinkPill attr={{ 'data-pill': 'publish' }} gray={!!pill.why} disabled={publishing || inFlight > 0} shaking={publishShake} onClick={() => void publish()}>
             Publish {pill.n}
           </PinkPill>
         </Corner>
@@ -1153,6 +1162,14 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
           {view === 'wall' && <WallTab slug={slug} wallId={zoneWall.id} climbs={viewClimbs} colors={day.colors} kind={kind} />}
           {view === 'setters' && <SettersView cards={setterCards(viewClimbs, new Map(Object.entries(day.names)), day.colors)} kind={kind} />}
           {view === 'tags' && <TagsView counts={tagCounts(viewClimbs, gymTags)} group={tagGroup} onGroup={setTagGroup} />}
+        </div>
+      )}
+      {pill?.why && view === 'map' && !sel && (
+        // Why the pill is grey, at the foot as the setting day says it (D11).
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-[10px] pb-[max(12px,env(safe-area-inset-bottom))]">
+          <span data-why className="max-w-[calc(100vw-24px)] rounded-[18px] px-4 py-[9px] text-center text-[14px] leading-snug font-medium" style={{ background: '#1C1C20' }}>
+            {pill.why}
+          </span>
         </div>
       )}
       {sel && selShown && (

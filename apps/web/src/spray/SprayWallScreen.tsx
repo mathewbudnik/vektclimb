@@ -24,6 +24,7 @@ import { GLASS_TAP, GlassIconButton, GlassLayer, SprayFrame, sprayTextButton, us
 import { PhotoViewer } from './PhotoViewer';
 import { ProblemBrowser } from './ProblemBrowser';
 import { StaffPhotoPanel } from './StaffPhotoPanel';
+import { useSprayDone } from './SprayBack';
 import { MenuRows, MoreButton, type MenuRow } from './OverflowMenu';
 import { navigateOptions } from './problemNav';
 import { usePhotoUrl } from './usePhotoUrl';
@@ -222,6 +223,7 @@ function GlassWall({
 function Loaded({ page, go, offline, panel, setPanel, glass }: { page: SprayWallPage; go: Go; offline: boolean; panel: Panel; setPanel: (p: Panel) => void; glass?: { back: ReactNode; more: ReactNode } }) {
   const userId = useMe().data?.id;
   const { wall, gym } = page;
+  const leaveTo = useSprayDone(go);
   // One photo fetch for the page: the wall photo and the hold picker use this URL, and a problem opened offline finds it loaded.
   const photoUrl = usePhotoUrl(wall.photo?.id ?? null);
   // Staff's `Show these problems` on the hold use readout narrows the list below to one hold.
@@ -284,7 +286,7 @@ function Loaded({ page, go, offline, panel, setPanel, glass }: { page: SprayWall
                   {angleLine(wall.angleDeg)} · {gym.name}
                 </CloseRow>
                 <FootPresets wallId={wall.id} />
-                <StaffPhotoPanel page={page} go={go} onRetired={() => go('/', { replace: true })} />
+                <StaffPhotoPanel page={page} go={go} onRetired={() => leaveTo('/')} />
               </div>
             )}
             <ProblemBrowser wall={wall} photo={live} url={photoUrl.url} go={go} userId={userId} holdRequest={holdRequest} filterSlot={slot} />
@@ -317,7 +319,7 @@ function Loaded({ page, go, offline, panel, setPanel, glass }: { page: SprayWall
             </CloseRow>
           )}
           <FootPresets wallId={wall.id} />
-          <StaffPhotoPanel page={page} go={go} onRetired={() => go('/', { replace: true })} />
+          <StaffPhotoPanel page={page} go={go} onRetired={() => leaveTo('/')} />
         </div>
       )}
       {live && (

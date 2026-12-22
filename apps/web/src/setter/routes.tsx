@@ -1,5 +1,5 @@
 // The setter app's routes, under /setter. The router adds them beside the climber screens; each screen is its own chunk.
-import { createRoute, lazyRouteComponent, type AnyRoute } from '@tanstack/react-router';
+import { createRoute, lazyRouteComponent, redirect, type AnyRoute } from '@tanstack/react-router';
 import { safeNext } from './next';
 
 const SetterHome = lazyRouteComponent(() => import('./SignIn'), 'SetterHome');
@@ -30,7 +30,6 @@ const AutoReportsScreen = lazyRouteComponent(() => import('./data/AutoReportsScr
 const ContactsScreen = lazyRouteComponent(() => import('./data/ContactsScreen'), 'ContactsScreen');
 const SettingsFrame = lazyRouteComponent(() => import('./SettingsFrame'), 'SettingsFrame');
 const ManageScreen = lazyRouteComponent(() => import('./ManageScreen'), 'ManageScreen');
-const FixListScreen = lazyRouteComponent(() => import('./publishing/FixListScreen'), 'FixListScreen');
 const PlasticSendScreen = lazyRouteComponent(() => import('./plastic/PlasticSendScreen'), 'PlasticSendScreen');
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -108,8 +107,8 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     getParentRoute: () => root,
     path: '/setter/$gym/day/$date',
     component: BoardScreen,
-    // The map board by default; `?list=1` keeps the list board (finish sheets, Publish day) reachable for now.
-    validateSearch: (search: Record<string, unknown>): { list?: 1; board?: 1 } => ({ ...(String(search.list) === '1' && { list: 1 as const }), ...(String(search.board) === '1' && { board: 1 as const }) }),
+    // The map board; `?board=1` is today's plan made the old way, on the map board instead of the setting day.
+    validateSearch: (search: Record<string, unknown>): { board?: 1 } => (String(search.board) === '1' ? { board: 1 as const } : {}),
   }),
   createRoute({
     getParentRoute: () => root,
@@ -147,7 +146,14 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     component: CardsScreen,
     validateSearch: (search: Record<string, unknown>): { wall?: string } => (typeof search.wall === 'string' && search.wall ? { wall: search.wall } : {}),
   }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/fix/$date', component: FixListScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/plastic/$date', component: PlasticSendScreen }),
+  // The fix list is gone; stored notices and old app builds still link here, so they land on that day's board.
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/fix/$date',
+    beforeLoad: ({ params }) => {
+      throw redirect({ to: '/setter/$gym/day/$date', params: { gym: params.gym, date: params.date }, replace: true });
+    },
+  }),
   settingsRoutes(root),
 ];
