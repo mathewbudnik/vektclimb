@@ -5,7 +5,7 @@ import { Outlet, useNavigate, useParams, useRouterState } from '@tanstack/react-
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SHEET_PAGE_SPRING } from '../design/sheetKit';
-import { SettingsContext } from './frame';
+import { BehindContext, SettingsContext } from './frame';
 import { GymScreen } from './GymScreen';
 import { Sheet } from './Sheet';
 import { usePhone } from './usePhone';
@@ -35,7 +35,9 @@ export function SettingsFrame() {
   return (
     <>
       <div inert aria-hidden="true">
-        <GymScreen />
+        <BehindContext.Provider value={true}>
+          <GymScreen />
+        </BehindContext.Provider>
       </div>
       <Sheet label="Settings" header={<div ref={setHead} />} onClose={() => void navigate({ to: '/setter/$gym', params: { gym: slug } })}>
         <SettingsContext.Provider value={slot}>

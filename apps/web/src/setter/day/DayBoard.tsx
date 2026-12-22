@@ -2,7 +2,7 @@
 // change it, or the first and the last coming down to strip them; take a section, set your four, publish; hold a climb and
 // drag it onto another to swap the two. The map says what is marked, down and set; one line at the top says where the day stands, with the way back under it; one bar at the foot has the next step.
 // Nothing stripped is lost until Publish, every step can be undone, and the map is always free to pan, zoom and turn.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { isSpotSet, PER_SECTION, pieceName, type DownClimb, type GymPayload, type GymSlug, type JobEdit, type JobSpot, type NewJob, type ResetWall, type SetClimb, type SetterColor, type SetterFloor, type SetterJob, type SwapSide } from '@vekt/shared';
 import { haptic, haptics, pressFeedback } from '../../design/haptics';
@@ -17,6 +17,7 @@ import { markWidth, type Placed } from '../../map/rowLayout';
 import { resetWords } from '../board/ResetPlan';
 import { liftTarget } from '../board/useLift';
 import { GymFloorMap } from '../GymFloorMap';
+import { BehindContext } from '../frame';
 import { boardRows, hiddenFloor, shown as seenOf, squareness, type BoardRows } from './tagRows';
 import { Brackets, OVER_MAP, PLATE_H, bitsOf, layZones, type Section } from './Brackets';
 import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, nextMarks, partsFor, partsOf, placeAt, placesFor, shortNames, stretchOf, uOf, wallsFor, whyNot, type Marks, type Part, type Place } from './line';
@@ -128,6 +129,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const tapped = useRef<Pt>([0, 0]);
   const touching = useRef(false);
   const root = useRef<HTMLDivElement>(null);
+  const behind = useContext(BehindContext);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -221,7 +223,9 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   }, [note]);
 
   // The words sit straight on the map: whatever slides under them, or under a corner button, fades out (day.css).
+  // Behind the Settings sheet nothing moves, so nothing is looked at.
   useEffect(() => {
+    if (behind) return;
     const look = () => {
       if (!root.current) return;
       const words = [...root.current.querySelectorAll(OVER_MAP)].map((e) => e.getBoundingClientRect());
@@ -233,7 +237,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     };
     const t = setInterval(look, 120);
     return () => clearInterval(t);
-  }, []);
+  }, [behind]);
 
   // ----- doing and undoing -----
   const act = (text: string, does: Change[], back: () => void, undoSel?: Sel | null, was?: Mode, made?: string) => {

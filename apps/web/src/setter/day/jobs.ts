@@ -1,11 +1,12 @@
 // The setting day's work, shared by every phone on the crew. A change shows at once and is sent in order behind it; the
 // answer replaces what is shown. With no connection it waits and is sent again (each change is safe to send twice, see
 // packages/shared/src/setterJobs.ts). Others' changes arrive every 3 seconds.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { editJob, JobsReadSchema, sectionsIn, swapDocs, swapStands, type DownClimb, type GymPayload, type JobEdit, type JobsRead, type NewJob, type SetClimb, type SetterJob, type Swap } from '@vekt/shared';
 import { KEYS, SetterError, call } from '../api';
 import { isNoConnection } from '../live/offlineQueue';
+import { BehindContext } from '../frame';
 
 export type Change =
   | { do: 'new'; job: string; body: NewJob; climbs: DownClimb[] }
@@ -115,7 +116,8 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
   const me = useRef<string | undefined>(undefined);
   const refused = useRef(onRefused);
   refused.current = onRefused;
-  const query = useQuery({ queryKey: key, queryFn: () => readJobs(qc, slug), retry: false, refetchInterval: waiting.length ? false : 3000, refetchIntervalInBackground: false });
+  const behind = useContext(BehindContext);
+  const query = useQuery({ queryKey: key, queryFn: () => readJobs(qc, slug), retry: false, refetchInterval: waiting.length || behind ? false : 3000, refetchIntervalInBackground: false });
 
   const drop = (f: (c: Change) => boolean) => {
     queue.current = queue.current.filter((c) => !f(c));

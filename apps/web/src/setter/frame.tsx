@@ -26,6 +26,9 @@ export function AddButton({ label, onClick, disabled }: { label: string; onClick
 export type SettingsSlot = { back?: { to: string; label: string }; sheet: boolean; head: HTMLElement | null };
 export const SettingsContext = createContext<SettingsSlot | null>(null);
 
+/** True for the gym drawn still behind the Settings sheet on a phone: its polls and timers wait until it is in front again. */
+export const BehindContext = createContext(false);
+
 declare module '@tanstack/history' {
   interface HistoryState {
     /** The screen a Settings page was opened from, when it was not Settings itself: Back returns there. */
