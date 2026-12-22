@@ -215,6 +215,14 @@ describe('publishing and stripping a rope set', () => {
     expect(removed.n).toBe(5);
   });
 
+  it('strip anchors refuses a set that has ended', async () => {
+    await publishAll();
+    f.db.prepare("update setter_sets set status = 'past' where id = ?").run(setId);
+    const res = await f.call('POST', `${API}/sets/${setId}/strip-anchors`, { anchors: [4, 5, 6] }, ownerCookie);
+    expect(res.status).toBe(409);
+    expect(f.db.prepare('select count(*) as n from setter_climbs where set_id = ? and stripped_at is not null').get(setId)).toEqual({ n: 0 });
+  });
+
   it('a route edited after publishing keeps its 5.x label and no numeric grade on the map', async () => {
     await publishAll();
     const sc = f.db.prepare('select * from setter_climbs where set_id = ? order by stretch, pos limit 1').get(setId) as Record<string, unknown>;
