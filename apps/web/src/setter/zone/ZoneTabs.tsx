@@ -5,8 +5,8 @@
 // tab joins the strip while it is the open one, so the strip always shows which tab this is.
 import type { ReactNode } from 'react';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { HOUSE_CURVE } from '../../design/curves';
 import { pressFeedback } from '../../design/haptics';
-import { SPRING_BACK } from '../../design/press';
 import { ZONE_TABS, type ZoneTab } from './tabData';
 
 type Props = { tab: ZoneTab; onTab: (tab: ZoneTab) => void; panels: Record<ZoneTab, ReactNode>; hide?: readonly ZoneTab[]; /** Only the open panel, no strip: the phone's wall, whose other tabs open from ⋮. */ bare?: boolean };
@@ -34,7 +34,7 @@ export function ZoneTabs({ tab, onTab, panels, hide = [], bare = false }: Props)
                 }}
               >
                 {t.label}
-                {t.id === tab && <motion.span layoutId="zone-tab" aria-hidden="true" className="absolute inset-0 -z-10 rounded-full bg-[var(--select)]" transition={reduced ? { duration: 0 } : SPRING_BACK} />}
+                {t.id === tab && <motion.span layoutId="zone-tab" aria-hidden="true" className="absolute inset-0 -z-10 rounded-full bg-[var(--select)]" transition={reduced ? { duration: 0 } : HOUSE_CURVE} />}
               </button>
             ))}
           </div>

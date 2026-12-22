@@ -5,6 +5,7 @@
 import { accentFor } from '@vekt/shared';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { HOUSE_CURVE } from '../../design/curves';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import { GlassTile, GradeChip, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow } from '../../design/sheetKit';
@@ -279,7 +280,7 @@ export function TuckLine({ tucked, children }: { tucked: boolean; children: Reac
       className="overflow-hidden text-[15px] text-fg-muted"
       initial={false}
       animate={tucked ? { height: 0, opacity: 0, marginTop: 0 } : { height: 'auto', opacity: 1, marginTop: 4 }}
-      transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 38 }}
+      transition={still ? { duration: 0 } : HOUSE_CURVE}
     >
       {children}
     </motion.p>

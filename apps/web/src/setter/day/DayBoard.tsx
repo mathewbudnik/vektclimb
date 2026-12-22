@@ -5,6 +5,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { isSpotSet, PER_SECTION, pieceName, type DownClimb, type GymPayload, type GymSlug, type JobEdit, type JobSpot, type NewJob, type ResetWall, type SetClimb, type SetterColor, type SetterFloor, type SetterJob, type SwapSide } from '@vekt/shared';
+import { HOUSE_CURVE } from '../../design/curves';
 import { haptic, haptics, pressFeedback } from '../../design/haptics';
 import { Glass } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
@@ -1145,7 +1146,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
           <motion.div
             initial={reduced ? false : { scale: 0.7 }}
             animate={{ scale: 1 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 26 }}
+            transition={HOUSE_CURVE}
             className="absolute grid place-items-center font-semibold tabular-nums"
             style={{ width: markWidth(LIFT_D), height: LIFT_D, left: -markWidth(LIFT_D) / 2, top: -LIFT_D / 2 - (touching.current ? 34 : 0), borderRadius: LIFT_D * 0.34, fontSize: LIFT_D * 0.44, background: holdLook(lifted.hex).background, color: holdLook(lifted.hex).color, boxShadow: '0 10px 22px rgb(0 0 0 / 0.55)' }}
           >
@@ -1194,7 +1195,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center pb-[max(22px,env(safe-area-inset-bottom))] ${whole && !desktop ? 'mb-[78px]' : ''}`}>
         <AnimatePresence mode="popLayout" initial={false}>
           {bar && (
-            <motion.div key={bar.key} data-bar={bar.key} className="pointer-events-auto" initial={{ opacity: bar.key === 'belt' ? 1 : 0, scale: reduced ? 1 : bar.key === 'info' ? 0.6 : 0.94, y: reduced ? 0 : bar.key === 'belt' ? 150 : 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: reduced ? 1 : 0.94, transition: { duration: 0.1 } }} transition={{ type: 'spring', stiffness: 380, damping: 30 }}>
+            <motion.div key={bar.key} data-bar={bar.key} className="pointer-events-auto" initial={{ opacity: bar.key === 'belt' ? 1 : 0, scale: reduced ? 1 : bar.key === 'info' ? 0.6 : 0.94, y: reduced ? 0 : bar.key === 'belt' ? 150 : 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: reduced ? 1 : 0.94, transition: { duration: 0.1 } }} transition={HOUSE_CURVE}>
               {bar.node}
             </motion.div>
           )}
