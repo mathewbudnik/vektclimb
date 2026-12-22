@@ -5,16 +5,16 @@ Last updated: 2026-12-22.
 
 ## Live now
 
-vektclimb.com runs `main` at `9b0d1a96`, deployed 2026-12-22 (version `d261c22b`, migrations 0082 to 0085 applied to the live database first; owner: "Deploy live"). The app-wide audit (owner 2026-12-21: "perform an app-wide audit"), #232, #233 and #234:
+vektclimb.com runs `main` at `14b90e20`, deployed 2026-12-22 (version `800434e6`; owner: "Deploy live", then "Ship the fix"). The first deploy that day, `9b0d1a96` (version `d261c22b`), applied migrations 0082 to 0085 to the live database first. The app-wide audit (owner 2026-12-21: "perform an app-wide audit"), #232, #233 and #234:
 
 - 381 commits of fixes across the setter side, the worker, spray, the map and sheets. No new screens.
 - The map's zoom lands without a snap, names no longer flutter in size while it turns, and the landing crossfade is lighter.
 - The terms version is `2026-12-21`, so everyone is asked to agree again. Live answers `/api` only on vektclimb.com (the workers.dev address gets a 404).
 - The audit report and decisions are in `docs/audit/2026-12-21/`.
 
-**Push notifications are not going out on live since this deploy.** The audit gave the push sweep its own cron trigger, the account's free plan allows 5 across all its Workers, and Cloudflare refused the third one for `vektclimb`. The other two triggers still run (the main tick ran clean at 18:40 UTC). The fix is on the local branch `claude/push-main-tick` (the sweep runs at the end of the main tick again): not pushed or deployed yet.
+**Pushes were off on live for about half an hour** (18:37 to 19:05 UTC). The audit gave the push sweep its own cron trigger, the account's free plan allows 5 across all its Workers, and Cloudflare refused the third one for `vektclimb`. #237 puts the sweep back at the end of the main tick; the 19:10 UTC tick ran clean with it. A push arriving on a phone was not checked. Keep `vektclimb` at two triggers while the account is on the free plan: staging has none, so it will not catch a third.
 
-Checked: type-check and 7,942 unit tests on the deployed commit; the full browser suite on the same code on staging (1,317 passed), not rerun on this exact commit; signed out on live, the map at 390 px and desktop and a climb opened from a wall. Not checked: anything on live behind sign-in or the new terms screen; motion and the zoom fade on a real phone. The iPhone app is still build 11: it reaches the new server and can agree to the new terms, but shows the older terms text and has none of the audit's app-side fixes until a new build ships. Roll back with `wrangler rollback` to `c7504b95`; the migrations only add tables and indexes, so the database can stay.
+Checked: type-check and 7,942 unit tests on each deployed commit; the full browser suite on the same code on staging (1,317 passed), not rerun on this exact commit; signed out on live, the map at 390 px and desktop and a climb opened from a wall. Not checked: anything on live behind sign-in or the new terms screen; motion and the zoom fade on a real phone. The iPhone app is still build 11: it reaches the new server and can agree to the new terms, but shows the older terms text and has none of the audit's app-side fixes until a new build ships. Roll back the audit with `wrangler rollback` to `c7504b95`; the migrations only add tables and indexes, so the database can stay.
 
 The deploy before it: vektclimb.com runs `main` at `a0352225`, deployed 2026-12-20 (version `c7504b95`, no migration; owner: "push and deploy everything to the mobile build and the site"). #230:
 
