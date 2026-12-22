@@ -4,6 +4,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installTouchFeedback } from './design/haptics';
+import { installErrorReports } from './errorReport';
 import { installGlassTilt } from './design/tilt';
 import { installAndroidBackButton } from './native/backButton';
 import { armSplashFallback, hideSplash } from './native/feel';
@@ -15,6 +16,8 @@ import { router } from './router';
 const queryClient = new QueryClient();
 
 armSplashFallback();
+// Crashes post a scrubbed line to the worker's log (errorReport.ts); the route is the pattern, never the address.
+installErrorReports(() => router.state.matches.at(-1)?.routeId ?? '');
 // Toggles, tabs and main actions give a haptic on touch (docs/motion-audit-2026-12-12.md, step 1).
 installTouchFeedback();
 // Glass controls, pills and menu rows tip toward the finger (design/tilt.ts, owner 2026-12-15).

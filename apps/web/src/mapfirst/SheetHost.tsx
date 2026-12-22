@@ -8,6 +8,7 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { fieldKeepsEscape } from '../design/escape';
+import { reportError } from '../errorReport';
 import { GlassSheet, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { useGym } from '../gym/GymContext';
 import { useBackLayers } from '../map/backLayers';
@@ -64,8 +65,9 @@ class SheetError extends Component<{ onClose: () => void; children: ReactNode },
     return { failed: true };
   }
   // A chunk that would not load has now shown its error, so Try again or the next open loads it afresh.
-  componentDidCatch() {
+  componentDidCatch(error: unknown) {
     retryFailedSheets();
+    reportError(error);
   }
   render() {
     if (!this.state.failed) return this.props.children;
