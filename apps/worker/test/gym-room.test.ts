@@ -400,6 +400,15 @@ describe('GymRoom alarm', () => {
     expect(storage.alarm).toBe(T0 + 2 * HOUR + 15 * 60_000);
   });
 
+  it('keeps no weekly previous-holder snapshots nothing reads (be-data-11)', async () => {
+    const r = room();
+    insertAscent(asc('1', 'ua', 'a'));
+    await r.alarm();
+    vi.setSystemTime(T0 + 8 * 24 * HOUR);
+    await r.alarm();
+    expect([...storage.data.keys()].filter((k) => k.startsWith('prevAt:') || k === 'snapWeek')).toEqual([]);
+  });
+
   it('a room woken from storage by the alarm reads the gym from D1 once, not twice (be-data-5)', async () => {
     insertAscent(asc('1', 'ua', 'a'));
     await room().getState(); // saves the room

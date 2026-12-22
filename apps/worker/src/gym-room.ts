@@ -18,7 +18,6 @@ const MAX_SOCKETS = 500;
 const MAX_SOCKETS_PER_IP = 100;
 const STANDINGS_SHOWN = 5;
 const CREWS_TTL_MS = 60_000;
-const PREV_SNAPSHOTS_KEPT = 4; // weekly previous-holder snapshots kept for late podium closes
 
 /** What POST /api/log hands over: the engine's ascent plus its hold. */
 type Incoming = Ascent & { holdUntil?: number | null };
@@ -99,8 +98,6 @@ export class GymRoom extends DurableObject<Env> {
   private territoryAscents: string | null = null;
   /** Who held each area and gym last (`area:<region>`, `gym:<yyyy-mm>`): a tie stays with them. */
   private prevHolders = new Map<string, string>();
-  /** Start of the league week the last `prevAt:` snapshot was taken in (null until the first recompute). */
-  private snapWeek: number | null = null;
   private ready: Promise<void> | null = null;
 
   /**
@@ -148,7 +145,6 @@ export class GymRoom extends DurableObject<Env> {
           this.hideSavedNames();
         }
         this.prevHolders = new Map(Object.entries((await this.storage.get<Record<string, string>>('prev')) ?? {}));
-        this.snapWeek = (await this.storage.get<number>('snapWeek')) ?? null;
         // A cache from before territory existed, or saved in an older shape (format 3 kept a layer and a
         // territory per tier): build it once, as a baseline. Nobody "took" a wall by the format changing.
         if (!this.territory || (await this.storage.get<number>('tf')) !== TERRITORY_FORMAT) {
@@ -465,23 +461,6 @@ export class GymRoom extends DurableObject<Env> {
   }
 
   /**
-   * Once per league week, before the first recompute of a new week updates them: keep who held each area
-   * as the week that just ended left it (`prevAt:<its start>`), so a late close ranks ties as at endsAt.
-   * The last few weeks are kept.
-   */
-  private async snapshotPrevHolders(now: number, timeZone: string): Promise<void> {
-    const week = weekOf(now, timeZone).start;
-    if (this.snapWeek !== null && week <= this.snapWeek) return;
-    if (this.snapWeek !== null) {
-      await this.storage.put(`prevAt:${weekOf(week - 1, timeZone).start}`, Object.fromEntries(this.prevHolders));
-      const keys = [...(await this.storage.list({ prefix: 'prevAt:' })).keys()].sort();
-      if (keys.length > PREV_SNAPSHOTS_KEPT) await this.storage.delete(keys.slice(0, keys.length - PREV_SNAPSHOTS_KEPT));
-    }
-    await this.storage.put('snapWeek', week);
-    this.snapWeek = week;
-  }
-
-  /**
    * Score the in-memory context (reloading it from D1 when `reload`), persist, and return what changed.
    * `baseline`: a rebuild that records no replay events, like the first build.
    */
@@ -489,7 +468,6 @@ export class GymRoom extends DurableObject<Env> {
     if (reload || !this.context) this.context = await this.loadContext(exclude);
     const x = this.context;
     const now = Date.now();
-    await this.snapshotPrevHolders(now, x.timeZone);
     if (this.crews && now - this.crewsAt >= CREWS_TTL_MS) this.crews = null; // expired: cold, so the recount below isn't skipped
     const scored = scoreLayers({ ascents: [...x.ascents.values()], climbs: x.climbs, walls: x.walls, cfg: x.cfg, now, turfStartAt: x.turfStartAt });
     await this.fillNames([...scored.values()].flatMap((l) => l.standings.slice(0, STANDINGS_SHOWN).map((s) => s.userId)));
@@ -656,7 +634,7 @@ export class GymRoom extends DurableObject<Env> {
    * Who is paid for the hold bounties of the week [weekStart, endsAt): whoever held each wall at `endsAt`,
    * whatever the bounty's tier (same scoring as podiumAt: later sends left out, fade counted at `endsAt`). A crew
    * holder pays each member who sent on that wall, at any tier, during the week; a solo holder is paid if they did.
-   * Reads only. The holder is the layer's own winner, so the `prevAt` tie snapshot is not needed here.
+   * Reads only. The holder is the layer's own winner.
    */
   holdBountiesAt(
     weekStart: number,
