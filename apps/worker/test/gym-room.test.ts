@@ -1033,3 +1033,19 @@ describe('GymRoom inks follow names', () => {
     expect((storage.data.get('l:w1') as { holder: { ink: string } }).holder.ink).toBe('pink');
   });
 });
+
+describe('GymRoom live sockets: per-address cap (sec-routes-5)', () => {
+  const upgrade = (ip?: string) =>
+    new Request('http://room/live', { headers: { Upgrade: 'websocket', 'x-gym-slug': 'sst', ...(ip ? { 'x-client-ip': ip } : {}) } });
+  const tagged = (byTag: Record<string, unknown[]>) =>
+    new GymRoom(
+      { id: { name: 'sst' }, storage, getWebSockets: (tag?: string) => (tag ? (byTag[tag] ?? []) : sockets) } as unknown as DurableObjectState,
+      { DB: d1(db) } as Env,
+    );
+
+  it('one address holding 100 sockets is refused another, so it cannot fill the room', async () => {
+    const r = tagged({ 'ip:203.0.113.9': Array.from({ length: 100 }, () => new FakeSocket()) });
+    const res = await r.fetch(upgrade('203.0.113.9'));
+    expect(res.status).toBe(503);
+  });
+});

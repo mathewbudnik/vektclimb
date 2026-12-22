@@ -506,5 +506,9 @@ gymRoutes.get('/:slug/live', async (c) => {
   if (!gym) return c.json({ error: 'gym_not_found' }, 404);
   const req = new Request(c.req.raw);
   req.headers.set('x-gym-slug', gym.slug);
+  // The room caps sockets per address; set from Cloudflare's header only, never from the client's own.
+  const ip = c.req.header('cf-connecting-ip');
+  if (ip) req.headers.set('x-client-ip', ip);
+  else req.headers.delete('x-client-ip');
   return room(c.env, gym.slug).fetch(req);
 });

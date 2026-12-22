@@ -14,6 +14,8 @@ const ALARM_MS = 15 * 60_000;
 /** Bump when the saved territory's shape changes (2: areas carry `ranked`; 4: one territory, layers per wall), so old saves rebuild on load. */
 const TERRITORY_FORMAT = 4;
 const MAX_SOCKETS = 500;
+/** Per client address, so one script cannot fill the room. Generous: everyone on the gym's Wi-Fi shares one address. */
+const MAX_SOCKETS_PER_IP = 100;
 const STANDINGS_SHOWN = 5;
 const CREWS_TTL_MS = 60_000;
 const PREV_SNAPSHOTS_KEPT = 4; // weekly previous-holder snapshots kept for late podium closes
@@ -894,6 +896,9 @@ export class GymRoom extends DurableObject<Env> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
     const state = this.ctx as DurableObjectState;
     if (state.getWebSockets().length >= MAX_SOCKETS) return new Response('too many connections', { status: 503 });
+    const ip = req.headers.get('x-client-ip');
+    const tags = ip ? [`ip:${ip}`] : [];
+    if (ip && state.getWebSockets(tags[0]).length >= MAX_SOCKETS_PER_IP) return new Response('too many connections', { status: 503 });
     const snapshot = await this.serial(async () => {
       await this.bind(req.headers.get('x-gym-slug') ?? undefined);
       await this.load();
@@ -901,7 +906,7 @@ export class GymRoom extends DurableObject<Env> {
     });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    state.acceptWebSocket(server);
+    state.acceptWebSocket(server, tags);
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     server.send(snapshot);
     return new Response(null, { status: 101, webSocket: client });
