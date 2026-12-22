@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
 import { SetterError } from './api';
-import { holdersLine, joinNames, listed, othersRemoved, setEditBody, setTitle, setEditMessage, statusChoices, statusMessage } from './wallList';
+import { holdersLine, joinNames, listed, othersRemoved, setEditBody, setTitle, setEditMessage, statusChoices, statusMessage, wallBack } from './wallList';
 
 const climb = (id: string, status: number) => ({ id, status }) as SetterClimb;
 
@@ -65,5 +65,15 @@ describe('wording helpers', () => {
   it('drops the date the worker puts on a set name', () => {
     expect(setTitle('Wave Wall 4 2026-12-14')).toBe('Wave Wall 4');
     expect(setTitle('Spring refresh')).toBe('Spring refresh');
+  });
+});
+
+describe('wallBack', () => {
+  it('goes back to the planned set a planned climb came from', () => {
+    expect(wallBack('sst', 'w1', 's2', 's2')).toEqual({ to: '/setter/sst/wall/w1', search: { set: 's2' } });
+  });
+  it('goes to the wall as it opens for a climb in the set that is up', () => {
+    expect(wallBack('sst', 'w1', 's1', 's2')).toEqual({ to: '/setter/sst/wall/w1' });
+    expect(wallBack('sst', 'w1', 's1', undefined)).toEqual({ to: '/setter/sst/wall/w1' });
   });
 });

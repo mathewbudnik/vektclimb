@@ -7,6 +7,10 @@ import { SetterError } from './api';
 export const statusChoices = (current: number): { status: number; name: string }[] =>
   [...new Set([...OFFERED_STATUSES, current])].sort((a, b) => a - b).map((status) => ({ status, name: STATUS_NAMES[status] ?? `Status ${status}` }));
 
+/** Where a climb page goes back to: its wall, on the planned set when the climb is in it (without ?set= the wall shows the set that is up). */
+export const wallBack = (slug: string, wallId: string, setId: string, pendingId: string | undefined): { to: string; search?: Record<string, string> } =>
+  pendingId !== undefined && setId === pendingId ? { to: `/setter/${slug}/wall/${wallId}`, search: { set: setId } } : { to: `/setter/${slug}/wall/${wallId}` };
+
 /** The climbs a list shows: with `hideFinished`, those still short of Complete. */
 export const listed = (climbs: SetterClimb[], hideFinished: boolean): SetterClimb[] =>
   hideFinished ? climbs.filter((c) => c.status < SETTER_STATUS.COMPLETE) : climbs;

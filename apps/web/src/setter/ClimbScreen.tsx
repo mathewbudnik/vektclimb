@@ -6,7 +6,7 @@ import { PLASTIC_ANGLE } from './GymFloorMap';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { STATUS_NAMES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
-import { notYoursLine, statusChoices } from './wallList';
+import { notYoursLine, statusChoices, wallBack } from './wallList';
 import { SetterError, editOf, saveClimb, useMoveWalls, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
 import { reapply } from './climb/reapply';
 import { wallLabel } from './apiAdmin';
@@ -80,8 +80,8 @@ export function ClimbScreen() {
     setProblem(null);
   };
 
-  const wallTo = climb.data ? `/setter/${slug}/wall/${climb.data.wallId}` : `/setter/${slug}`;
-  const back = { to: wallTo, label: 'Back to the wall' };
+  const pendingId = wall.data?.pending?.id;
+  const back = { ...(climb.data ? wallBack(slug, climb.data.wallId, climb.data.setId, pendingId) : { to: `/setter/${slug}` }), label: 'Back to the wall' };
   if (gym.isPending || climb.isPending || !edit) {
     return <SetterShell title="Climb" back={back}>{climb.isError || gym.isError ? <Note>This climb couldn’t be loaded.</Note> : <Note>Loading…</Note>}</SetterShell>;
   }
@@ -105,7 +105,7 @@ export function ClimbScreen() {
     try {
       const saved = await saveClimb(c.id, edit);
       await refresh();
-      void navigate({ to: `/setter/${slug}/wall/${saved.wallId}` });
+      void navigate(wallBack(slug, saved.wallId, saved.setId, pendingId));
     } catch (e) {
       const code = e instanceof SetterError ? e.code : '';
       setRefusal(notYoursLine(e) ?? undefined);
