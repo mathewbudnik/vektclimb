@@ -844,6 +844,10 @@ svg[data-crest],
     transform: none;
     transition: none;
   }
+  /* The map tools no longer slide (the :root prefix beats the phone rule further down). */
+  :root [data-map-tools] {
+    transition: none;
+  }
   *,
   *::before,
   *::after {
