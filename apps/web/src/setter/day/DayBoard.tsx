@@ -2,9 +2,10 @@
 // change it, or the first and the last coming down to strip them; take a section, set your four, publish; hold a climb and
 // drag it onto another to swap the two. The map says what is marked, down and set; one line at the top says where the day stands, with the way back under it; one bar at the foot has the next step.
 // Nothing stripped is lost until Publish, every step can be undone, and the map is always free to pan, zoom and turn.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { isSpotSet, PER_SECTION, pieceName, type DownClimb, type GymPayload, type GymSlug, type JobEdit, type JobSpot, type NewJob, type ResetWall, type SetClimb, type SetterColor, type SetterFloor, type SetterJob, type SwapSide } from '@vekt/shared';
+import { HOUSE_CURVE } from '../../design/curves';
 import { haptic, haptics, pressFeedback } from '../../design/haptics';
 import { Glass } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
@@ -17,6 +18,7 @@ import { markWidth, type Placed } from '../../map/rowLayout';
 import { resetWords } from '../board/ResetPlan';
 import { liftTarget } from '../board/useLift';
 import { GymFloorMap } from '../GymFloorMap';
+import { BehindContext } from '../frame';
 import { boardRows, hiddenFloor, shown as seenOf, squareness, type BoardRows } from './tagRows';
 import { Brackets, OVER_MAP, PLATE_H, bitsOf, layZones, type Section } from './Brackets';
 import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, nextMarks, partsFor, partsOf, placeAt, placesFor, shortNames, stretchOf, uOf, wallsFor, whyNot, type Marks, type Part, type Place } from './line';
@@ -27,16 +29,20 @@ import { Belt } from './Belt';
 import { BeltInfo } from './BeltInfo';
 import './day.css';
 
-/** MOCK ONLY: ?belt=1 turns the belt on for this browser. */
-const inBrowser = typeof window !== 'undefined';
-if (inBrowser && new URLSearchParams(location.search).get('belt')) localStorage.setItem('vekt.mock.cards', '1');
-const BELT = (inBrowser && !!localStorage.getItem('vekt.mock.cards')) || import.meta.env.VITE_BELT === '1';
+/** The card belt: on in the builds that set VITE_BELT (live, staging, the apps), and nowhere else. */
+export const BELT = import.meta.env.VITE_BELT === '1';
 type Pt = [number, number];
-const PINK = '#FF4FA3';
-const TAKEN = '#FF5A4F';
-const SOLID = '#26262A';
-const INK = '#F2F2F3';
-const HALO = '0 0 2px #121214, 0 0 4px #121214, 0 0 4px #121214, 0 0 10px #121214, 0 0 16px #121214';
+// The board's colors are tokens (styles/tokens.css, --day-*). The hexes are for what can't read a CSS variable: the
+// brackets' SVG, the map's outline, a tag's paint.
+const PINK = 'var(--day-pink)';
+const ON_PINK = 'var(--on-pink)';
+const SOLID = 'var(--day-solid)';
+const INK = 'var(--day-ink)';
+const TAKEN = 'var(--taken)';
+const HALO = 'var(--day-halo)';
+const PINK_HEX = '#FF4FA3';
+const TAKEN_HEX = '#FF5A4F';
+const SOLID_HEX = '#26262A';
 /** V0 to V14: most days live in the first nine, the rest are a swipe away. */
 const GRADES = Array.from({ length: 15 }, (_, g) => g);
 const boulders = (n: number) => `${n} boulder${n === 1 ? '' : 's'}`;
@@ -50,7 +56,7 @@ type Sel = { job: string; i: number };
 type Ask = { job: string; kind: 'back' } | { job: string; kind: 'give'; i: number };
 type Mode = 'grade' | 'color';
 /** Something done, and the one change that takes it back: undo never touches anyone else's work. */
-type Act = { text: string; back: () => void; sel?: Sel | null; mode?: Mode; /** The job this act made: undoing it would take the whole job off. */ made?: string };
+type Act = { text: string; back: () => void; sel?: Sel | null; mode?: Mode; /** The job this act made: undoing it would take the whole job off. */ made?: string; /** What it sent. */ does?: Change[] };
 
 const REFUSED: Record<string, string> = {
   already_down: 'Someone already stripped part of that.',
@@ -68,6 +74,8 @@ const REFUSED: Record<string, string> = {
   not_up: 'One of those isn’t up yet, so they can’t swap.',
   not_yours: 'That section isn’t yours anymore.',
   full: 'That’s as many as one area holds.',
+  not_finished: 'Someone just changed a boulder. Every one needs a grade and a color first.',
+  not_run_by_vekt: 'This gym’s climbs still come from Plastic.',
 };
 
 type Props = {
@@ -81,8 +89,9 @@ type Props = {
   boulder: (wallId: string) => boolean;
   /** The climbs as plan points, by id. */
   pins: Map<string, Pt>;
-  /** Today was planned the old way: the old plans' reset waits for that board. */
-  plans: boolean;
+  /** Today was planned the old way, these walls: a link opens that board, and the old plans' reset waits for it. */
+  plans: string[];
+  onPlan: () => void;
   /** Walls left with an earlier day's plan, or bare: reset from here. */
   old: ResetWall[];
   lookOld: () => Promise<ResetWall[]>;
@@ -95,9 +104,9 @@ type Props = {
   viewOnly?: boolean;
 };
 
-export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, desktop, onOpen, onDays, viewOnly = false }: Props) {
+export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, onPlan, old, lookOld, resetOld, desktop, onOpen, onDays, viewOnly = false }: Props) {
   // Silver Street only until it has been tried at the other gyms.
-  const MOCK = BELT && slug === 'sst';
+  const beltOn = BELT && slug === 'sst';
   const reduced = useReducedMotion() ?? false;
   /** One climb marked and no second: it is picked, to change it, and may be where a strip starts. */
   const [marks, setMarks] = useState<Marks>(none);
@@ -128,10 +137,16 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const tapped = useRef<Pt>([0, 0]);
   const touching = useRef(false);
   const root = useRef<HTMLDivElement>(null);
+  const behind = useContext(BehindContext);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const refused = (c: Change, code: string) => {
+    // What was refused never happened: there is nothing to undo.
+    setActs((l) => {
+      const k = l.map((a) => !!a.does?.includes(c)).lastIndexOf(true);
+      return k < 0 ? l : l.filter((_, i) => i !== k);
+    });
     if (code === 'taken' && c.do === 'edit' && c.edit.op === 'claim') {
       navigator.vibrate?.([20, 40, 20]);
       setSel(null);
@@ -140,10 +155,11 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (c.do === 'new' || c.do === 'off') calm();
     setNote(code === 'taken' ? 'Someone else has that section now.' : (REFUSED[code] ?? 'That didn’t go through. Try again.'));
   };
-  const { data, waiting, failed, change, offline } = useJobs(slug, refused);
+  // Plastic runs the gym: any job left open is only in the way, as every change to it is refused. None is shown or polled.
+  const { data, waiting, failed, change, offline, stuck } = useJobs(slug, refused, !viewOnly);
   const gym = useMemo(() => waiting.reduce(applyToGym, gymRead), [waiting, gymRead]);
   const me = data?.me ?? '';
-  const jobs = useMemo(() => data?.jobs ?? [], [data]);
+  const jobs = useMemo(() => (viewOnly ? [] : (data?.jobs ?? [])), [data, viewOnly]);
   const short = useMemo(() => shortNames(data?.names ?? {}), [data?.names]);
   const hexOf = useMemo(() => new Map(colors.map((c) => [c.id, c.hex])), [colors]);
 
@@ -221,7 +237,9 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   }, [note]);
 
   // The words sit straight on the map: whatever slides under them, or under a corner button, fades out (day.css).
+  // Behind the Settings sheet nothing moves, so nothing is looked at.
   useEffect(() => {
+    if (behind) return;
     const look = () => {
       if (!root.current) return;
       const words = [...root.current.querySelectorAll(OVER_MAP)].map((e) => e.getBoundingClientRect());
@@ -233,12 +251,12 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     };
     const t = setInterval(look, 120);
     return () => clearInterval(t);
-  }, []);
+  }, [behind]);
 
   // ----- doing and undoing -----
   const act = (text: string, does: Change[], back: () => void, undoSel?: Sel | null, was?: Mode, made?: string) => {
     if (does.length) change(...does);
-    setActs((l) => [...l.slice(-9), { text, back, sel: undoSel, mode: was, made }]);
+    setActs((l) => [...l.slice(-9), { text, back, sel: undoSel, mode: was, made, does }]);
   };
   /** Everyone else with a section of it, or a boulder to their name. */
   const others = (j: SetterJob) => [...new Set(j.who.filter((w): w is string => !!w && w !== me))];
@@ -455,7 +473,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       const [jid, i] = parse(id);
       const j = jobs.find((x) => x.id === jid);
       if (!j) return;
-      if (MOCK && j.state === 'up' && isSpotSet(j.spots[i]!) && !marks.a) return toBelt(id);
+      if (beltOn && j.state === 'up' && isSpotSet(j.spots[i]!) && !marks.a) return toBelt(id);
       const who = heldBy(j, i);
       if (!who && j.state === 'open') return claim(j, i);
       // Anyone's boulder: changing it for them leaves their section theirs.
@@ -465,7 +483,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     }
     const c = line.byId.get(id);
     if (!c) return;
-    if (MOCK && !marks.a && (!job || job.state === 'up')) return toBelt(id);
+    if (beltOn && !marks.a && (!job || job.state === 'up')) return toBelt(id);
     const was = marks;
     calm();
     setCur(null);
@@ -668,7 +686,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       const [jid, i] = parse(id);
       const j = jobs.find((x) => x.id === jid);
       const s = j?.spots[i];
-      return j && s ? { side: { job: j.id, id: s.id, wallId: s.wallId, order: s.order, pin: s.pin }, live: j.live[s.id] ?? null, up: j.state === 'up', tag: started(s) ? { text: s.grade === null ? '' : `V${s.grade}`, hex: hexOf.get(s.colorId ?? '') ?? SOLID } : null, place: placesFor(line, j)[i]! } : null;
+      return j && s ? { side: { job: j.id, id: s.id, wallId: s.wallId, order: s.order, pin: s.pin }, live: j.live[s.id] ?? null, up: j.state === 'up', tag: started(s) ? { text: s.grade === null ? '' : `V${s.grade}`, hex: hexOf.get(s.colorId ?? '') ?? SOLID_HEX } : null, place: placesFor(line, j)[i]! } : null;
     }
     const c = line.byId.get(id);
     return c ? { side: { job: null, id: c.id, wallId: c.wallId, order: c.index, pin: c.pin }, live: c.id, up: true, tag: { text: c.grade, hex: c.hex }, place: { wallId: c.wallId, u: uOf(line, c.wallId, c.index) } } : null;
@@ -747,14 +765,14 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     },
   };
 
-  // MOCK: every climb of the feature, left to right for someone facing it; round an island it has no end.
+  // The belt: every climb of the feature, left to right for someone facing it; round an island it has no end.
   // Everything climbers have up, today's boulders with the rest, in the line's order.
   const cardOf = useMemo(() => {
     const today = jobs.filter((j) => j.state === 'up').flatMap((j) => placesFor(line, j).flatMap((p, i) => { const s = j.spots[i]!; return isSpotSet(s) ? [{ id: sid(j, i), live: j.live[s.id] ?? null, wallId: p.wallId, u: p.u, grade: `V${s.grade}`, hex: hexOf.get(s.colorId!) ?? '#888888' }] : []; }));
     const old = line.all.filter((c) => !gone.has(c.id)).map((c) => ({ id: c.id, live: c.id as string | null, wallId: c.wallId, u: uOf(line, c.wallId, c.index), grade: c.grade, hex: c.hex }));
     return new Map(line.walls.flatMap((w) => [...old, ...today].filter((c) => c.wallId === w.id).sort((a, b) => a.u - b.u)).map((c) => [c.id, c]));
   }, [line, jobs, gone, hexOf]);
-  const cardAt = MOCK && !far && !job && !adding && card && cardOf.has(card) ? card : null;
+  const cardAt = beltOn && !far && !job && !adding && card && cardOf.has(card) ? card : null;
   const cardRegion = cardAt ? regionOf.get(cardOf.get(cardAt)!.wallId) : undefined;
   const belt = useMemo(() => {
     if (!cardRegion) return null;
@@ -834,7 +852,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     const plates = secs.length ? layZones({ view: o.view, angle: o.angle }, o.size, secs).plates : [];
     const node = (
       <>
-        {!whole && <Brackets o={o} secs={secs} pink={PINK} red={TAKEN} />}
+        {!whole && <Brackets o={o} secs={secs} pink={PINK_HEX} red={TAKEN_HEX} />}
         <div className="pointer-events-none absolute inset-0" style={{ zIndex: 4 }}>
           <ClimbRows layout={{ runs: R.runs, rows: { ...R.rows, placed: shown.filter((m) => info.has(m.id) && m.id !== lift?.id) }, info }} at={null} selected={null} hot={null} picked={faded} />
         </div>
@@ -903,6 +921,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     link = { text: 'Cancel', on: () => setClearing(null) };
   } else if (marks.a) {
     status = `${climbs(stretch.length)} marked`;
+    if (marks.b === marks.a) hint = 'Tap the last climb coming down';
     const was = marks;
     link = { text: 'Start over', on: () => (setMarks(none), act('starting over', [], () => setMarks(was))) };
   } else if (adding) {
@@ -925,20 +944,20 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (job.state === 'open' && !sel && !ask && !takenBy) hint = job.kind === 'fill' ? 'Tap bare wall to add more' : job.who.includes(null) ? 'Tap an open section to take it' : null;
     if (cutOff) hint = 'It went up before you finished. Take it back to keep setting.';
   } else {
-    status = MOCK && wall ? nameOf(cardAt ? cardOf.get(cardAt)!.wallId : wall) : 'Tap a climb to change or strip';
-    if (MOCK && wall) {
+    status = beltOn && wall ? nameOf(cardAt ? cardOf.get(cardAt)!.wallId : wall) : 'Tap a climb to change or strip';
+    if (beltOn && wall) {
       const on = cardAt ? cardOf.get(cardAt)!.wallId : wall;
       const l = [...cardOf.values()].filter((c) => c.wallId === on);
       const k = l.findIndex((c) => c.id === cardAt);
-      hint = cardAt ? `${flip ? l.length - k : k + 1} of ${l.length}` : `${climbs(l.length)}. Tap one`;
+      hint = cardAt ? `${flip ? l.length - k : k + 1} of ${l.length}` : `${climbs(l.length)}. Tap one${viewOnly ? '' : ', or bare wall to add'}`;
     } else hint = 'Or bare wall, to add a boulder';
   }
   const lateHere = whole ? late.jobs.length > 0 : !!job && !sel && late.jobs.some((j) => j.id === job.id);
-  const said = offline ? 'No connection. It’s saved here and sends when you’re back.' : (note ?? (lateHere ? late.text : hint));
+  const said = offline ? 'No connection. It’s saved here and sends when you’re back.' : stuck ? 'Not sent yet. It’s saved here and keeps trying.' : (note ?? (lateHere ? late.text : hint));
 
   // ----- the bar at the foot -----
   const main = (text: string, on: () => void, pink = true) => (
-    <button type="button" data-main onClick={on} className="vekt-press h-[50px] rounded-full px-6 text-[16px] font-semibold whitespace-nowrap" style={{ background: pink ? PINK : SOLID, color: pink ? '#121214' : INK }}>
+    <button type="button" data-main onClick={on} className="vekt-press h-[50px] rounded-full px-6 text-[16px] font-semibold whitespace-nowrap" style={{ background: pink ? PINK : SOLID, color: pink ? ON_PINK : INK }}>
       {text}
     </button>
   );
@@ -952,7 +971,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const publishing = (j: SetterJob) => {
     const ready = doneOf(j) === j.spots.length;
     const why = ready ? null : whyNot(j, me, short);
-    const button = main(`Publish ${boulders(j.spots.length)}`, () => (why ? setNote(why) : publish(j)), ready || lateHere);
+    const button = main(`Publish ${boulders(j.spots.length)}`, () => (why ? setNote(why) : publish(j)), ready);
     return why ? (
       <div className="flex flex-col items-center gap-2">
         <span data-why className="max-w-[calc(100vw-24px)] rounded-[18px] px-4 py-[9px] text-center text-[14px] leading-snug font-medium" style={{ background: '#1C1C20' }}>{why}</span>
@@ -971,7 +990,8 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       <div aria-hidden className="w-2 shrink-0" />
     </div>
   );
-  const colorW = desktop ? 52 : Math.min(44, Math.floor(352 / Math.max(1, colors.length)));
+  // On a phone the row fits the screen less 8 px a side and the bar's 22 px of ends; a screen wider than 390 px sizes as 390 does.
+  const colorW = desktop ? 52 : Math.min(44, Math.floor((Math.min(innerWidth, 390) - 38) / Math.max(1, colors.length)));
   const dotW = Math.min(33, colorW - 10);
   const dot = (hex: string) => <span data-keep className="block rounded-full" style={{ width: dotW, height: dotW, background: holdLook(hex).background, boxShadow: `inset 0 0 0 1px ${holdLook(hex).edge}` }} />;
   const colorRow = <LensRow kind="colors" barClass="vekt-glass g6-nav" height={ROW_H} pad={11} itemW={colorW} selected={lit?.colorId ?? null} items={colors.map((c) => ({ key: c.id, label: c.name, face: dot(c.hex) }))} onPick={(id) => put({ colorId: id })} />;
@@ -991,7 +1011,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       key: 'taken',
       node: (
         <div className="flex flex-col items-center gap-3">
-          <div data-taken role="alert" className="flex flex-col items-center rounded-[16px] px-5 py-[10px] text-center" style={{ background: TAKEN, color: '#121214' }}>
+          <div data-taken role="alert" className="flex flex-col items-center rounded-[16px] px-5 py-[10px] text-center" style={{ background: TAKEN, color: ON_PINK }}>
             <span className="text-[17px] leading-tight font-semibold">{short(heldBy(job, takenBy.i)!)} has {job.kind === 'fill' ? 'this one' : 'this section'}</span>
             {job.kind === 'strip' && <span className="mt-[2px] text-[14px] tabular-nums">{g.filter((k) => isSpotSet(job.spots[k]!)).length} of {g.length} set</span>}
           </div>
@@ -1035,8 +1055,17 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       const [jid, i] = parse(c.id);
       choose(jobs.find((j) => j.id === jid)!, i);
     };
+    // The first of a strip, as a stretch of one: the next tap on a climb is the last.
+    const stripFrom = () => {
+      setInfo(false);
+      setCard(null);
+      setEdited(false);
+      calm();
+      setMarks({ a: c.id, b: c.id });
+      pressFeedback('tick');
+    };
     bar = info
-      ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={viewOnly ? undefined : change} onClose={() => setInfo(false)} /> }
+      ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={viewOnly ? undefined : change} onStrip={viewOnly || isNew(c.id) ? undefined : stripFrom} onClose={() => setInfo(false)} /> }
       : { key: 'belt', node: <div style={{ width: root.current?.clientWidth ?? innerWidth }}><Belt key={cardRegion} cards={belt.cards} loop={belt.loop} at={cardAt} wide={(root.current?.clientWidth ?? innerWidth) >= 700} onAt={beltAt} onOpen={(id) => { setCard(id); setInfo(true); pressFeedback('tick'); }} /></div> };
   }
   // A question waits over whatever else is open.
@@ -1103,9 +1132,10 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
         alsoLit={wall ? new Set(climber.walls.map((w) => w.id)) : undefined}
         wallFocus={near}
         onWhole={goHome}
-        outline={{ ids: new Set(job ? wallsFor(job) : wall ? [wall] : []), color: PINK }}
+        outline={{ ids: new Set(job ? wallsFor(job) : wall ? [wall] : []), color: PINK_HEX }}
         wallInset={desktop ? DESK : PHONE}
         cornerTop={12}
+        compact={!desktop}
         hold={viewOnly ? undefined : hold}
         onReady={(api) => (pan.current = api.panBy)}
         className="h-full"
@@ -1116,7 +1146,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
           <motion.div
             initial={reduced ? false : { scale: 0.7 }}
             animate={{ scale: 1 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 26 }}
+            transition={HOUSE_CURVE}
             className="absolute grid place-items-center font-semibold tabular-nums"
             style={{ width: markWidth(LIFT_D), height: LIFT_D, left: -markWidth(LIFT_D) / 2, top: -LIFT_D / 2 - (touching.current ? 34 : 0), borderRadius: LIFT_D * 0.34, fontSize: LIFT_D * 0.44, background: holdLook(lifted.hex).background, color: holdLook(lifted.hex).color, boxShadow: '0 10px 22px rgb(0 0 0 / 0.55)' }}
           >
@@ -1143,15 +1173,20 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
           <RemixIcon name="calendar" className="size-[20px]" />
         </button>
       )}
-      <motion.div initial={false} animate={{ top }} transition={{ duration: reduced ? 0 : 0.25 }} className="pointer-events-none absolute left-4 z-20 mt-[env(safe-area-inset-top)] flex flex-col items-start" style={{ textShadow: HALO, maxWidth: `calc(100% - ${acts.length || desktop ? 140 : 86}px)` }}>
+      <motion.div initial={false} animate={{ y: top - 14 }} transition={{ duration: reduced ? 0 : 0.25 }} className="pointer-events-none absolute left-4 z-20 mt-[env(safe-area-inset-top)] flex flex-col items-start" style={{ top: 14, textShadow: HALO, maxWidth: `calc(100% - ${acts.length || desktop ? 140 : 86}px)` }}>
         <div data-day-line className="text-[17px] leading-tight font-semibold tabular-nums">{status}</div>
-        {said && <div data-note role="status" className="mt-1 text-[14px]" style={{ color: note || offline || lateHere || cutOff ? INK : '#A9A8B0' }}>{said}</div>}
+        {said && <div data-note role="status" className="mt-1 text-[14px]" style={{ color: note || offline || stuck || lateHere || cutOff ? INK : '#A9A8B0' }}>{said}</div>}
         {link && (
           <button type="button" data-back onClick={link.on} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{link.text}</span>
           </button>
         )}
-        {whole && !viewOnly && !plans && old.length > 0 && (
+        {whole && !viewOnly && plans.length > 0 && (
+          <button type="button" data-back data-todays-plan onClick={onPlan} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] max-w-full items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
+            <span className="truncate rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{`Today’s plan: ${plans.join(', ')}`}</span>
+          </button>
+        )}
+        {whole && !viewOnly && !plans.length && old.length > 0 && (
           <button type="button" data-back data-old-plans onClick={() => void askOld()} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{`${old.length} old ${old.length === 1 ? 'plan' : 'plans'} to reset`}</span>
           </button>
@@ -1160,7 +1195,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center pb-[max(22px,env(safe-area-inset-bottom))] ${whole && !desktop ? 'mb-[78px]' : ''}`}>
         <AnimatePresence mode="popLayout" initial={false}>
           {bar && (
-            <motion.div key={bar.key} data-bar={bar.key} className="pointer-events-auto" initial={{ opacity: bar.key === 'belt' ? 1 : 0, scale: reduced ? 1 : bar.key === 'info' ? 0.6 : 0.94, y: reduced ? 0 : bar.key === 'belt' ? 150 : 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: reduced ? 1 : 0.94, transition: { duration: 0.1 } }} transition={{ type: 'spring', stiffness: 380, damping: 30 }}>
+            <motion.div key={bar.key} data-bar={bar.key} className="pointer-events-auto" initial={{ opacity: bar.key === 'belt' ? 1 : 0, scale: reduced ? 1 : bar.key === 'info' ? 0.6 : 0.94, y: reduced ? 0 : bar.key === 'belt' ? 150 : 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: reduced ? 1 : 0.94, transition: { duration: 0.1 } }} transition={HOUSE_CURVE}>
               {bar.node}
             </motion.div>
           )}

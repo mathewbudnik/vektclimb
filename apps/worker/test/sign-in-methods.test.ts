@@ -215,6 +215,15 @@ describe('emailed code rate limits (D1, per 10 minutes)', () => {
     expect((await sendFrom('other@example.com', '10.20.0.98')).status).toBe(200);
   });
 
+  it('the magic-link route has the same send limits, so it cannot mail an address without end', async () => {
+    const link = (email: string, ip: string) => send('POST', '/api/auth/sign-in/magic-link', { 'cf-connecting-ip': ip }, { email });
+    for (let i = 0; i < 5; i++) expect((await link('victim@example.com', `10.23.0.${i}`)).status).toBe(200);
+    const res = await link('Victim@example.com', '10.23.0.99');
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect(mail).toHaveLength(5);
+  });
+
   it('at most 20 sends per IP, across emails', async () => {
     for (let i = 0; i < 20; i++) expect((await sendFrom(`c${i}@example.com`, '10.21.0.1')).status).toBe(200);
     const res = await sendFrom('c20@example.com', '10.21.0.1');
@@ -234,9 +243,25 @@ describe('emailed code rate limits (D1, per 10 minutes)', () => {
     expect(statuses).toEqual([200, 200, 200, 200]);
   });
 
-  it('at most 10 sign-in attempts per email, so a fixed review code cannot be brute-forced', async () => {
+  it('10 wrong tries from one address lock out only that address, not the same email from another', async () => {
+    for (let i = 0; i < 10; i++) expect((await tryCode('victim@example.com', '10.25.0.1')).status).not.toBe(429);
+    const res = await tryCode('Victim@example.com', '10.25.0.1');
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect((await tryCode('victim@example.com', '10.25.0.2')).status).not.toBe(429);
+  });
+
+  it('at most 50 sign-in attempts per address across emails (room for gym Wi-Fi)', async () => {
+    for (let i = 0; i < 50; i++) expect((await tryCode(`d${i}@example.com`, '10.26.0.1')).status).not.toBe(429);
+    const res = await tryCode('d50@example.com', '10.26.0.1');
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect((await tryCode('d50@example.com', '10.26.0.2')).status).not.toBe(429);
+  });
+
+  it('at most 30 sign-in attempts per email from any addresses, so a fixed review code cannot be brute-forced', async () => {
     const e = { ...env, REVIEW_LOGIN_EMAIL: 'review@vekt.test', REVIEW_LOGIN_CODE: '424242' };
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 30; i++) {
       const res = await send('POST', '/api/auth/sign-in/email-otp', { 'cf-connecting-ip': `10.22.0.${i}` }, { email: 'review@vekt.test', otp: '000000' }, e);
       expect(res.status).not.toBe(429);
     }
@@ -244,6 +269,19 @@ describe('emailed code rate limits (D1, per 10 minutes)', () => {
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: 'rate_limited' });
     expect((await tryCode('someone@example.com', '10.22.0.98')).status).not.toBe(429);
+  });
+
+  it('the review address also has a daily cap, which the 10-minute window alone would let through', async () => {
+    const e = { ...env, REVIEW_LOGIN_EMAIL: 'review@vekt.test', REVIEW_LOGIN_CODE: '424242' };
+    const t = Date.now() - 2 * 3_600_000; // outside the 10-minute window
+    for (let i = 0; i < 50; i++) db.prepare("insert into otp_attempts (kind, key, at) values ('review-day', 'review@vekt.test', ?)").run(t + i);
+    const res = await send('POST', '/api/auth/sign-in/email-otp', { 'cf-connecting-ip': '10.24.0.1' }, { email: 'Review@vekt.test', otp: '424242' }, e);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect((await tryCode('someone@example.com', '10.24.0.2')).status).not.toBe(429);
+    // A day later the tries stop counting.
+    db.prepare('update otp_attempts set at = at - 86400000').run();
+    expect((await send('POST', '/api/auth/sign-in/email-otp', { 'cf-connecting-ip': '10.24.0.3' }, { email: 'review@vekt.test', otp: '424242' }, e)).status).not.toBe(429);
   });
 
   it('the window slides: old attempts stop counting after 10 minutes', async () => {

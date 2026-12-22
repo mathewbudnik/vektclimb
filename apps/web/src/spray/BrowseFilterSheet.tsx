@@ -91,7 +91,7 @@ export function BrowseFilterSheet({
   ];
   if (picking && photo)
     return (
-      <SpraySheet detent="full" title={pickerTitle} onClose={() => setPicking(false)}>
+      <SpraySheet detent="full" title={pickerTitle} onClose={() => setPicking(false)} back>
         <div className="max-h-[calc(85dvh-5rem)] overflow-y-auto">
           <HoldFilterPicker
             photo={photo}

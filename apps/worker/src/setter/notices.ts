@@ -99,8 +99,9 @@ noticeRoutes.post('/push/native', async (c) => {
 
 noticeRoutes.post('/push/unsubscribe', async (c) => {
   const userId = await setterAccount(c);
-  const { endpoint, token } = await body(c, SetterPushOffSchema);
+  const { endpoint, token, allNative } = await body(c, SetterPushOffSchema);
   if (endpoint) await c.env.DB.prepare('DELETE FROM setter_push_subs WHERE user_id = ? AND endpoint = ?').bind(userId, endpoint).run();
   if (token) await c.env.DB.prepare('DELETE FROM setter_push_subs WHERE user_id = ? AND apns_token = ?').bind(userId, token.toLowerCase()).run();
+  else if (allNative) await c.env.DB.prepare('DELETE FROM setter_push_subs WHERE user_id = ? AND apns_token IS NOT NULL').bind(userId).run();
   return c.json(await settingsOf(c, userId));
 });

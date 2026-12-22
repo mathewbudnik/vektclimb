@@ -19,8 +19,11 @@ vi.mock('./useProblems', () => ({ useProblem: () => problemQ, useProblemActions:
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: noop, history: { back: noop } }), useParams: () => ({}), useBlocker: () => {} }));
+// The map-first switch (map/mapFirst.ts): off unless a test turns it on.
+const flags = vi.hoisted(() => ({ mapFirst: false }));
+vi.mock('../map/mapFirst', async (orig) => ({ ...(await orig<typeof import('../map/mapFirst')>()), mapFirstOn: () => flags.mapFirst }));
 
-const { ProblemSetterView, DetailsStep, CheckStep, ProblemSaveError } = await import('./ProblemSetter');
+const { ProblemSetterView, DetailsStep, CheckStep, ProblemSaveError, stepBefore, stepBackFirst } = await import('./ProblemSetter');
 const { initForm } = await import('./problemForm');
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -189,6 +192,18 @@ describe('ProblemSetterView holds step', () => {
     expect(t).toContain("Leave without saving? This problem isn't saved yet.");
     expect(t).toContain('Leave');
     expect(t).toContain('Stay');
+  });
+  it('map-first: leaving answers through the app’s one confirm, Leave in red and Stay beside it (D16)', () => {
+    flags.mapFirst = true;
+    try {
+      const h = html({ wallId: 'w1', useGuard: () => ({ blocked: true, proceed: noop, stay: noop }) });
+      const ask = h.match(/<div role="alert" data-ask="leave".*?<\/div><\/div><\/div>/)?.[0] ?? '';
+      expect(ask).toContain('data-glass-confirm');
+      expect(ask).toMatch(/data-control="confirm-yes"[^>]*aria-label="Leave"[^>]*style="color:var\(--ink-vermilion-text\)"[^>]*>Leave</);
+      expect(ask).toMatch(/data-control="confirm-no"[^>]*aria-label="Stay"[^>]*>Stay</);
+    } finally {
+      flags.mapFirst = false;
+    }
   });
   it('the leave prompt is pinned to the top of the screen', () => {
     const h = html({ wallId: 'w1', useGuard: () => ({ blocked: true, proceed: noop, stay: noop }) });
@@ -411,5 +426,26 @@ describe('an old draft (S6)', () => {
   });
   it('shows Publish when it can', () => {
     expect(text(view(true))).toMatch(/\bPublish\b/);
+  });
+});
+
+describe('the header Back', () => {
+  it('steps back one step, and leaves only from the first', () => {
+    expect(stepBefore('check')).toBe('details');
+    expect(stepBefore('details')).toBe('holds');
+    expect(stepBefore('holds')).toBeNull();
+  });
+
+  // The header Back's `first` handler. (No live DOM renderer in this repo and a static render runs no effects, so this
+  // tests the handler itself rather than a click through ProblemSetterView.)
+  it('on step 2 the header Back goes to step 1, and does nothing while a save is under way', () => {
+    const goStep = vi.fn();
+    expect(stepBackFirst('details', false, goStep)).toBe(true);
+    expect(goStep).toHaveBeenCalledWith('holds');
+    goStep.mockClear();
+    expect(stepBackFirst('check', true, goStep)).toBe(true);
+    expect(goStep).not.toHaveBeenCalled();
+    expect(stepBackFirst('holds', false, goStep)).toBe(false);
+    expect(goStep).not.toHaveBeenCalled();
   });
 });

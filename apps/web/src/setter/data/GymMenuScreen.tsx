@@ -44,7 +44,7 @@ function BodyFields({ body, label, onChange, kinds }: { body: GymMenuItem['body'
         </>
       )}
       {body.type === 'text' && (
-        <textarea className={`${input} py-2`} rows={4} maxLength={2000} aria-label={`${label} text`} value={body.text} onChange={(e) => onChange({ type: 'text', text: e.target.value })} />
+        <textarea className={`${input} h-auto py-2`} rows={4} maxLength={2000} aria-label={`${label} text`} value={body.text} onChange={(e) => onChange({ type: 'text', text: e.target.value })} />
       )}
     </>
   );
@@ -227,13 +227,13 @@ export function GymMenuScreen() {
   const gym = useSetterGym(slug);
   const menu = useGymMenu(slug);
   const title = 'Gym info menu';
-  if (gym.isPending || menu.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  if (gym.isPending || menu.isPending) return <SetterShell column="lg:max-w-xl" title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell column="lg:max-w-xl" title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const shell = { slug: gym.data.slug, name: gym.data.name, role: gym.data.role };
-  if (gym.data.role !== 'admin') return <SetterShell gym={shell} title={title}><Note>Only admins can change the gym menu.</Note></SetterShell>;
-  if (!menu.data) return <SetterShell gym={shell} title={title}><Note>The menu didn’t load. Reload and try again.</Note></SetterShell>;
+  if (gym.data.role !== 'admin') return <SetterShell column="lg:max-w-xl" gym={shell} title={title}><Note>Only admins can change the gym menu.</Note></SetterShell>;
+  if (!menu.data) return <SetterShell column="lg:max-w-xl" gym={shell} title={title}><Note>The menu didn’t load. Reload and try again.</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title}>
+    <SetterShell column="lg:max-w-xl" gym={shell} title={title}>
       <GymMenuForm slug={slug} start={menu.data} />
     </SetterShell>
   );

@@ -11,7 +11,7 @@ import * as copy from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
 import { selectionOrder } from './holdEdits';
 import { useHolds } from './useHolds';
-import { GLASS_TAP, sprayTextButton, useSprayGlass } from './glass';
+import { GLASS_FILL_TAP, GLASS_TAP, sprayTextButton, useSprayGlass } from './glass';
 
 const BTN = `${pill} px-4 ${FOCUS_RING}`;
 const SELECT = `min-h-11 min-w-11 rounded-full border border-hair bg-bg px-3 ${FOCUS_RING}`;
@@ -81,7 +81,7 @@ export function HoldFilterPicker({ photo, url, onPick, onCancel }: { photo: { id
       )}
       <p role="status" aria-live="polite" className="sr-only">{pickerBody(chosen)}</p>
       <div className="flex flex-wrap gap-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <button type="button" data-pick-hold disabled={chosen === null} onClick={() => chosen && onPick(chosen)} className={glass ? `${GLASS_TAP} vekt-glass-fill` : `${BTN} bg-fg text-bg`}>{copy.pickerShow}</button>
+        <button type="button" data-pick-hold disabled={chosen === null} onClick={() => chosen && onPick(chosen)} className={glass ? GLASS_FILL_TAP : `${BTN} bg-fg text-bg`}>{copy.pickerShow}</button>
         <button type="button" onClick={onCancel} className={glass ? GLASS_TAP : BTN}>{copy.pickerCancel}</button>
       </div>
     </div>

@@ -16,7 +16,7 @@ import { NOTICE_MS, RESULT_MS, UNDO_MS, clearHeld, readHeldAll, writeHeld, type 
 export type MapLogClimb = { id: string; wallId: string; wallName: string; grade: string; hold: string; hold2?: string | null };
 
 export type Bar =
-  | { kind: 'send'; climb: MapLogClimb; flash: boolean; phase: 'held' | 'posting' | 'saved' | 'queued' | 'failed'; xp: number | null; line: string | null; notice: string | null }
+  | { kind: 'send'; climb: MapLogClimb; flash: boolean; phase: 'held' | 'posting' | 'saved' | 'queued' | 'failed'; xp: number | null; line: string | null; notice: string | null; short?: string | null }
   | { kind: 'try'; climb: MapLogClimb; tries: number }
   | { kind: 'note'; climb: MapLogClimb | null; text: string; link?: { to: '/onboarding'; label: string } };
 
@@ -133,14 +133,16 @@ export function createMapLog(deps: MapLogDeps) {
       return outcome;
     }
     const result = { sends: 1, xp: 0, state: failed && outcome.status === 'failed' ? ('failed' as const) : ('saved' as const), outcome };
-    const notice = notices(result)[0]?.text ?? null;
+    const first = notices(result)[0];
+    const notice = first?.text ?? null;
     if (failed) {
       setBar({ ...shown, phase: 'failed', xp: null, line: null, notice: notice ?? 'Not saved. Try again.' }, NOTICE_MS);
     } else if (outcome.status === 'queued') {
       setBar({ ...shown, phase: 'queued', xp: null, line: QUEUED_LINE, notice: null }, RESULT_MS);
     } else {
       const r = deps.gameOn && deps.userId ? sendResult(outcome, { wallId: e.climb.wallId, wallName: e.climb.wallName, me: deps.userId, perSend: deps.perSend }) : null;
-      setBar({ ...shown, phase: 'saved', xp: r?.xp ?? null, line: r?.line ?? null, notice }, notice ? NOTICE_MS : RESULT_MS);
+      // `short` is the map-first dock's line; the climb sheet and the old bar keep the full sentence.
+      setBar({ ...shown, phase: 'saved', xp: r?.xp ?? null, line: r?.line ?? null, notice, short: first?.short ?? null }, notice ? NOTICE_MS : RESULT_MS);
     }
     return outcome;
   }
@@ -281,6 +283,25 @@ export function createMapLog(deps: MapLogDeps) {
       void post(e);
     },
 
+    /** Another player, or nobody: the ticks made on this phone were the last player's. */
+    forgetLocal() {
+      if (localSent.size === 0) return;
+      localSent = new Set();
+      publish();
+    },
+
+    /**
+     * The server's sent list has new data: a climb it has no longer needs its local tick, so the list is the truth from
+     * here and a send deleted later (Sessions) reads unsent again. Not the queued sends: a queue entry clears before the
+     * list refetches, and the mark would read unsent in between.
+     */
+    confirm(ids: ReadonlySet<string> | undefined) {
+      if (!ids) return;
+      const before = localSent;
+      for (const id of before) if (ids.has(id)) setLocal(id, false);
+      if (localSent !== before) publish();
+    },
+
     /** The page is hiding: a held send goes out now. A bar on screen keeps its timer, so it still hides when the tab is back. */
     flush() {
       if (held) void post(held);
@@ -312,6 +333,8 @@ export function useMapLog(opts: {
   /** Points one send at your tier is worth here, for the wall line (gym.config.atTierPoints, default 100). */
   perSend: number;
   sentIds: ReadonlySet<string> | undefined;
+  /** The server's sent list alone (GET /api/me/sent, no queued sends): a climb on it drops its local tick (`confirm`). */
+  serverSent?: ReadonlySet<string>;
   /** A send's post settled: the map refetches its live state. */
   onSettled?: (wallId: string, status: LogOutcome['status']) => void;
   /** The server's answer for a send, for the capture moment. */
@@ -387,6 +410,18 @@ export function useMapLog(opts: {
       c.dispose();
     };
   }, [c]);
+
+  // A change of player (sign-out, another sign-in): the last player's ticks leave the map.
+  const lastUser = useRef(opts.userId);
+  useEffect(() => {
+    if (lastUser.current !== null && lastUser.current !== opts.userId) c.forgetLocal();
+    lastUser.current = opts.userId;
+  }, [c, opts.userId]);
+
+  // After revive, so a remount's first check can publish.
+  useEffect(() => {
+    c.confirm(opts.serverSent);
+  }, [c, opts.serverSent]);
 
   return { bar: state.bar, localSent: state.localSent, triesOf, warm: c.warm, logSend: c.logSend, logTry: c.logTry, undo: c.undo, openDetails: c.openDetails, dismiss: c.dismiss };
 }

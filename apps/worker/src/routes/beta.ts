@@ -1,9 +1,10 @@
 // Beta clips. GET /status says whether beta is on, PUT /climbs/:id uploads (or replaces) your clip on a climb, GET /climbs/:id lists a climb's clips,
 // GET /counts counts them for a list of climbs, PUT /clips/:id/poster adds a poster, DELETE /clips/:id removes a clip,
 // and GET /media/:id/video|poster serves the bytes behind a signed URL, with Range support.
-import { BETA_CLIP_TYPES, BETA_KINDS, BETA_MAX_BYTES, BETA_MAX_MS, BETA_MAX_POSTER_BYTES, betaTypeOf, type BetaClip, type BetaCounts, type BetaKind, type BetaList, type BetaStatus, type BetaUploaded } from '@vekt/shared';
+import { BETA_CLIP_TYPES, BETA_KINDS, BETA_MAX_BYTES, BETA_MAX_MS, BETA_MAX_POSTER_BYTES, BETA_MAX_TOTAL_BYTES, betaTypeOf, type BetaClip, type BetaCounts, type BetaKind, type BetaList, type BetaStatus, type BetaUploaded } from '@vekt/shared';
 import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { takeAct } from '../act';
 import { refuseIfSuspended, requirePlayer } from '../auth';
 import { VISIBLE_CLIPS_SQL, deleteClipObjects, extFor, posterKey, signMedia, verifyMedia, videoKey, type MediaKind } from '../beta';
 import type { Env } from '../index';
@@ -14,6 +15,9 @@ type C = Context<{ Bindings: Env }>;
 export const betaRoutes = new Hono<{ Bindings: Env }>();
 
 const MAX_COUNT_IDS = 100;
+
+/** The bytes of a player's clips on every climb but this one, as SQL. */
+const othersBytes = (user: string, climb: string) => `(SELECT coalesce(sum(bytes), 0) FROM beta_clips WHERE user_id = ${user} AND climb_id != ${climb})`;
 
 /** requirePlayer, with this feature's 401 body. */
 const signedIn = (c: C) =>
@@ -62,8 +66,9 @@ betaRoutes.get('/climbs/:climbId', async (c) => {
       kind: r.kind,
       durationMs: r.duration_ms,
       createdAt: r.created_at,
-      videoUrl: `/api/beta/media/${r.id}/video?${await signMedia(c.env, r.id, 'video', now)}`,
-      posterUrl: r.has_poster ? `/api/beta/media/${r.id}/poster?${await signMedia(c.env, r.id, 'poster', now)}` : null,
+      // Your own clip's links keep playing while it is held for review; anyone else's stop.
+      videoUrl: `/api/beta/media/${r.id}/video?${await signMedia(c.env, r.id, 'video', now, r.user_id === player.id)}`,
+      posterUrl: r.has_poster ? `/api/beta/media/${r.id}/poster?${await signMedia(c.env, r.id, 'poster', now, r.user_id === player.id)}` : null,
     })),
   );
   return c.json({ enabled: true, clips } satisfies BetaList);
@@ -111,25 +116,38 @@ betaRoutes.put('/climbs/:climbId', async (c) => {
   const kind = c.req.query('kind');
   if (!BETA_KINDS.includes(kind as BetaKind)) return c.json({ error: 'invalid', field: 'kind' }, 400);
   const durationMs = Math.min(BETA_MAX_MS, Math.max(0, Math.round(Number(c.req.query('durationMs')) || 0)));
+  // A player's clips together stay under BETA_MAX_TOTAL_BYTES (the clip this one replaces doesn't count), and uploads,
+  // replacements included, are counted hourly. Both are settled before a byte is stored; the total is checked again at insert.
+  const others = await db.prepare(`SELECT ${othersBytes('?1', '?2')} AS n`).bind(player.id, climbId).first<{ n: number }>();
+  if ((others?.n ?? 0) + bytes > BETA_MAX_TOTAL_BYTES) return c.json({ error: 'over_quota' }, 413);
+  if (!(await takeAct(db, player.id, 'beta_upload', Date.now()))) return c.json({ error: 'rate_limited' }, 429);
 
-  const previous = await db
-    .prepare('SELECT id, content_type FROM beta_clips WHERE user_id = ? AND climb_id = ?')
-    .bind(player.id, climbId)
-    .first<{ id: string; content_type: string }>();
   const id = crypto.randomUUID();
   await bucket.put(videoKey(id, BETA_CLIP_TYPES[type]), c.req.raw.body, { httpMetadata: { contentType: type } });
+  // The clip this one replaces is read in the same batch as the write, after the body arrived: an upload that overlapped
+  // and landed first is the one replaced, so its objects go too.
+  let previous: { id: string; content_type: string } | undefined;
+  let written;
   try {
-    await db
-      .prepare(
-        `INSERT INTO beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9)
-         ON CONFLICT (user_id, climb_id) DO UPDATE SET id = ?1, gym_id = ?4, kind = ?5, duration_ms = ?6, bytes = ?7, content_type = ?8, has_poster = 0, created_at = ?9`,
-      )
-      .bind(id, player.id, climbId, climb.gym_id, kind, durationMs, bytes, type, Date.now())
-      .run();
+    const [before, upsert] = await db.batch([
+      db.prepare('SELECT id, content_type FROM beta_clips WHERE user_id = ? AND climb_id = ?').bind(player.id, climbId),
+      db
+        .prepare(
+          `INSERT INTO beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at)
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9 WHERE ${othersBytes('?2', '?3')} + ?7 <= ?10
+           ON CONFLICT (user_id, climb_id) DO UPDATE SET id = ?1, gym_id = ?4, kind = ?5, duration_ms = ?6, bytes = ?7, content_type = ?8, has_poster = 0, created_at = ?9`,
+        )
+        .bind(id, player.id, climbId, climb.gym_id, kind, durationMs, bytes, type, Date.now(), BETA_MAX_TOTAL_BYTES),
+    ]);
+    previous = (before!.results as { id: string; content_type: string }[])[0];
+    written = upsert!;
   } catch (err) {
     await deleteClipObjects(c.env, id, BETA_CLIP_TYPES[type]); // no row points at it
     throw err;
+  }
+  if (written.meta.changes === 0) {
+    await deleteClipObjects(c.env, id, BETA_CLIP_TYPES[type]); // uploads in parallel went over the total
+    return c.json({ error: 'over_quota' }, 413);
   }
   if (previous) {
     await dropClipReports(db, previous.id); // the old clip is gone, so are the reports and the hold on it
@@ -151,6 +169,7 @@ betaRoutes.put('/clips/:id/poster', async (c) => {
   if (c.req.header('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'image/jpeg') return c.json({ error: 'unsupported_type' }, 415);
   const bytes = bodyLength(c, BETA_MAX_POSTER_BYTES);
   if (bytes instanceof Response) return bytes;
+  if (!(await takeAct(db, player.id, 'beta_poster', Date.now()))) return c.json({ error: 'rate_limited' }, 429);
   await bucket.put(posterKey(id), c.req.raw.body, { httpMetadata: { contentType: 'image/jpeg' } });
   const set = await db.prepare('UPDATE beta_clips SET has_poster = 1 WHERE id = ? AND user_id = ?').bind(id, player.id).run();
   if (set.meta.changes === 0) {
@@ -201,13 +220,18 @@ const serveMedia = (kind: MediaKind) => async (c: C) => {
   c.header('Cache-Control', 'private, no-store'); // for the JSON errors; the media response sets its own
   const id = c.req.param('id') ?? '';
   const now = Date.now();
-  if (!(await verifyMedia(c.env, id, kind, c.req.query('exp') ?? null, c.req.query('sig') ?? null, now))) {
+  const review = c.req.query('review') === '1';
+  if (!(await verifyMedia(c.env, id, kind, c.req.query('exp') ?? null, c.req.query('sig') ?? null, now, review))) {
     return c.json({ error: 'forbidden' }, 403);
   }
   const bucket = c.env.BETA;
   if (!bucket) return c.json({ error: 'not_found' }, 404);
   const clip = await c.env.DB.prepare('SELECT content_type, has_poster FROM beta_clips WHERE id = ?').bind(id).first<{ content_type: string; has_poster: number }>();
   if (!clip || (kind === 'poster' && !clip.has_poster)) return c.json({ error: 'not_found' }, 404);
+  // A held clip plays only from a review link (its owner's, or the moderator's).
+  if (!review && (await c.env.DB.prepare("SELECT 1 FROM moderation_holds WHERE target_type = 'clip' AND target_id = ? AND resolved_at IS NULL").bind(id).first())) {
+    return c.json({ error: 'not_found' }, 404);
+  }
   const key = kind === 'video' ? videoKey(id, extFor(clip.content_type)) : posterKey(id);
   const head = await bucket.head(key);
   if (!head) return c.json({ error: 'not_found' }, 404);

@@ -155,7 +155,7 @@ export function FillButton({
       disabled={disabled}
       data-control={name}
       data-pressed={pressedAttr(p.state)}
-      className={`vekt-glass ${plain || danger ? '' : 'vekt-glass-fill'} inline-flex h-[50px] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold disabled:cursor-default disabled:opacity-50 ${className}`}
+      className={`vekt-glass ${plain || danger ? '' : 'vekt-glass-fill'} inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold disabled:cursor-default disabled:opacity-50 ${className}`}
       style={danger ? { backgroundColor: 'rgb(255 69 58 / 0.22)', color: '#FF6961' } : undefined}
       {...p.handlers}
       onClick={p.guardClick(() => onTap?.())}
@@ -165,10 +165,8 @@ export function FillButton({
   );
 }
 
-/** A text field in the sheet's look: label over a rounded, lightly lit well. */
-export const fieldInput =
-  'h-12 w-full rounded-[14px] border-0 bg-white/[0.07] px-4 text-[17px] text-fg outline-none placeholder:text-fg-muted focus-visible:ring-2 focus-visible:ring-white/40 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-[#FF6961]/70';
-export const fieldLabel = 'type-label text-fg-muted';
+/** The text field and its label: the app's one (design/field.ts). */
+export { fieldInput, fieldLabel } from '../design/field';
 
 /** Plain text on a page (a page's opening line, a list's empty state). */
 export function PageText({ children, muted = false }: { children: ReactNode; muted?: boolean }) {

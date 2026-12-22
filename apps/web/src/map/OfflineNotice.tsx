@@ -1,6 +1,5 @@
+import { TryAgain } from '../design/TryAgain';
 import { clockTime } from './territoryCopy';
-
-const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
 
 /**
  * The live region the notice appears in. It is mounted before the notice, so a screen reader that has
@@ -29,9 +28,9 @@ export function OfflineNotice({ since, onRetry, short = false }: { since: number
             ? `Can’t reach VEKT. Walls may have changed hands since ${clockTime(since)}.`
             : `Can’t reach VEKT. This is the map from ${clockTime(since)}, so walls may have changed hands since.`}
       </p>
-      <button type="button" onClick={onRetry} className={`${TEXT_ACTION} -ml-2`}>
-        Try again
-      </button>
+      <div className="mt-2 flex">
+        <TryAgain onTap={onRetry} />
+      </div>
     </div>
   );
 }

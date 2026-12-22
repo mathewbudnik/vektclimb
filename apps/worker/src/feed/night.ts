@@ -4,7 +4,7 @@ import { isCharacterId, isGymSlug, sessionId, type NightCard } from '@vekt/share
 import { allUnitNames } from '../inbox/items';
 import { groupSessions, localDay } from '../sessionGroups';
 import { privateSessions } from './audience';
-import { feedPeople } from './person';
+import { crewOrFollower, feedPeople } from './person';
 import { sendRows, type FeedWindow } from './sessions';
 import type { HomeGym } from './sets';
 import type { FeedCtx } from './visible';
@@ -32,8 +32,8 @@ function busiest(takes: Take[]): string | null {
 /**
  * Totals count every real climber, private sessions and hidden names too; game characters and deleted accounts are left out
  * entirely. `sentence` names the busiest wall and its takers in order, as the viewer sees them ("you" for the viewer), leaving
- * out hidden or held names, blocked climbers, gone accounts and anyone whose session that day is private. It is "" when nobody
- * nameable is left. What is learned about the takers is added to `ctx`.
+ * out hidden or held names, private accounts (but to their crew and followers), blocked climbers, gone accounts and anyone whose
+ * session that day is private. It is "" when nobody nameable is left. What is learned about the takers is added to `ctx`.
  */
 export async function nightCards(db: D1Database, viewerId: string, gym: HomeGym, window: FeedWindow, ctx: FeedCtx): Promise<NightCard[]> {
   const slug = gym.slug;
@@ -70,12 +70,13 @@ export async function nightCards(db: D1Database, viewerId: string, gym: HomeGym,
   }
 
   const takers = [...new Set(shown.flatMap(([d]) => (takesByDay.get(d) ?? []).map((t) => t.user_id)))];
-  const [{ people, hidden, gone }, priv, units] = await Promise.all([
+  const [{ people, hidden, closed, gone }, priv, units] = await Promise.all([
     feedPeople(db, ctx, takers),
     privateSessions(db, takers, shown.map(([d]) => d).sort()[0]!),
     allUnitNames(db),
   ]);
   for (const id of hidden) ctx.hidden.add(id);
+  for (const id of closed) ctx.closed.add(id);
   for (const id of gone) ctx.gone.add(id);
   for (const id of priv) ctx.private.add(id);
 
@@ -88,7 +89,8 @@ export async function nightCards(db: D1Database, viewerId: string, gym: HomeGym,
     for (const t of takes) {
       if (t.unit !== wall) continue;
       const id = t.user_id;
-      const nameable = id === viewerId || !(ctx.blocked.has(id) || hidden.has(id) || gone.has(id) || priv.has(sessionId(id, slug, d)));
+      const shut = closed.has(id) && !crewOrFollower(ctx, id); // a private account is named to its crew and followers only
+      const nameable = id === viewerId || !(ctx.blocked.has(id) || hidden.has(id) || shut || gone.has(id) || priv.has(sessionId(id, slug, d)));
       if (!nameable) continue;
       const name = id === viewerId ? 'you' : people.get(id)!.name;
       if (last !== id) names.push(name); // by id: two climbers can share a display name

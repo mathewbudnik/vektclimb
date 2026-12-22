@@ -68,6 +68,36 @@ const comment = (viewer: P, owner: P, body: unknown = { body: 'Nice' }) => call(
 const follow = async (by: P, who: P) => expect((await call('POST', `/api/follows/${who.id}`, undefined, by.cookie)).status).toBe(200);
 
 describe('session detail route', () => {
+  it("a private account's session opens for its crew and earlier followers only, by its URL too; a block wins", async () => {
+    const [a, b, c, d] = [await player('Ada'), await player('Bo'), await player('Cy'), await player('Di')];
+    await follow(a, b);
+    await follow(c, b);
+    f.db.exec(`update players set private_account = 1 where id = '${b.id}';
+      insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Crew', 'ABC', '${d.id}', 0);
+      insert into crew_members (crew_id, user_id, joined_at) values ('cr1', '${d.id}', 0), ('cr1', '${b.id}', 0)`);
+    send(b.id, NOW - HOUR);
+    const stranger = await player('Eve');
+    expect(await status(stranger, b)).toBe(404);
+    expect(await status(a, b)).toBe(200);
+    expect(await status(d, b)).toBe(200);
+    expect(await status(b, b)).toBe(200);
+    expect((await call('POST', '/api/blocks', { userId: c.id }, b.cookie)).status).toBe(200);
+    expect(await status(c, b)).toBe(404);
+    expect((await comment(stranger, b)).status).toBe(404);
+  });
+
+  it("a private commenter's grade shows only to its crew and earlier followers", async () => {
+    const [o, p, a, stranger] = [await player('Ola'), await player('Pip'), await player('Ada'), await player('Eve')];
+    send(o.id, NOW - HOUR);
+    send(p.id, NOW - 2 * DAY, { label: 'V5', grade: 5 });
+    await follow(a, p);
+    expect((await comment(p, o)).status).toBe(201);
+    f.db.exec(`update players set private_account = 1 where id = '${p.id}'`);
+    const gradeSeenBy = async (v: P) => (await detail(v, o)).comments.map((k) => [k.author.name, k.author.grade]);
+    expect(await gradeSeenBy(a)).toEqual([['Pip', 'V5']]);
+    expect(await gradeSeenBy(stranger)).toEqual([['Pip', null]]);
+  });
+
   it('signed out gets 401', async () => {
     expect((await call('GET', `/api/sessions/x/sst/${TODAY}`)).status).toBe(401);
   });
@@ -259,6 +289,37 @@ describe('session comments', () => {
     expect(forA.comments).toEqual([{ ...posted, own: false, author: { ...posted.author, followable: true } }]); // followable is from Ada's side
   });
 
+  it('a retry with the same id gives back the stored comment and uses no hourly room; a different body is 409 duplicate_id', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const c = await player('Cy');
+    send(a.id, NOW - HOUR);
+    const id = '8E1C1C0E-3A52-4F3E-9C55-2A1A5B0F8C11';
+    const first = await comment(b, a, { id, body: 'Strong day' });
+    expect(first.status).toBe(201);
+    const posted = SessionCommentSchema.parse(await first.json());
+    expect(posted.id).toBe(id.toLowerCase());
+    const stored = () => (f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n;
+    const acts = () => (f.db.prepare("select count(*) n from act_requests where kind = 'session_comment'").get() as { n: number }).n;
+    const again = await comment(b, a, { id, body: 'Strong day' });
+    expect(again.status).toBe(200);
+    expect(SessionCommentSchema.parse(await again.json())).toEqual(posted);
+    expect([stored(), acts()]).toEqual([1, 1]);
+    expect(await (await comment(b, a, { id, body: 'Weak day' })).json()).toEqual({ error: 'duplicate_id' });
+    expect((await comment(c, a, { id, body: 'Strong day' })).status).toBe(409);
+    expect(stored()).toBe(1);
+  });
+
+  it('two retries at once with one id make one comment', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    const id = 'ad1c1c0e-3a52-4f3e-9c55-2a1a5b0f8c11';
+    const [x, y] = await Promise.all([comment(b, a, { id, body: 'same' }), comment(b, a, { id, body: 'same' })]);
+    expect([x.status, y.status].sort()).toEqual([200, 201]);
+    expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(1);
+  });
+
   it('a NEVER word is 400 comment_not_allowed: no row, no echo, the hourly count does not move; swearing still posts', async () => {
     const a = await player('Ada');
     const b = await player('Bo');
@@ -294,6 +355,13 @@ describe('session comments', () => {
     expect((await comment(a, a, { body: 'x'.repeat(COMMENT_MAX) })).status).toBe(201);
   });
 
+  it('a comment of many lines, stacked marks or a link is 400', async () => {
+    const a = await player('Ada');
+    send(a.id, NOW - HOUR);
+    for (const body of ['a\n'.repeat(250), 'a\n\n\nb', 'a' + '\u0301'.repeat(40), 'see www.example.com']) expect((await comment(a, a, { body })).status, body).toBe(400);
+    expect((await comment(a, a, { body: 'Strong day\n\nproud of it' })).status).toBe(201);
+  });
+
   it('the 31st comment within an hour is 429; an hour later it works again', async () => {
     const a = await player('Ada');
     const b = await player('Bo');
@@ -305,6 +373,19 @@ describe('session comments', () => {
     expect((await comment(a, a)).status).toBe(201); // the limit is per author
     vi.setSystemTime(NOW + HOUR + 1000);
     expect((await comment(b, a)).status).toBe(201);
+  });
+
+  it('deleting comments does not give back the hour: post and delete 30 times, the 31st post is 429', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    for (let i = 0; i < 30; i++) {
+      const res = await comment(b, a, { body: `c${i}` });
+      expect(res.status).toBe(201);
+      const { id } = (await res.json()) as { id: string };
+      expect((await call('DELETE', `/api/comments/${id}`, undefined, b.cookie)).status).toBe(204);
+    }
+    expect((await comment(b, a)).status).toBe(429);
   });
 
   it('a comment on a private, missing or blocked session is 404 and stores nothing', async () => {
@@ -338,6 +419,18 @@ describe('session comments', () => {
     expect((await call('POST', '/api/blocks', { userId: b.id }, a.cookie)).status).toBe(200);
     expect((await detail(a, a)).comments.map((k) => k.body)).toEqual(['from Cy']);
     expect((await detail(c, a)).comments.map((k) => k.body).sort()).toEqual(['from Bo', 'from Cy']);
+  });
+
+  it("DELETE takes the comment's reports and hold with it, so the owner's review page has no dead item", async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    const id = ((await (await comment(b, a)).json()) as { id: string }).id;
+    f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, note, created_at) values ('r1', '${a.id}', 'comment', '${id}', 'harassment', null, ${NOW})`);
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('comment', '${id}', ${NOW})`);
+    expect((await call('DELETE', `/api/comments/${id}`, undefined, b.cookie)).status).toBe(204);
+    expect(f.db.prepare("select count(*) n from reports where target_type = 'comment'").get()).toEqual({ n: 0 });
+    expect(f.db.prepare("select count(*) n from moderation_holds where target_type = 'comment'").get()).toEqual({ n: 0 });
   });
 
   it('DELETE: a third party gets 404, the author and the session owner 204', async () => {

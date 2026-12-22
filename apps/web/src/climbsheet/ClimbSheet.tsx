@@ -22,6 +22,7 @@ import { RemixIcon } from '../design/remixIcons';
 import { GlassSheet, GlassTile, GradeChip, RatingStars, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { useGym } from '../gym/GymContext';
+import { useLogQueue } from '../log/useLogQueue';
 import { readHeldAll } from '../map/hold/heldSend';
 import { useMapLog, type MapLogClimb } from '../map/hold/useMapLog';
 import { POPULARITY_KEY, usePopularity } from '../map/usePopularity';
@@ -30,15 +31,21 @@ import { SENT_KEY, useSent } from '../sent/useSent';
 import { useMe } from '../session';
 import { StackPage } from '../settings/sheetStack';
 import { climbStats, colourName, gradeText, otherClimbs, setAgo, youStatus } from './climbFacts';
-import { AttemptsPage, BetaPage, CommentStepPage, CommentsPage, ListsPage, OthersPage, ReportPage, type CommentStep } from './pages';
+import { AttemptsPage, BetaPage, CommentStepPage, CommentsPage, ListsPage, MissingPage, OthersPage, ReportPage, type CommentStep } from './pages';
+import { TITLE as MISSING_TITLE } from '../missing/copy';
 import { SendLine, type SheetNote } from './SendLine';
 import { hashPushesTake, opensOnTake, rateEvent, takeRow } from './take';
+import { baseKey, keptPages, useBackLayers } from '../map/backLayers';
 import { TakePage } from './TakePage';
 import { PeoplePage, SendersPage } from '../climber/SocialPages';
 import type { FollowSide } from '../climber/social';
+import { PushedHead } from '../feed/glass/parts';
+import { SafetyBody, safetyHead, type Safety } from '../feed/glass/SafetyPage';
 import { SessionBody, SessionHead } from '../feed/glass/SessionView';
 import { ProfileBody, ProfileHeader } from '../you/ProfilePage';
-import { fillFor, KIT_ACCENT, ON_ACCENT } from './zoneTint';
+import { fillFor, KIT_ACCENT, onFill } from './zoneTint';
+import { arrive, endWalk, leave, settle, stepBack } from './walk';
+import { fieldKeepsEscape } from '../design/escape';
 
 /** A page pushed inside the sheet. */
 export type Sub =
@@ -49,16 +56,18 @@ export type Sub =
   | { kind: 'beta' }
   | { kind: 'lists' }
   | { kind: 'report' }
+  | { kind: 'missing' }
   | { kind: 'senders' }
   | { kind: 'person'; userId: string; allSessions?: boolean; allSends?: boolean }
   | { kind: 'people'; userId: string; side: FollowSide }
   | { kind: 'session'; id: string }
+  | { kind: 'safety'; safety: Safety }
   | { kind: 'comment'; comment: ClimbComment; step: CommentStep };
 
 const TAKE: Sub = { kind: 'take' };
 
 /** Pages that end in a control that commits (Your take's grade rows sit low on the page too), and the two long lists. */
-const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'comments', 'others', 'lists', 'report', 'comment', 'senders', 'person', 'people', 'session']);
+const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'comments', 'others', 'lists', 'report', 'missing', 'comment', 'senders', 'person', 'people', 'session', 'safety']);
 
 /** What the header and tiles need: the page's answer, else the cached gym payload's copy, so the header shows at once. */
 type Facts = Pick<ClimbPage, 'id' | 'gymSlug' | 'wallId' | 'wallName' | 'grade' | 'gradeNumeric' | 'holdColor' | 'holdColor2' | 'setDate'>;
@@ -96,11 +105,15 @@ const titleOf = (s: Sub, comments: number | null): string => {
       return 'Add to a list';
     case 'report':
       return 'Report a problem';
+    case 'missing':
+      return MISSING_TITLE;
     case 'senders':
       return 'Who sent it';
     case 'person':
     case 'session':
       return '';
+    case 'safety':
+      return safetyHead(s.safety).title;
     case 'people':
       return s.side === 'followers' ? 'Followers' : 'Following';
     case 'comment':
@@ -116,36 +129,27 @@ const MORE: GlassMenuItem[][] = [
   [{ id: 'report', label: 'Report a problem', icon: 'flag' }],
 ];
 
-type Left = { id: string; stack: Sub[]; scrolls: number[] };
-/** The climbs walked through people to get to this one, each with the pages that were over it and where they were
- * scrolled, so Back returns to that person. Kept outside the sheet: the host draws a new sheet for each climb. */
-const walk: { trail: (Left & { to: string })[]; resume: Left | null } = { trail: [], resume: null };
-function cameFrom(climbId: string) {
-  // Returning to a climb, the step that led to it is the one now last; arriving at a new one, likewise.
-  const last = walk.trail.at(-1);
-  return last?.to === climbId ? last : undefined;
-}
-
 /** `sentHere`: climbs sent from the map this visit, which the server may not have yet. */
 export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: { climbId: string; sentHere?: ReadonlySet<string>; onClose: () => void; onOpenClimb?: (climbId: string) => void }) {
   // The address's #rate (the map's "Add details" after a flick): the sheet opens on Your take, at full height so its
   // rows are in reach, and goes back to half height on Back. A new #rate while the sheet is open pushes the page.
-  const rate = useRouterState({ select: (s) => rateEvent(s.location.hash, s.location.state.__TSR_key ?? s.location.state.key) });
+  // A page's own history entry (map/backLayers.ts) keeps the climb's entry's key, so a #rate is one event, not one a page.
+  const rate = useRouterState({ select: (s) => rateEvent(s.location.hash, baseKey(s.location.state)) });
   const opening = opensOnTake(rate);
   // Back from a climb opened off a person: this sheet opens on the pages it had.
-  const [back] = useState(() => (walk.resume?.id === climbId ? walk.resume : null));
-  const tall = opening || (back?.stack.some((s) => RAISES.has(s.kind)) ?? false);
+  // The walk through people (walk.ts): how this sheet was reached, read once.
+  const [{ through, came, back }] = useState(() => arrive<Sub>(climbId));
+  // Opened again on one of its page entries (browser or phone Back onto it): the pages it had.
+  const router = useRouter();
+  const [kept] = useState(() => keptPages<Sub>(router.history.location.state, router.history.location.pathname));
+  const tall = opening || ((back?.stack ?? kept)?.some((s) => RAISES.has(s.kind)) ?? false);
   // The climb shown and the pages pushed over it. Another climb from the host starts again from the top.
-  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1; rate: string }>(() => ({ from: climbId, id: climbId, stack: back?.stack ?? (opening ? [TAKE] : []), dir: 1, rate }));
+  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1; rate: string }>(() => ({ from: climbId, id: climbId, stack: back?.stack ?? kept ?? (opening ? [TAKE] : []), dir: 1, rate }));
   if (nav.from !== climbId) setNav({ from: climbId, id: climbId, stack: opening ? [TAKE] : [], dir: 1, rate });
-  const [came] = useState(() => cameFrom(climbId));
   // A sheet opened any other way (the map, a link) starts a new walk.
-  useEffect(() => {
-    if (walk.resume?.id === climbId) walk.resume = null;
-    else if (walk.trail.at(-1)?.to !== climbId) walk.trail = [];
-  }, [climbId]);
+  useEffect(() => settle(climbId, through), [climbId, through]);
   const onClose = useCallback(() => {
-    walk.trail = [];
+    endWalk();
     close();
   }, [close]);
   const id = nav.from === climbId ? nav.id : climbId;
@@ -155,7 +159,6 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   const [note, setNote] = useState<SheetNote | null>(null);
   const dismissNote = useCallback(() => setNote(null), []);
   const still = useReducedMotion() ?? false;
-  const router = useRouter();
   // Where each page under the top one was scrolled, by depth, so Back lands there and a pushed page starts at its top.
   const scrolls = useRef<number[]>(back?.scrolls ?? []);
   const probe = useRef<HTMLSpanElement>(null);
@@ -195,6 +198,8 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
     [raise, keepScroll],
   );
   const pop = useCallback(() => setNav((n) => ({ ...n, stack: n.stack.slice(0, -1), dir: -1 })), []);
+  // Each pushed page has its own history entry: the phone's or browser's Back goes one page back, then closes the sheet.
+  useBackLayers(nav.stack.length, (k) => setNav((n) => ({ ...n, stack: n.stack.slice(0, Math.max(0, n.stack.length - k)), dir: -1 })), nav.stack);
   if (nav.from === climbId && nav.rate !== rate) {
     const pushIt = hashPushesTake(nav.rate, rate, top?.kind === 'take');
     if (pushIt) raise(TAKE);
@@ -213,7 +218,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
       else if (onOpenClimb) {
         if (nav.stack.some((s) => s.kind === 'person')) {
           keepScroll();
-          walk.trail = [...walk.trail, { id, stack: nav.stack, scrolls: scrolls.current, to: next }];
+          leave({ id, stack: nav.stack, scrolls: scrolls.current }, next);
         }
         onOpenClimb(next);
       } else setNav((n) => ({ ...n, id: next, stack: [], dir: 1 }));
@@ -222,9 +227,10 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   );
   const goBack = () => {
     if (!came || !onOpenClimb) return;
-    walk.resume = came;
-    walk.trail = walk.trail.slice(0, -1);
-    onOpenClimb(came.id);
+    stepBack(came);
+    // This climb took the place of the person page's history entry (the host opens a climb over a sheet in place):
+    // Back lands on that climb's entry under it, and its sheet opens on the pages it had (D21).
+    router.history.back();
   };
 
   // ----- data -----
@@ -246,11 +252,14 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   const beta = useBetaStatus().enabled;
   const toggleProject = useProjectToggle(gym);
 
+  // A send queued on this phone (no signal) counts as sent, so it reads Sent again after the sheet is closed and opened.
+  const { queuedSent } = useLogQueue();
   const sentIds = useMemo(() => {
     const s = new Set([...(sent.data ?? []), ...(sentHere ?? [])]);
     if (page?.youSent) s.add(page.id);
+    if (queuedSent.has(id)) s.add(id);
     return s;
-  }, [sent.data, sentHere, page?.youSent, page?.id]);
+  }, [sent.data, sentHere, page?.youSent, page?.id, queuedSent, id]);
   const mapLog = useMapLog({
     gym,
     userId,
@@ -347,7 +356,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   // marked handled, so the host neither closes the whole sheet from a page nor closes it a second time.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || menu || document.querySelector('[data-menu-scrim]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || menu || document.querySelector('[data-menu-scrim]') || fieldKeepsEscape(e)) return;
       e.preventDefault();
       if (top) pop();
       else onClose();
@@ -360,7 +369,9 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   const header = top?.kind === 'person' ? (
     <ProfileHeader userId={top.userId} collapsed={false} onBack={pop} onClose={onClose} />
   ) : top?.kind === 'session' ? (
-    <SessionHead id={top.id} onBack={pop} backLabel="Back" onClose={onClose} onSafety={() => void router.navigate({ to: '/session/$id', params: { id: top.id } })} />
+    <SessionHead id={top.id} onBack={pop} backLabel="Back" onClose={onClose} onSafety={(safety) => push({ kind: 'safety', safety })} />
+  ) : top?.kind === 'safety' ? (
+    <PushedHead {...safetyHead(top.safety)} backLabel="Back to the session" onBack={pop} onClose={onClose} />
   ) : top ? (
     <div className="flex items-center gap-3 px-5 pt-3 pb-1">
       <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={pop} />
@@ -384,7 +395,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
           ) : state.kind === 'missing' ? (
             'Not found'
           ) : (
-            <span className="text-[#77767E]">Loading</span>
+            <span className="text-fg-muted">Loading</span>
           )}
         </h2>
         {facts && (
@@ -434,7 +445,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
         <p className="px-5 pt-2 text-[15px] text-fg-muted">This climb is not on the map any more.</p>
       ) : state.kind === 'error' ? (
         <SheetRows>
-          <SheetRow title="Couldn't load this climb" value="Try again" onTap={state.retry} chevron={false} data="retry" />
+          <SheetRow title="Couldn’t load this climb" value="Try again" onTap={state.retry} chevron={false} data="retry" />
         </SheetRows>
       ) : null;
   } else {
@@ -451,7 +462,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
               onHold={onLogHold}
               forced={menu?.kind === 'log' ? 'down' : undefined}
               className="type-label flex h-[60px] flex-col items-center justify-center gap-1 rounded-[16px]"
-              style={{ background: accent, color: ON_ACCENT }}
+              style={{ background: accent, color: onFill(accent) }}
             >
               <motion.span key={logLabel} className="grid place-items-center" initial={still ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={POP_CURVE}>
                 <RemixIcon name={flashed ? 'flashlight' : 'check'} className="size-[22px]" />
@@ -597,6 +608,7 @@ type SubProps = {
 function SubPage(p: SubProps) {
   const name = p.facts ? `${gradeText(p.facts.grade, p.facts.gradeNumeric)} ${colourName(p.facts.holdColor)}` : '';
   const router = useRouter();
+  const qc = useQueryClient();
   const person = (userId: string) => p.push({ kind: 'person', userId });
   switch (p.sub.kind) {
     case 'senders':
@@ -622,7 +634,7 @@ function SubPage(p: SubProps) {
         <SessionBody
           id={sessionId}
           onClimb={p.openClimb}
-          onSafety={() => void router.navigate({ to: '/session/$id', params: { id: sessionId } })}
+          onSafety={(safety) => p.push({ kind: 'safety', safety })}
           onPerson={person}
           onProblem={(href) => void router.navigate({ href })}
           onLeave={p.pop}
@@ -638,12 +650,26 @@ function SubPage(p: SubProps) {
     case 'comment':
       return <CommentStepPage climbId={p.id} comment={p.sub.comment} step={p.sub.step} onDone={p.pop} onStep={(step) => p.sub.kind === 'comment' && p.replace({ ...p.sub, step })} />;
     case 'others':
-      return <OthersPage climbs={p.others} sent={p.sentSet} flashed={p.flashedSet} onOpen={p.openClimb} />;
+      return <OthersPage climbs={p.others} sent={p.sentSet} flashed={p.flashedSet} onOpen={p.openClimb} onMissing={p.canLog && p.facts ? () => p.push({ kind: 'missing' }) : undefined} />;
+    case 'missing':
+      return p.facts ? <MissingPage gym={p.gym} wallId={p.facts.wallId} wallName={p.facts.wallName} onDone={p.pop} /> : null;
     case 'beta':
       return <BetaPage climbId={p.id} name={name} signedIn={p.signedIn} sentHere={p.isSent} />;
     case 'lists':
       return <ListsPage climbId={p.id} canLog={p.canLog} signedIn={p.signedIn} />;
     case 'report':
       return <ReportPage climbId={p.id} onDone={p.pop} />;
+    case 'safety':
+      return (
+        <SafetyBody
+          safety={p.sub.safety}
+          onStep={(s) => p.replace({ kind: 'safety', safety: s })}
+          onSent={() => {
+            void qc.invalidateQueries({ queryKey: ['feed'] });
+            void qc.invalidateQueries({ queryKey: ['session'] });
+          }}
+          onBack={p.pop}
+        />
+      );
   }
 }

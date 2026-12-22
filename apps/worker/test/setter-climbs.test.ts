@@ -68,6 +68,45 @@ describe('climb edits', () => {
     expect(live()).toMatchObject({ grade_label: 'V?', grade_numeric: null });
   });
 
+  it('refuses every climb edit while Plastic runs the gym, and leaves the map alone', async () => {
+    const climb = (await wall()).current.climbs[0] as SetterClimb;
+    f.db.exec("update setter_gyms set run_by_vekt = 0 where gym_id = 'sst'");
+    const put = await f.call('PUT', `/api/setter/climbs/${climb.id}`, edit(climb, { grade: 6, tags: ['holds-crimp'] }), cookie);
+    expect(put.status).toBe(409);
+    expect(await put.json()).toEqual({ error: 'not_run_by_vekt' });
+    const tag = await f.call('POST', '/api/setter/climbs/tag', { ids: [climb.id], add: ['holds-crimp'], remove: [] }, cookie);
+    expect(await tag.json()).toEqual({ error: 'not_run_by_vekt' });
+    const many = await f.call('POST', '/api/setter/climbs/edit-many', { climbs: [{ id: climb.id, version: climb.version }], set: { grade: 6 } }, cookie);
+    expect(await many.json()).toEqual({ error: 'not_run_by_vekt' });
+    expect(live()).toEqual({ grade_label: 'V4', grade_numeric: 4, pin_x: 10, pin_y: 20, style_tags_json: '[]' });
+  });
+
+  it('refuses to edit a climb of a past set or a stripped climb', async () => {
+    const climb = (await wall()).current.climbs[0] as SetterClimb;
+    f.db.exec(`update setter_sets set status = 'past' where id = '${climb.setId}'`);
+    const past = await f.call('PUT', `/api/setter/climbs/${climb.id}`, edit(climb, { grade: 6 }), cookie);
+    expect(past.status).toBe(409);
+    expect(await past.json()).toEqual({ error: 'not_editable' });
+    expect(live()).toMatchObject({ grade_label: 'V4' });
+    f.db.exec(`update setter_sets set status = 'current' where id = '${climb.setId}'`);
+    f.db.exec(`update setter_climbs set stripped_at = 1 where id = '${climb.id}'`);
+    const stripped = await f.call('PUT', `/api/setter/climbs/${climb.id}`, edit(climb, { notes: 'gone' }), cookie);
+    expect(await stripped.json()).toEqual({ error: 'not_editable' });
+  });
+
+  it('credits only the gym’s own setters, keeping any already on the climb', async () => {
+    const climb = (await wall()).current.climbs[0] as SetterClimb;
+    f.db.exec(`update setter_climbs set setter_ids_json = '["old"]' where id = '${climb.id}'`);
+    const me = (f.db.prepare("select id from setter_staff where gym_id = 'sst' and removed_at is null").get() as { id: string }).id;
+    const ghost = await f.call('PUT', `/api/setter/climbs/${climb.id}`, edit(climb, { setterIds: ['old', 'ghost'] }), cookie);
+    expect(ghost.status).toBe(400);
+    expect(await ghost.json()).toEqual({ error: 'setter_not_found' });
+    const many = await f.call('POST', '/api/setter/climbs/edit-many', { climbs: [{ id: climb.id, version: climb.version }], set: { setterIds: ['ghost'] } }, cookie);
+    expect(await many.json()).toEqual({ error: 'setter_not_found' });
+    const ok = await f.call('PUT', `/api/setter/climbs/${climb.id}`, edit(climb, { setterIds: ['old', me] }), cookie);
+    expect((await ok.json()).setterIds).toEqual(['old', me]);
+  });
+
   it('refuses staff of another gym', async () => {
     f.db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values ('m', 'memorial', 'Memorial', 'America/Chicago', 0, 0, '{}', '{}')`);
     const s = await f.signIn('other');

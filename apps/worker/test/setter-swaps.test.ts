@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pieceName } from '@vekt/shared';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 const DATE = '2026-11-18';
 const API = '/api/setter';
@@ -66,7 +66,7 @@ beforeEach(async () => {
     await f.call(
       'PUT',
       `${API}/gyms/sst/day/${DATE}`,
-      { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 2 } }, { colorId: orange, counts: { '5': 3 } }] }] },
+      { rev: await dayRev(f, 'sst', DATE, o.cookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 2 } }, { colorId: orange, counts: { '5': 3 } }] }] },
       o.cookie,
     )
   ).json();
@@ -211,7 +211,7 @@ describe('swapping two climbs of one day', () => {
 
   it('refuses climbs of different days', async () => {
     const other = await (
-      await f.call('PUT', `${API}/gyms/sst/day/2026-11-25`, { walls: [{ wallId: 'w2', distribution: [{ colorId: green, counts: { '4': 1 } }] }] }, boss.cookie)
+      await f.call('PUT', `${API}/gyms/sst/day/2026-11-25`, { rev: await dayRev(f, 'sst', '2026-11-25', boss.cookie), walls: [{ wallId: 'w2', distribution: [{ colorId: green, counts: { '4': 1 } }] }] }, boss.cookie)
     ).json();
     const far = other.walls.find((w: { id: string }) => w.id === 'w2').set.climbs[0] as Climb;
     const res = await swap(anaClimb, far, 'grade', boss);
@@ -232,6 +232,7 @@ describe('a rope wall and a boulder wall on one day', () => {
         'PUT',
         `${API}/gyms/katy/day/${DATE}`,
         {
+          rev: await dayRev(f, 'katy', DATE, boss.cookie),
           walls: [
             { wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 1 } }] },
             { wallId: 'w2', distribution: [{ colorId: orange, counts: { '8': 1 } }] },

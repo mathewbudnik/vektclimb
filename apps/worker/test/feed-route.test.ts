@@ -218,6 +218,24 @@ describe('feed route', () => {
     expect((await sessions(b)).filter((x) => x.own).map((x) => x.person.name)).toEqual(['Bo']);
   });
 
+  it("a private account's sessions reach its crew and earlier followers only; a stranger can't follow; blocks win", async () => {
+    const [a, b, c, d, e] = [await player('Ada'), await player('Bo'), await player('Cy'), await player('Di'), await player('Ed')];
+    await follow(a, b.id);
+    await follow(e, b.id);
+    await crewOf(d, b);
+    expect((await call('POST', '/api/me/privacy', { privateAccount: true }, b.cookie)).status).toBe(200);
+    send(b.id, NOW - HOUR);
+    send(c.id, NOW - 2 * HOUR);
+    expect(await authors(a)).toEqual([b.id]);
+    expect((await sessions(a))[0]!.person).toMatchObject({ name: 'Bo', following: true, followable: false });
+    expect(await authors(a, '?view=gym')).toEqual([b.id, c.id]);
+    expect(await authors(c, '?view=gym')).toEqual([c.id]);
+    expect(await authors(d, '?view=crew')).toEqual([b.id]);
+    expect((await call('POST', `/api/follows/${b.id}`, undefined, c.cookie)).status).toBe(404);
+    expect((await call('POST', '/api/blocks', { userId: e.id }, b.cookie)).status).toBe(200);
+    expect(await authors(e, '?view=gym')).toEqual([c.id]);
+  });
+
   it('a name under a moderation hold is hidden the same way (Ruling E)', async () => {
     const a = await player('Ada');
     const b = await player('Bo');

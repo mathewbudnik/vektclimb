@@ -19,6 +19,7 @@ import { sheetOf } from '../mapfirst/routes';
 import { useMe } from '../session';
 import { SetterSwitch } from '../setter/SideSwitch';
 import { DOCK_BOTTOM, DOCK_H, LAYERS_PILL, LayersFace, Swatch, YOU_PILL, YouFace, type LayerRow } from './dockFaces';
+import { useWide } from './WallSheet';
 import type { MapLayer } from './mapLayers';
 
 /**
@@ -42,6 +43,7 @@ export function MapFirstHud({
   onLayer,
   onMenu,
   place,
+  offline = false,
 }: {
   calm?: boolean;
   away?: boolean;
@@ -56,6 +58,8 @@ export function MapFirstHud({
   onLayer?: (l: MapLayer | null) => void;
   /** The menu was opened. */
   onMenu?: () => void;
+  /** The connection is down: the queue pill says Offline (D24). */
+  offline?: boolean;
   /** Close in, the wall being looked at: the button at the top names it in place of the gym, and opens its zone card. */
   place?: { name: string; detail: string; /** Territory: who holds it, with their points. */ score: ReturnType<typeof wallScore>; onOpen: (anchor: DOMRect) => void };
 }) {
@@ -76,27 +80,36 @@ export function MapFirstHud({
   // A sheet is open over the map (mapfirst/routes.ts): the gym pill rises out and the dock drops out of its way (R7Hud).
   const sheetUp = useRouterState({ select: (s) => sheetOf(s.location.pathname) !== null });
   const show = calm && !sheetUp;
+  // A wide screen's sheet is a panel on the left (design/sheetKit.tsx), so the map's top right stays in view: the turn
+  // buttons and Whole gym stay with it.
+  const wide = useWide();
+  const sideUp = sheetUp && !wide;
+  const showSide = calm && !sideUp;
+  // Under a sheet the hidden controls are inert too, so Tab and VoiceOver skip them. Not while the camera moves: a turn
+  // button pressed from the keyboard must keep its focus.
   // Fast out (the map is moving), a touch slower back in; none at all with reduced motion.
   const fade = { duration: reduced ? 0 : show ? 0.15 : 0.1 };
   const shift = (y: number) => (sheetUp && !reduced ? y : 0);
   return (
     <div data-hud data-glass-layer data-map-first-hud data-calm={calm} data-sheet-up={sheetUp || undefined} className="pointer-events-none absolute inset-0 z-30">
-      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4 flex items-center gap-2" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} style={{ pointerEvents: show ? 'auto' : 'none' }}>
+      {/* Bounded short of the Whole gym button (44 px, 16 px in): a long place name truncates rather than pushing the Setter pill under it.
+          Each side keeps clear of a notch or camera hole there in landscape (16 px in portrait, as before). */}
+      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-[max(16px,env(safe-area-inset-left))] flex max-w-[calc(100%-60px-max(16px,env(safe-area-inset-left))-max(16px,env(safe-area-inset-right)))] items-center gap-2" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} inert={sheetUp} style={{ pointerEvents: show ? 'auto' : 'none' }}>
         {place ? (
           <GlassButton
             data-control="place"
             shape="capsule"
             radius={22}
             onClick={(e) => place.onOpen(e.currentTarget.getBoundingClientRect())}
-            className="min-h-11 flex-col items-start! justify-center gap-0.5 px-4 text-left text-[15px] leading-tight font-semibold whitespace-nowrap text-fg"
+            className="min-h-11 max-w-full min-w-0 flex-col items-start! justify-center gap-0.5 px-4 text-left text-[15px] leading-tight font-semibold whitespace-nowrap text-fg"
           >
-            <span>
+            <span className="max-w-full truncate">
               {place.name} <span className="font-normal text-fg-muted">{place.detail}</span>
             </span>
             {place.score.length > 0 && (
-              <span data-wall-score className="flex gap-2.5 text-[12px] tabular-nums">
+              <span data-wall-score className="flex max-w-full gap-2.5 text-[12px] tabular-nums">
                 {place.score.map((x) => (
-                  <span key={x.id} className="flex gap-1" style={{ color: readableInk(x.hex) }}>
+                  <span key={x.id} className="flex min-w-0 gap-1" style={{ color: readableInk(x.hex) }}>
                     <span className="max-w-[130px] truncate">{x.name}</span> {x.points}
                   </span>
                 ))}
@@ -109,10 +122,10 @@ export function MapFirstHud({
         {me.data && <SetterSwitch />}
       </motion.div>
       <AnimatePresence>
-        {show && away && onHome && (
+        {showSide && away && onHome && (
           <motion.div
             key="home"
-            className="absolute top-[max(14px,env(safe-area-inset-top))] right-4"
+            className="absolute top-[max(14px,env(safe-area-inset-top))] right-[max(16px,env(safe-area-inset-right))]"
             initial={{ opacity: 0, scale: reduced ? 1 : 0.85 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.1 } }}
@@ -127,10 +140,11 @@ export function MapFirstHud({
       {onTurn && (
         <motion.div
           data-turn-buttons
-          className="absolute top-[calc(max(14px,env(safe-area-inset-top))+56px)] right-4 hidden flex-col gap-2 pointer-fine:flex"
-          animate={{ opacity: show ? 1 : 0 }}
+          className="absolute top-[calc(max(14px,env(safe-area-inset-top))+56px)] right-[max(16px,env(safe-area-inset-right))] hidden flex-col gap-2 pointer-fine:flex"
+          animate={{ opacity: showSide ? 1 : 0 }}
           transition={fade}
-          style={{ pointerEvents: show ? 'auto' : 'none' }}
+          inert={sideUp}
+          style={{ pointerEvents: showSide ? 'auto' : 'none' }}
         >
           <GlassButton data-control="turn-left" aria-label="Turn the map left" onClick={() => onTurn(-1)} className="size-11 text-fg">
             <RemixIcon name="turnLeft" className="size-[22px]" />
@@ -145,8 +159,9 @@ export function MapFirstHud({
         style={{ bottom: `calc(${DOCK_BOTTOM} + ${DOCK_H + 10}px)`, pointerEvents: show ? 'auto' : 'none' }}
         animate={{ opacity: show ? 1 : 0, y: barUp ? DOCK_H - barHeight : shift(20) }}
         transition={fade}
+        inert={sheetUp}
       >
-        <QueuePill />
+        <QueuePill offline={offline} />
       </motion.div>
       <motion.div
         data-dock-bar
@@ -154,10 +169,11 @@ export function MapFirstHud({
         className="absolute left-1/2 -translate-x-1/2"
         animate={{ opacity: show ? 1 : 0, y: shift(20) }}
         transition={fade}
+        inert={sheetUp}
         style={{ bottom: DOCK_BOTTOM, pointerEvents: show && !barOn ? 'auto' : 'none' }}
       >
         {/* Hidden and shown at once, in the same frame as the log that stands in for it. */}
-        <div className={`flex items-center gap-2 ${barOn ? '[&_*]:pointer-events-none' : ''}`} style={{ opacity: barUp ? 0 : 1 }}>
+        <div inert={barOn} className="flex items-center gap-2" style={{ opacity: barUp ? 0 : 1 }}>
           <GlassButton
             ref={pill}
             data-control="layers"

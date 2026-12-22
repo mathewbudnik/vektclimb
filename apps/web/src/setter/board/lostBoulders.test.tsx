@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { SetterClimb, SetterDay, SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
+import { answerAsk, openAsk } from '../../design/confirm';
 import { MapBoard, completes, newChain, pairWork, runTicket, ticketFor, type PairIO } from './MapBoard';
 import { toGiveBack } from './mapSpots';
 
@@ -85,19 +86,21 @@ describe('cause 1: taking a section on another wall puts your unfinished boulder
 });
 
 describe('the "You" label: giving back a section with boulders in it asks first', () => {
+  // The board asks through the app's one confirm (design/confirm.tsx); the test answers it as the setter would.
   const tapYou = async (confirm: boolean, day: SetterDay) => {
     calls.length = 0;
     answer = () => day;
-    const ask = vi.fn(() => confirm);
-    vi.stubGlobal('window', { confirm: ask });
-    try {
-      renderToStaticMarkup(<MapBoard slug="sst" day={day} floor={floor} />);
-      onWall('sec:A:0');
-      await new Promise((r) => setTimeout(r, 30));
-    } finally {
-      vi.unstubAllGlobals();
+    const asked: string[] = [];
+    renderToStaticMarkup(<MapBoard slug="sst" day={day} floor={floor} />);
+    onWall('sec:A:0');
+    const open = openAsk();
+    if (open) {
+      asked.push(open.text);
+      expect(open).toMatchObject({ yes: 'Give it back', no: 'Cancel', destructive: true });
+      answerAsk(confirm);
     }
-    return { asked: ask.mock.calls.map((c) => (c as unknown[])[0]), sent: calls.map((c) => `${c.method} ${c.path}`) };
+    await new Promise((r) => setTimeout(r, 30));
+    return { asked, sent: calls.map((c) => `${c.method} ${c.path}`) };
   };
 
   it('says how many boulders go back, and keeps the section on Cancel', async () => {

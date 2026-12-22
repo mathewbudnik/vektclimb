@@ -20,8 +20,9 @@ import {
   type SprayRole,
   type SprayWallPage,
 } from '@vekt/shared';
-import { useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode } from 'react';
-import { GLASS_PILL, SprayFrame, SprayPill, sprayTextButton, useSprayGlass } from './glass';
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { GLASS_FILL_PILL, GLASS_PILL, SprayFrame, SprayPill, sprayTextButton, useSprayGlass } from './glass';
+import { GlassConfirm } from '../design/confirm';
 import { Pick, Radio, SelectRow } from './glassRows';
 import { SheetRow } from '../design/sheetKit';
 import { SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
@@ -29,7 +30,7 @@ import { Segmented } from '../design/Segmented';
 import { pill } from '../design/pill';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
-import { SprayBack } from './SprayBack';
+import { SprayBack, useSprayDone } from './SprayBack';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
 import { CHIP } from './chipStyle';
 import { HoldPicker } from './HoldPicker';
@@ -47,22 +48,38 @@ import { useFootRules } from './useBrowse';
 import { useHolds } from './useHolds';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useProblem, useProblemActions } from './useProblems';
+import { navigateOptions } from './problemNav';
 import { useSprayWall } from './useSpray';
 
 export type Guard = { blocked: boolean; proceed: () => void; stay: () => void };
 /** Blocks leaving the screen while `isDirty()` says there is unsaved work. Asked at the moment of leaving, so a save that has just finished doesn't trip it. */
 export type UseGuard = (isDirty: () => boolean) => Guard;
 const noGuard: UseGuard = () => ({ blocked: false, proceed: () => {}, stay: () => {} });
+/** `replace` swaps the setter's own history entry for the saved problem, so Back from it doesn't reopen the setter. */
+type Go = (href: string, opts?: { replace?: boolean }) => void;
 
 const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
 const BTN = `${pill} px-4 ${RING}`;
 /** Map-first: each step's way forward (Next, Publish, Save changes) is the screen's one filled glass action. */
-const FORWARD = `${GLASS_PILL} vekt-glass-fill px-6`;
+const FORWARD = GLASS_FILL_PILL;
 const HIT_PX = 22;
 const ROLE_ORDER: SprayRole[] = ['start', 'hand', 'foot', 'finish'];
 const ROLE_WORD: Record<SprayRole, string> = { start: 'Start', hand: 'Hand', foot: 'Foot', finish: 'Finish' };
 const STEPS = { holds: 'Step 1 of 3: Holds', details: 'Step 2 of 3: Details', check: 'Step 3 of 3: Check' } as const;
 type Step = keyof typeof STEPS;
+/** The step the header Back goes to; none from the first, where Back leaves the screen. */
+export const stepBefore = (s: Step): Step | null => (s === 'check' ? 'details' : s === 'details' ? 'holds' : null);
+
+/** The header Back's first try (SprayBack `first`): steps back one and answers true, doing nothing mid-save; false from the first step, so Back leaves. */
+export function stepBackFirst(step: Step, saving: boolean, goStep: (s: Step) => void): boolean {
+  const s = stepBefore(step);
+  if (!s) return false;
+  if (!saving) goStep(s);
+  return true;
+}
+const noStep = () => false;
+/** The header Back's first try: the steps' body steps back one and answers true, else Back leaves (SprayBack `first`). */
+const StepBack = createContext<RefObject<() => boolean> | null>(null);
 
 const Quiet = ({ children }: { children: ReactNode }) => <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
 
@@ -82,14 +99,22 @@ function A({ href, go, className, children }: { href: string; go: (href: string)
   );
 }
 
-function Ask({ text, yes, no, onYes, onNo, name }: { text: string; yes: string; no: string; onYes: () => void; onNo: () => void; name: string }) {
+/** A question in a strip under the header. One whose Yes throws changes away (`discards`) answers through the app's one confirm in the map-first look: Yes in red. */
+function Ask({ text, yes, no, onYes, onNo, name, discards = false }: { text: string; yes: string; no: string; onYes: () => void; onNo: () => void; name: string; discards?: boolean }) {
+  const glass = useSprayGlass();
   return (
     <div role="alert" data-ask={name} className="flex flex-col items-start gap-1 border-b border-hair px-4 py-2">
       <p className="text-[15px] leading-[1.4]">{text}</p>
-      <div className="flex flex-wrap gap-2">
-        <SprayPill onClick={onYes} plain={BTN}>{yes}</SprayPill>
-        <SprayPill onClick={onNo} plain={BTN}>{no}</SprayPill>
-      </div>
+      {glass && discards ? (
+        <div className="w-full pt-1">
+          <GlassConfirm yes={yes} no={no} onYes={onYes} onNo={onNo} />
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <SprayPill onClick={onYes} plain={BTN}>{yes}</SprayPill>
+          <SprayPill onClick={onNo} plain={BTN}>{no}</SprayPill>
+        </div>
+      )}
     </div>
   );
 }
@@ -396,7 +421,7 @@ type BodyProps = {
   /** The wall's live holds to pick from; null when this problem's holds can't change (it is on an older photo). */
   live: SprayHold[] | null;
   problem: SprayProblem | null;
-  go: (href: string) => void;
+  go: Go;
   useGuard: UseGuard;
   reload: () => Promise<SprayProblem | null>;
   /** Fetch the wall's holds again: after a hold was refused as gone, and when the window comes back into focus. */
@@ -412,7 +437,10 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const glass = useSprayGlass();
   const photo = useMemo<PhotoSize>(() => ({ width: photoMeta.width, height: photoMeta.height }), [photoMeta.width, photoMeta.height]);
   const scope = problem ? `edit:${problem.id}` : `new:${wallId}`;
-  const [backup] = useState(() => readBackup(scope));
+  const me = useMe();
+  // Whose work this is, as the screen opened: a save refused because they were signed out is still kept as theirs.
+  const [user] = useState(() => me.data?.id ?? '');
+  const [backup] = useState(() => readBackup(user, scope));
   const [pk, dispatchPick] = useReducer(pick, undefined, () => startState(problem, backup));
   const [f, dispatchForm] = useReducer(form, undefined, () => backup?.form ?? initForm(problem));
   // The picks as loaded, with holds already off the wall left out: only a change from these is a change to the holds.
@@ -421,11 +449,14 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const [newId] = useState(() => crypto.randomUUID());
   const [sentIt, setSentIt] = useState(false);
   const [unsavedId, setUnsavedId] = useState<string | null>(null);
-  const me = useMe();
   const [k, setK] = useState(1);
+  const [zoomed, setZoomed] = useState(false);
   const [saving, setSaving] = useState(false);
   const once = useRef(makeOnce()).current;
   const savedRef = useRef(false);
+  const leaveTo = useSprayDone(go);
+  // To the saved problem: a new one takes the editor's place; an edit goes back to the page it was opened from, so Back doesn't show it twice.
+  const openSaved = (id: string) => (problem ? leaveTo(`/spray/problem/${encodeURIComponent(id)}`) : go(`/spray/problem/${encodeURIComponent(id)}`, { replace: true }));
   const lastKind = useRef<SaveKind>('draft');
   const [error, setError] = useState<unknown>(null);
   const [asking, setAsking] = useState(false);
@@ -442,10 +473,15 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   dirtyRef.current = dirty;
   const guard = useGuard(() => dirtyRef.current && !savedRef.current);
 
-  // Work kept from a refused save (signed out) comes back once; it is cleared as soon as it is on screen.
+  // Unsaved work is kept on this phone shortly after each change, so it comes back if the app is closed mid-way; it is dropped
+  // once there is nothing unsaved, once it is saved, and when the person chooses Leave.
   useEffect(() => {
-    if (backup) clearBackup(scope);
-  }, [backup, scope]);
+    if (!dirty) return clearBackup(user, scope);
+    const t = setTimeout(() => {
+      if (!savedRef.current) writeBackup(user, scope, { form: f, picks: pickedHolds(pk) });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [dirty, f, pk, user, scope]);
 
   // The wall's holds can change while this is open (staff save the holds again): drop any picked hold that has gone, and say so.
   useEffect(() => {
@@ -498,7 +534,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
       try {
         const saved = await runSave({ problem, form: f, picked, holdsChanged: changedHolds, kind, photoId: photoMeta.id, newId, wallId, baseVersion, overwrite }, actions);
         savedRef.current = true;
-        clearBackup(scope);
+        clearBackup(user, scope);
         // `I sent it`: the send goes through the same queue as any log, so it is kept if there is no signal.
         const log = sentItLog({ kind, sentIt, saved, userId: me.data?.id ?? '', clientId: crypto.randomUUID(), now: Date.now() });
         if (log && log.userId && (await actions.sentIt(log)) === 'unsaved') {
@@ -506,10 +542,10 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
           setUnsavedId(saved.id);
           return;
         }
-        go(`/spray/problem/${encodeURIComponent(saved.id)}`);
+        openSaved(saved.id);
       } catch (e) {
         const o = e as { status?: unknown; code?: unknown; reason?: unknown };
-        if (o.status === 401) writeBackup(scope, { form: f, picks: picked });
+        if (o.status === 401) writeBackup(user, scope, { form: f, picks: picked });
         if (o.code === 'not_current' || (o.code === 'invalid' && o.reason === 'hold_gone')) refreshLive();
         setError(e);
       } finally {
@@ -526,10 +562,23 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
     setError(null);
   }
 
+  const top = useRef<HTMLDivElement>(null);
   const goStep = (s: Step) => {
     setError(null);
     setStep(s);
+    // The steps share one scroller: each opens at its top, not where the last one was left.
+    const scroller = top.current?.closest('[data-setter-scroll]');
+    if (scroller) scroller.scrollTop = 0;
   };
+  // The header Back steps back one step past the first; mid-save it does nothing, as the Check step's own Back is off then.
+  const stepBack = useContext(StepBack);
+  useEffect(() => {
+    if (!stepBack) return;
+    stepBack.current = () => stepBackFirst(step, saving, goStep);
+    return () => {
+      stepBack.current = noStep;
+    };
+  });
   const names = f.tags.map((t) => tagName(BUILTIN_SETTER_TAGS, t));
   const summary: Summary = { name: f.name.trim(), grade: f.grade, rule: footRuleLabel(f.footKey, f.footText.trim() || null), roles: roleSummaryText(counts), tags: names, angleDeg };
   const ratio = { aspectRatio: `${photo.width} / ${photo.height}`, maxHeight: step === 'holds' ? '55dvh' : '45dvh' };
@@ -541,13 +590,16 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
         url={url}
         alt={`Photo of ${wallName}, the ${angleDeg}° spray wall at ${gymName}`}
         mode={mode}
-        touch={mode === 'edit' ? 'none' : 'pan-y'}
+        touch={mode === 'edit' || zoomed ? 'none' : 'pan-y'}
         wheel={mode === 'edit' ? 'always' : 'gated'}
         help={mode === 'edit' ? pickHelp : undefined}
         findTarget={mode === 'edit' ? findTarget : undefined}
         onIntent={mode === 'edit' ? (intent) => intent.kind === 'tap' && intent.target.kind === 'hold' && dispatchPick({ type: 'tap', id: intent.target.id, t: Date.now() }) : undefined}
         onKey={mode === 'edit' ? onKey : undefined}
-        onSettle={(s) => setK(s.k)}
+        onSettle={(s) => {
+          setK(s.k);
+          setZoomed(s.zoomed);
+        }}
         className="w-full bg-tile"
         style={ratio}
       >
@@ -563,11 +615,11 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
     );
 
   return (
-    <div className="flex flex-col">
+    <div ref={top} className="flex flex-col">
       {/* Fixed at the top of the scrolling screen, so the question is in view whatever step or scroll position it comes up at. */}
       {guard.blocked && (
         <div data-leave-prompt className="sticky top-0 z-20 bg-bg shadow-[0_1px_0_var(--hair)]">
-          <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" onYes={guard.proceed} onNo={guard.stay} />
+          <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" discards onYes={() => { clearBackup(user, scope); guard.proceed(); }} onNo={guard.stay} />
         </div>
       )}
       {backup && <p data-restored role="status" className="px-4 pt-3 text-[15px] leading-[1.4]">Your unsaved problem is back, as you left it.</p>}
@@ -625,12 +677,12 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
             unsavedId !== null ? (
               <div className="flex flex-col items-start gap-1 px-4 pt-3">
                 <p role="status" className="text-[15px] leading-[1.4]">{sentUnsaved}</p>
-                <SprayPill onClick={() => go(`/spray/problem/${encodeURIComponent(unsavedId)}`)} plain={BTN}>Open the problem</SprayPill>
+                <SprayPill onClick={() => openSaved(unsavedId)} plain={BTN}>Open the problem</SprayPill>
               </div>
             ) :
             error !== null &&
             (asking ? (
-              <Ask name="load-saved" text="Load the saved version? Your changes on this phone will be lost." yes="Load the saved version" no="Cancel" onYes={() => void loadSaved()} onNo={() => setAsking(false)} />
+              <Ask name="load-saved" text="Load the saved version? Your changes on this phone will be lost." yes="Load the saved version" no="Cancel" discards onYes={() => void loadSaved()} onNo={() => setAsking(false)} />
             ) : (
               <ProblemSaveError error={error} onLoad={() => setAsking(true)} onKeep={() => void submit(lastKind.current, (error as ProblemError).version, true)} />
             ))
@@ -650,7 +702,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
 type Source = { mode: 'new'; page: SprayWallPage } | { mode: 'edit'; problem: SprayProblem };
 
 /** Loads the wall's live holds when they can change, and holds the body up once everything is in. */
-function Loader({ source, go, useGuard, reload }: { source: Source; go: (href: string) => void; useGuard: UseGuard; reload: () => Promise<SprayProblem | null> }) {
+function Loader({ source, go, useGuard, reload }: { source: Source; go: Go; useGuard: UseGuard; reload: () => Promise<SprayProblem | null> }) {
   const problem = source.mode === 'edit' ? source.problem : null;
   const photoMeta = source.mode === 'edit' ? source.problem.photo : source.page.wall.photo!;
   const needHolds = source.mode === 'new' || source.problem.canEditHolds;
@@ -705,7 +757,7 @@ function Loader({ source, go, useGuard, reload }: { source: Source; go: (href: s
 }
 
 /** The screen for a new problem (`wallId`) or an edit (`problemId`). Router-free: links go through `go`, the back control comes in as `back`. */
-export function ProblemSetterView({ wallId, problemId, go, back, useGuard = noGuard }: { wallId?: string; problemId?: string; go: (href: string) => void; back?: ReactNode; useGuard?: UseGuard }) {
+export function ProblemSetterView({ wallId, problemId, go, back, useGuard = noGuard }: { wallId?: string; problemId?: string; go: Go; back?: ReactNode; useGuard?: UseGuard }) {
   const me = useMe();
   const user = me.data ?? undefined;
   const ok = user?.profileComplete === true;
@@ -719,6 +771,7 @@ export function ProblemSetterView({ wallId, problemId, go, back, useGuard = noGu
   if (pq.data && !firstProblem.current) firstProblem.current = pq.data;
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
   const what = editing ? 'problem' : 'spray wall';
+  const stepBack = useRef<() => boolean>(noStep);
 
   let body: ReactNode;
   if ((!me.isPending && !me.isError && !ok) || signedOut(q.error))
@@ -778,12 +831,20 @@ export function ProblemSetterView({ wallId, problemId, go, back, useGuard = noGu
   }
 
   return (
-    <SprayFrame name="setter" title={editing ? 'Edit problem' : 'Set a problem'} back={back}>
-      <div className="absolute inset-0 flex flex-col overflow-y-auto">
-        <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
-      </div>
-    </SprayFrame>
+    <StepBack.Provider value={stepBack}>
+      <SprayFrame name="setter" title={editing ? 'Edit problem' : 'Set a problem'} back={back}>
+        <div data-setter-scroll className="absolute inset-0 flex flex-col overflow-y-auto">
+          <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
+        </div>
+      </SprayFrame>
+    </StepBack.Provider>
   );
+}
+
+/** The setter's header Back: one step back past the first step, else away from the screen. */
+function SetterBack({ go, fallback }: { go: Go; fallback: string }) {
+  const stepBack = useContext(StepBack);
+  return <SprayBack go={go} fallback={fallback} first={() => stepBack?.current() ?? false} />;
 }
 
 function useLeaveGuard(isDirty: () => boolean): Guard {
@@ -794,13 +855,13 @@ function useLeaveGuard(isDirty: () => boolean): Guard {
 export function ProblemNewScreen() {
   const router = useRouter();
   const { wallId } = useParams({ from: '/spray/$wallId/new' });
-  const go = (href: string) => void router.navigate({ href });
-  return <ProblemSetterView wallId={wallId} go={go} back={<SprayBack go={go} fallback={`/spray/${encodeURIComponent(wallId)}`} />} useGuard={useLeaveGuard} />;
+  const go: Go = (href, opts) => void router.navigate(navigateOptions(href, opts));
+  return <ProblemSetterView wallId={wallId} go={go} back={<SetterBack go={go} fallback={`/spray/${encodeURIComponent(wallId)}`} />} useGuard={useLeaveGuard} />;
 }
 
 export function ProblemEditScreen() {
   const router = useRouter();
   const { problemId } = useParams({ from: '/spray/problem/$problemId/edit' });
-  const go = (href: string) => void router.navigate({ href });
-  return <ProblemSetterView problemId={problemId} go={go} back={<SprayBack go={go} fallback={`/spray/problem/${encodeURIComponent(problemId)}`} />} useGuard={useLeaveGuard} />;
+  const go: Go = (href, opts) => void router.navigate(navigateOptions(href, opts));
+  return <ProblemSetterView problemId={problemId} go={go} back={<SetterBack go={go} fallback={`/spray/problem/${encodeURIComponent(problemId)}`} />} useGuard={useLeaveGuard} />;
 }

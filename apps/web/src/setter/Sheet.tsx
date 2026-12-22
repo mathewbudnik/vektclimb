@@ -9,8 +9,8 @@
 // slid away; an owner that keeps it open from onClose gets it back, showing whatever it shows now. With one sheet open
 // over another, Escape closes only the top one (sheetStack). Sheets render into document.body, so a sheet opened from
 // inside another stacks beside it.
-import { AnimatePresence, motion } from 'motion/react';
-import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as KeyEvent, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { GlassSheet, SheetHeadButton, type Detent } from '../design/sheetKit';
 import { DETENT_FRACTION, detentOffset } from '../design/sheetDetents';
@@ -38,6 +38,43 @@ function splitTitle(children: ReactNode): { title: ReactElement<{ className?: st
   const first = all[0];
   if (isValidElement<{ className?: string; children?: ReactNode; id?: string }>(first) && first.type === 'h2') return { title: first, rest: all.slice(1) };
   return { title: null, rest: all };
+}
+
+/** What Tab stops on inside a sheet. */
+const STOPS = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+/** Tab from the last stop goes to the first, and Shift+Tab from the first to the last, so focus stays in the sheet. */
+function keepTab(e: KeyEvent<HTMLElement>) {
+  const box = e.currentTarget;
+  // A sheet opened from inside this one is portalled beside it; its keys bubble here through React and are its own.
+  if (e.key !== 'Tab' || !box.contains(e.target as Node)) return;
+  const stops = [...box.querySelectorAll<HTMLElement>(STOPS)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  if (!first || !last) return e.preventDefault();
+  const at = document.activeElement;
+  // Before the first stop counts too: the sheet itself or its title, which take the focus when it opens.
+  const before = at === first || (at instanceof Node && !!(first.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_PRECEDING));
+  if (e.shiftKey && before) (e.preventDefault(), last.focus());
+  else if (!e.shiftKey && at === last) (e.preventDefault(), first.focus());
+}
+
+/** The dim page behind. While it fades out it takes no taps, so a tap on the page right after Close lands there. */
+function Scrim({ onTap }: { onTap: () => void }) {
+  const present = useIsPresent();
+  return (
+    <motion.button
+      type="button"
+      tabIndex={-1}
+      aria-hidden="true"
+      data-sheet-scrim
+      className={`${present ? 'pointer-events-auto' : 'pointer-events-none'} absolute inset-0 bg-black/45`}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.2 } }}
+      onClick={onTap}
+    />
+  );
 }
 
 export function Sheet({ label, onClose, children, footer, header: pageHead, onRequestClose }: Props) {
@@ -78,6 +115,8 @@ export function Sheet({ label, onClose, children, footer, header: pageHead, onRe
   }, [asked]);
 
   useEffect(() => {
+    // On close, focus goes back to what opened the sheet.
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     panel.current?.focus({ preventScroll: true });
     const id = {};
     openSheet(id, document.body);
@@ -88,6 +127,7 @@ export function Sheet({ label, onClose, children, footer, header: pageHead, onRe
     return () => {
       closeSheet(id, document.body);
       document.removeEventListener('keydown', onKey);
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, [shut]);
 
@@ -125,22 +165,9 @@ export function Sheet({ label, onClose, children, footer, header: pageHead, onRe
   );
 
   const sheet = (
-    <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="pointer-events-none fixed inset-0 z-40 outline-none">
+    <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} onKeyDown={keepTab} className="pointer-events-none fixed inset-0 z-40 outline-none">
       <AnimatePresence onExitComplete={slidAway}>
-        {shown && (
-          <motion.button
-            key="scrim"
-            type="button"
-            tabIndex={-1}
-            aria-hidden="true"
-            data-sheet-scrim
-            className="pointer-events-auto absolute inset-0 bg-black/45"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.2 } }}
-            onClick={shut}
-          />
-        )}
+        {shown && <Scrim key="scrim" onTap={shut} />}
         {shown && (
           <GlassSheet key="sheet" name="setter" detent={detent} setDetent={setDetent} onClose={shut} header={header}>
             <div className={`-mb-10 flex flex-col ${detent === 'full' ? 'min-h-[calc(100%+2.5rem)]' : ''}`}>
@@ -148,7 +175,7 @@ export function Sheet({ label, onClose, children, footer, header: pageHead, onRe
                 <div ref={content} className={pages ? '' : 'flex flex-col gap-3 px-5 pt-2 pb-6'}>{rest}</div>
               </FootContext.Provider>
               {/* Pulled down part way, a sheet of pages keeps its button on the screen. */}
-              <div ref={footRef} data-sheet-foot style={pages && detent !== 'full' ? { bottom: detentOffset(detent, window.innerHeight) - 40 } : undefined} className="sticky -bottom-10 mt-auto border-t border-white/[0.08] bg-[#1C1C21] px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] empty:hidden">{footer}</div>
+              <div ref={footRef} data-sheet-foot style={pages && detent !== 'full' ? { bottom: detentOffset(detent, window.innerHeight) - 40 } : undefined} className="sticky -bottom-10 mt-auto border-t border-white/[0.08] bg-[var(--gk-sheet-fill)] px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] empty:hidden">{footer}</div>
             </div>
           </GlassSheet>
         )}

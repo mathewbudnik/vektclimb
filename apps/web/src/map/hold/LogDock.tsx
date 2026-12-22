@@ -45,8 +45,8 @@ export function dockWords(bar: Bar): { title: string; sub: string | null; detail
   if (bar.phase === 'queued') return { title, sub: 'On this phone, not synced yet', details: true, failed: false };
   if (bar.phase === 'saved') {
     // The points go up beside the send and the wall's line loses who is next (the zone's card says that), so it stays
-    // as low as the dock.
-    const line = [bar.line?.replace(/ · .+ needs \d+ sends?$/, ''), bar.notice].filter(Boolean).join(' · ');
+    // as low as the dock. A notice is its short form, so the map stays clear.
+    const line = [bar.line?.replace(/ · .+ needs \d+ sends?$/, ''), bar.short ?? bar.notice].filter(Boolean).join(' · ');
     return { title: bar.xp === null ? title : `${title} · +${bar.xp} XP`, sub: line || 'Add details', details: true, failed: false };
   }
   return { title, sub: 'Add details', details: true, failed: false };
@@ -286,7 +286,7 @@ export function LogDock({ bar, calm, rows, layer, onUndo, onDetails, onDismiss, 
                 </b>
                 {words.sub && (
                   <small className="flex items-center text-[12.5px] leading-[1.25] font-normal text-fg-muted tabular-nums">
-                    <span data-log-bar-sub>{words.sub}</span>
+                    <span data-log-bar-sub className="min-w-0 truncate">{words.sub}</span>
                     {words.details && <RemixIcon name="arrowRightS" className="-mr-1 size-4 shrink-0" />}
                   </small>
                 )}

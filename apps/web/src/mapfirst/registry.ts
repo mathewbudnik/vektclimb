@@ -1,6 +1,7 @@
 // The sheets the host can open (README.md has the contract). Each loads on first use and at idle once the map is up,
 // so the map's first paint does not wait for them.
 import { createElement, lazy, useState, type ComponentType } from 'react';
+import { PARKED } from '../parked';
 
 const load = {
   climb: () => import('../climbsheet/ClimbSheet'),
@@ -14,15 +15,35 @@ const load = {
   gym: () => import('./sheets/GymSheet'),
 };
 
+const failed = new Set<() => void>();
+
+/** Gives each sheet whose chunk failed to load a new load for its next open or Try again; the sheet's error page calls it. */
+export function retryFailedSheets(): void {
+  for (const renew of failed) renew();
+  failed.clear();
+}
+
 /**
  * A sheet that loads on first use. Once its chunk is in, it renders straight away: React's lazy() waits a turn even for
  * a loaded module, and React then holds what comes after that wait back for 300 ms, so every sheet's first open sat
  * still for a third of a second (2026-12-19). The choice is made once per mount, so an open sheet never swaps.
  */
-function sheet<P extends object>(get: () => Promise<ComponentType<P>>): { Sheet: ComponentType<P>; warm: () => Promise<unknown> } {
+export function sheet<P extends object>(get: () => Promise<ComponentType<P>>): { Sheet: ComponentType<P>; warm: () => Promise<unknown> } {
   let ready: ComponentType<P> | null = null;
   const warm = () => get().then((C) => (ready = C));
-  const Lazy = lazy(() => warm().then((C) => ({ default: C }))) as unknown as ComponentType<P>;
+  // React keeps a lazy's failed load for good. The failed lazy stays until its error has reached the sheet's error page
+  // (swapping it at once sent React's retry to a new load, offline, over and over); retryFailedSheets then swaps it.
+  const fresh = (): ComponentType<P> =>
+    lazy(() =>
+      warm().then(
+        (C) => ({ default: C }),
+        (err: unknown) => {
+          failed.add(() => (Lazy = fresh()));
+          throw err;
+        },
+      ),
+    ) as unknown as ComponentType<P>;
+  let Lazy = fresh();
   const Sheet = (props: P) => {
     const [C] = useState<ComponentType<P>>(() => ready ?? Lazy);
     return createElement(C, props);
@@ -50,7 +71,12 @@ export const InboxSheet = inbox.Sheet;
 export const SettingsSheet = settings.Sheet;
 export const GymSheet = gym.Sheet;
 
-/** Warms every sheet's chunk; a failed fetch just means the first open loads it. */
+/** Warms the chunk of each sheet anyone can open (the feed only when it is not parked); a failed fetch just means the first open loads it. */
 export function preloadSheets(): void {
-  for (const s of [climb, zone, profile, session, feed, projects, inbox, settings, gym]) void s.warm().catch(() => {});
+  for (const s of [climb, zone, profile, settings, gym, ...(PARKED.feed ? [] : [feed])]) void s.warm().catch(() => {});
+}
+
+/** Warms the sheets only a signed-in climber opens, once someone is. */
+export function preloadSignedInSheets(): void {
+  for (const s of [session, projects, inbox]) void s.warm().catch(() => {});
 }

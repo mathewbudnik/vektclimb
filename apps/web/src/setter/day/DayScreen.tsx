@@ -1,5 +1,6 @@
-// The gym's today on the setting-day board: its reads, and the shell round it. The plan boards of before stay at ?board=1.
+// The gym's today on the setting-day board: its reads, and the shell round it. Today's plan made ahead stays at ?board=1, a link from here.
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useState, type ComponentProps } from 'react';
 import type { GymSlug } from '@vekt/shared';
 import { fetchGym, noRetryIfMissing } from '../../gym/fetchGym';
@@ -8,6 +9,7 @@ import { planPins } from '../../map/viewWalls';
 import { kindOf, useSetterRopes } from '../apiRopes';
 import { usePhone } from '../usePhone';
 import { useSetterDay, useSetterFloor, useSetterGym } from '../api';
+import { wallLabel } from '../apiAdmin';
 import { useResetPlan } from '../board/ResetPlan';
 import { Note, SetterShell } from '../SetterShell';
 import { DayBoard } from './DayBoard';
@@ -28,11 +30,13 @@ export function DayScreen({ slug, date, shell, onDays }: { slug: string; date: s
   const boulder = useMemo(() => (id: string) => kindOf(ropes.data, id) !== 'rope', [ropes.data]);
   const ready = floor.data && gym.data && info.data && !ropes.isPending;
   const failed = floor.isError || gym.isError || info.isError;
-  const plans = !!plan.data?.walls.some((w) => w.set?.status === 'pending');
+  const plans = useMemo(() => (plan.data?.walls ?? []).filter((w) => w.set?.status === 'pending').map((w) => wallLabel(slug, w.name)), [plan.data, slug]);
+  const navigate = useNavigate();
+  const onPlan = () => void navigate({ to: '/setter/$gym/day/$date', params: { gym: slug, date }, search: { board: 1 } });
   return (
     <SetterShell gym={shell} title="Today" bare float={{ focus: open }}>
       {ready ? (
-        <DayBoard viewOnly={!info.data.runByVekt} slug={slug} floor={floor.data} gym={gym.data} gymAt={gym.dataUpdatedAt} colors={info.data.colors} boulder={boulder} pins={pins} plans={plans} old={others} lookOld={look} resetOld={send} desktop={desktop} onOpen={setOpen} onDays={onDays} />
+        <DayBoard viewOnly={!info.data.runByVekt} slug={slug} floor={floor.data} gym={gym.data} gymAt={gym.dataUpdatedAt} colors={info.data.colors} boulder={boulder} pins={pins} plans={plans} onPlan={onPlan} old={others} lookOld={look} resetOld={send} desktop={desktop} onOpen={setOpen} onDays={onDays} />
       ) : (
         <div className="pt-16"><Note key={String(failed)}>{failed ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note></div>
       )}

@@ -47,6 +47,20 @@ const week = (user: string, gym: string, weekStart: number, floor: number, resul
     values ('${gym}', ${weekStart}, '${user}', ${floor}, 0, '${result}', ${rank ?? 'null'}, 10)`);
 
 describe('inboxItems', () => {
+  it('names a lost wall without reading every gym\'s walls and regions', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'sam', 'Sam');
+    lost(me.id, 'sam', NOW - HOUR);
+    const sql: string[] = [];
+    const db = f.env.DB;
+    const spy = { ...db, prepare: (q: string) => (sql.push(q), db.prepare(q)), batch: db.batch.bind(db) } as unknown as D1Database;
+    const got = await inboxItems(spy, me.id, { since: SINCE, now: NOW, selectedGym: 'sst', leagueGyms: 'selected', limit: 50 });
+    expect(got.map((i) => i.kind)).toEqual(['wall_taken']);
+    expect(got[0]).toMatchObject({ wall: expect.any(String), title: expect.stringContaining('Sam took') });
+    expect(sql.filter((q) => /FROM (walls|regions) WHERE gym_id = \?/.test(q))).toEqual([]);
+    expect(sql).not.toContain('SELECT id FROM gyms');
+  });
+
   it('returns the same items as the route for the selected gym', async () => {
     const me = await player('Mat');
     addPlayer(f.db, 'sam', 'Sam');

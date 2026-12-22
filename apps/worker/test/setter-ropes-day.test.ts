@@ -3,7 +3,7 @@
 // one anchor or across two neighbouring ones. Round 2's claims run unchanged.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 const DATE = '2026-11-18';
 const API = '/api/setter';
@@ -53,6 +53,7 @@ beforeEach(async () => {
     'PUT',
     `${API}/gyms/katy/day/${DATE}`,
     {
+      rev: await dayRev(f, 'katy', DATE, ownerCookie),
       walls: [
         {
           wallId: 'w1',
@@ -152,7 +153,7 @@ describe('a rope wall', () => {
     const ropes = await (await f.call('GET', `${API}/gyms/katy/ropes`, undefined, ownerCookie)).json();
     expect(ropes.climbs[r.id]).toEqual({ anchor: 7, leadOnly: true });
     // a boulder wall's climb has no route fields (planning only w2 drops w1's plan, which this test no longer needs)
-    const boulder = await f.call('PUT', `${API}/gyms/katy/day/${DATE}`, { walls: [{ wallId: 'w2', distribution: [{ colorId: col.Red, counts: { '4': 1 } }] }] }, ownerCookie);
+    const boulder = await f.call('PUT', `${API}/gyms/katy/day/${DATE}`, { rev: await dayRev(f, 'katy', DATE, ownerCookie), walls: [{ wallId: 'w2', distribution: [{ colorId: col.Red, counts: { '4': 1 } }] }] }, ownerCookie);
     const w2 = (await boulder.json()).walls.find((w: { id: string }) => w.id === 'w2').set.climbs[0];
     expect((await f.call('PUT', `${API}/climbs/${w2.id}/route`, { anchor: 1, leadOnly: false }, ownerCookie)).status).toBe(409);
   });
@@ -197,7 +198,7 @@ describe('publishing and stripping a rope set', () => {
   });
 
   it('a boulder wall still publishes V labels and numeric grades', async () => {
-    const put = await f.call('PUT', `${API}/gyms/katy/day/${DATE}`, { walls: [{ wallId: 'w2', distribution: [{ colorId: col.Red, counts: { '4': 1 } }] }] }, ownerCookie);
+    const put = await f.call('PUT', `${API}/gyms/katy/day/${DATE}`, { rev: await dayRev(f, 'katy', DATE, ownerCookie), walls: [{ wallId: 'w2', distribution: [{ colorId: col.Red, counts: { '4': 1 } }] }] }, ownerCookie);
     const w2Set = (await put.json()).walls.find((w: { id: string }) => w.id === 'w2').set.id;
     await f.call('POST', `${API}/sets/${w2Set}/publish`, {}, ownerCookie);
     const r = f.db.prepare('select c.grade_label, c.grade_numeric from climbs c join setter_climbs sc on sc.live_climb_id = c.id where sc.set_id = ?').get(w2Set);
@@ -212,6 +213,14 @@ describe('publishing and stripping a rope set', () => {
     expect(left.map((r) => r.anchor)).toEqual([1, 2, 2, 3, 7, 8, 8]);
     const removed = f.db.prepare('select count(*) as n from climbs c join setter_climbs sc on sc.live_climb_id = c.id where sc.set_id = ? and c.removed_at is not null').get(setId) as { n: number };
     expect(removed.n).toBe(5);
+  });
+
+  it('strip anchors refuses a set that has ended', async () => {
+    await publishAll();
+    f.db.prepare("update setter_sets set status = 'past' where id = ?").run(setId);
+    const res = await f.call('POST', `${API}/sets/${setId}/strip-anchors`, { anchors: [4, 5, 6] }, ownerCookie);
+    expect(res.status).toBe(409);
+    expect(f.db.prepare('select count(*) as n from setter_climbs where set_id = ? and stripped_at is not null').get(setId)).toEqual({ n: 0 });
   });
 
   it('a route edited after publishing keeps its 5.x label and no numeric grade on the map', async () => {

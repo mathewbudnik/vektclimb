@@ -25,6 +25,7 @@ import { HeadContext, SettingsContext } from './frame';
 import { useNoticeWatch } from './live/Bell';
 import { preloadSetterScreens } from './routes';
 import { OfflineBar } from './live/OfflineBar';
+import { safeNext } from './next';
 import '../design/glass.css';
 import '../design/sheet.css';
 import './setter.css';
@@ -47,6 +48,9 @@ type Props = {
   side?: ReactNode;
   /** The setting day: the tabs float over the map; `focus` (a wall is open) puts them and the gym chip away on a phone. */
   float?: { focus: boolean };
+  /** A form page's width on a laptop (`lg:max-w-xl`): its header, content and foot share one column in the middle of the
+   *  space beside the rail (D33). A phone is unchanged. */
+  column?: string;
   children: ReactNode;
 };
 
@@ -117,7 +121,7 @@ function TabBar({ sections, unread }: { sections: Section[]; unread: number }) {
                   <RemixIcon name={s.icon} filled={s.active} className="size-6" />
                   {s.id === 'gym' && unread > 0 && <UnreadDot />}
                 </span>
-                <span className="relative text-[11px] leading-none">{s.label}</span>
+                <span className="relative text-[12px] leading-none">{s.label}</span>
               </Link>
             </li>
           ))}
@@ -254,7 +258,7 @@ function useKnownGym(gym: Props['gym'], pathname: string): Props['gym'] {
 
 let preloaded = false;
 
-export function SetterShell({ gym: given, title, back: ownBack, close, action, bare = false, under, side, float, children }: Props) {
+export function SetterShell({ gym: given, title, back: ownBack, close, action, bare = false, under, side, float, column, children }: Props) {
   const me = useSetterMe();
   const navigate = useNavigate();
   const settings = useContext(SettingsContext);
@@ -262,6 +266,7 @@ export function SetterShell({ gym: given, title, back: ownBack, close, action, b
   const [foot, setFoot] = useState<HTMLDivElement | null>(null);
   const [headEnd, setHeadEnd] = useState<HTMLDivElement | null>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const href = useRouterState({ select: (s) => s.location.href });
   const gym = useKnownGym(given, pathname);
   const sections = useSections(gym);
   const unread = useNoticeWatch(gym?.slug);
@@ -281,7 +286,8 @@ export function SetterShell({ gym: given, title, back: ownBack, close, action, b
     return { under: at('under'), action: at('action'), side: at('side') };
   }, []);
   // Signed out (or the session ran out) anywhere past the sign-in screen: back to sign-in.
-  if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" replace />;
+  // The page asked for goes along, so sign-in comes back to it.
+  if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" search={safeNext(href) ? { next: href } : {}} replace />;
   // A Settings page on a phone: its title, Back and button go in the sheet's head, and its content is the sheet's.
   if (settings?.sheet)
     return (
@@ -300,6 +306,7 @@ export function SetterShell({ gym: given, title, back: ownBack, close, action, b
         <HeadContext.Provider value={headEnd}>{children}</HeadContext.Provider>
       </>
     );
+  const col = column ? `lg:mx-auto lg:w-full ${column}` : '';
   const lead = close ? (
     <Glass className="grid size-11 shrink-0 place-items-center rounded-full">
       <button type="button" onClick={close.onTap} aria-label={close.label} className="grid size-11 place-items-center rounded-full">
@@ -339,7 +346,7 @@ export function SetterShell({ gym: given, title, back: ownBack, close, action, b
             </div>
           </header>
         ) : (
-          <header className="shrink-0 px-4 pt-[max(10px,env(safe-area-inset-top))] pb-2 lg:px-8 lg:pt-4">
+          <header className={`shrink-0 px-4 pt-[max(10px,env(safe-area-inset-top))] pb-2 lg:px-8 lg:pt-4 ${col}`}>
             <div className="flex h-11 items-center gap-2">
               {lead}
               {back || close ? (
@@ -360,12 +367,12 @@ export function SetterShell({ gym: given, title, back: ownBack, close, action, b
         {/* The setting day says so itself, in its own line on the map. */}
         <div hidden={!!float}><OfflineBar /></div>
         <main className="relative min-h-0 flex-1 overflow-y-auto" onScroll={bare ? undefined : (e) => setScrolled(e.currentTarget.scrollTop > 30)}>
-          {(bare || !back) && <h1 className={bare ? 'sr-only' : 'type-title px-4 pt-1 pb-3 text-balance lg:px-8'}>{title}</h1>}
+          {(bare || !back) && <h1 className={bare ? 'sr-only' : `type-title px-4 pt-1 pb-3 text-balance lg:px-8 ${col}`}>{title}</h1>}
           <FootContext.Provider value={foot}>
-            {bare ? <CornerSlotsContext.Provider value={slots}>{children}</CornerSlotsContext.Provider> : <HeadContext.Provider value={headEnd}>{children}</HeadContext.Provider>}
+            {bare ? <CornerSlotsContext.Provider value={slots}>{children}</CornerSlotsContext.Provider> : <HeadContext.Provider value={headEnd}>{column ? <div className={col}>{children}</div> : children}</HeadContext.Provider>}
           </FootContext.Provider>
         </main>
-        <div ref={setFoot} data-screen-foot className="shrink-0 px-4 pt-2 empty:hidden lg:px-8 lg:pb-4 lg:[&>*]:w-auto" />
+        <div ref={setFoot} data-screen-foot className={`shrink-0 px-4 pt-2 empty:hidden lg:px-8 lg:pb-4 lg:[&>*]:w-auto ${col}`} />
         {float ? (
           <div inert={float.focus} className={`absolute inset-x-0 bottom-0 z-30 transition-[translate,opacity] duration-200 motion-reduce:transition-none lg:hidden ${float.focus ? 'pointer-events-none translate-y-full opacity-0' : ''}`}>
             <TabBar sections={sections} unread={unread} />

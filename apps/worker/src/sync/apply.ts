@@ -3,6 +3,7 @@ import type { Env } from '../index';
 import { applyFreshProgress, endSetAndBank, startNewSet } from '../sets/lifecycle';
 import { parseSnapshot, planSync, type LiveClimb, type SyncPlan, type SyncState, type WallPlan, type WallState } from './plan';
 import type { SyncSource } from './source';
+import { forgetGymMap } from '../gymMapCache';
 
 export type SyncSummary =
   | { frozen: true; reason: string }
@@ -70,11 +71,21 @@ export async function readState(db: D1Database, gymSlug: string): Promise<SyncSt
   return { gymSlug, walls: [...walls.values()] };
 }
 
-/** Apply a plan. A frozen plan changes nothing. */
-export async function applySync(env: Env, plan: SyncPlan, at: number): Promise<void> {
-  if (plan.frozen) return;
+/** What a sync answers when the gym was adopted (its setters run it in VEKT) while Plastic was being read. */
+export const RUN_IN_VEKT = 'run in VEKT';
+
+/** Counts 1 when the wall's gym is run in VEKT. */
+const adoptedSql = 'SELECT count(*) AS n FROM setter_gyms sg JOIN walls w ON w.gym_id = sg.gym_id WHERE w.id = ? AND sg.run_by_vekt = 1';
+
+/**
+ * Apply a plan. A frozen plan changes nothing. False when the gym was adopted before a wall was written: the sync stops
+ * there, and never writes to walls VEKT now owns.
+ */
+export async function applySync(env: Env, plan: SyncPlan, at: number): Promise<boolean> {
+  if (plan.frozen) return true;
   const db = env.DB;
   for (const w of plan.walls) {
+    if ((w.reset || w.strip || w.open) && (await db.prepare(adoptedSql).bind(w.wallId).first<{ n: number }>())!.n > 0) return false;
     if (w.reset) {
       await endSetAndBank(env, w.wallId, at);
       await startNewSet(env, w.wallId, w.incoming, at);
@@ -109,10 +120,19 @@ export async function applySync(env: Env, plan: SyncPlan, at: number): Promise<v
     for (const a of w.ascentChanges) stmts.push(count.bind(a.to, a.climbId));
     const change = db.prepare('UPDATE climbs SET grade_label = ?, grade_numeric = ?, grade_source = ?, hold_color = ?, hold_color2 = ?, pin_x = ?, pin_y = ? WHERE id = ?');
     for (const e of w.edited) stmts.push(change.bind(e.gradeLabel, e.gradeNumeric, e.gradeSource ?? null, e.holdColor, e.holdColor2, e.pinX, e.pinY, e.climbId));
-    if (stmts.length > 0) await db.batch(stmts);
+    // The batch's own guard: an adopt that landed since the check above rolls it back, and the sync stops as above.
+    if (stmts.length > 0) {
+      try {
+        await db.batch([db.prepare(`INSERT INTO setter_guard (n) ${adoptedSql}`).bind(w.wallId), db.prepare('DELETE FROM setter_guard'), ...stmts]);
+      } catch (e) {
+        if (e instanceof Error && /CHECK constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`)) return false;
+        throw e;
+      }
+    }
     const delta = w.ascentChanges.reduce((n, a) => n + Math.max(0, a.to - (a.from ?? 0)), 0);
     if (delta > 0) await applyFreshProgress(env, w.wallId, delta, at);
   }
+  return true;
 }
 
 export const recordRun = (db: D1Database, source: string, at: number, ok: boolean, summary: unknown) =>
@@ -132,7 +152,12 @@ export async function runSync(env: Env, source: SyncSource, at: number): Promise
     const snap = parseSnapshot(raw);
     const pending = snap ? ((JSON.parse((await env.BLOBS.get(PENDING_STRIPS_KEY(snap.gym.slug))) ?? '[]')) as string[]) : [];
     const plan = planSync(snap ? await readState(env.DB, snap.gym.slug) : { gymSlug: '', walls: [] }, raw, pending);
-    await applySync(env, plan, at);
+    // Reading Plastic takes seconds: a head setter may have adopted the gym since the turn checked. Nothing is written or recorded.
+    const adopted = snap
+      ? await env.DB.prepare('SELECT 1 AS x FROM setter_gyms sg JOIN gyms g ON g.id = sg.gym_id WHERE g.slug = ? AND sg.run_by_vekt = 1').bind(snap.gym.slug).first()
+      : null;
+    if (adopted || !(await applySync(env, plan, at))) return { frozen: true, reason: RUN_IN_VEKT };
+    if (snap && !plan.frozen) await forgetGymMap(env, snap.gym.slug);
     if (snap && !plan.frozen) {
       const next = plan.walls.filter((w) => w.pendingStrip).map((w) => w.wallId);
       if (next.length > 0) await env.BLOBS.put(PENDING_STRIPS_KEY(snap.gym.slug), JSON.stringify(next));

@@ -33,7 +33,9 @@ leagueRoutes.get('/:slug/league', async (c) => {
   const db = c.env.DB;
   const now = Date.now();
   const room = c.env.GYM_ROOM.get(c.env.GYM_ROOM.idFromName(gym.slug));
-  if (gameOn(c.env, gym.slug)) try {
+  const user = await viewer(c);
+  // Only a signed-in player's read rolls the week lazily; a signed-out one serves what is stored and the cron rolls it.
+  if (user && gameOn(c.env, gym.slug)) try {
     // One try, bounties first, as in the cron: a failed hold settle keeps the league week open.
     await ensureBounties(db, gym.id, now, {
       layers: async () => (await room.getState(gym.slug)).layers,
@@ -48,7 +50,6 @@ leagueRoutes.get('/:slug/league', async (c) => {
   const prev = weekOf(cur.start - 1, g.tz);
   const last = c.req.query('week') === 'last';
   const week = last ? prev : cur;
-  const user = await viewer(c);
 
   const mine = user
     ? await db
@@ -126,7 +127,8 @@ leagueRoutes.get('/:slug/league', async (c) => {
       rank: last ? (m.final_rank ?? i + 1) : i + 1,
       userId: id,
       displayName: names.get(id) ?? HIDDEN_NAME,
-      grade: grades.get(id)!,
+      // A hidden name's grade could pick them out; the viewer still sees their own.
+      grade: (names.get(id) ?? HIDDEN_NAME) === HIDDEN_NAME && id !== user?.id ? { consistent: null, hardest: null } : grades.get(id)!,
       sends: scores.get(id)?.sends ?? 0,
       veks: last ? (m.final_veks ?? 0) : (scores.get(id)?.veks ?? 0),
       result: last ? m.result : null,

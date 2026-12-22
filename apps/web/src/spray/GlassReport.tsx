@@ -4,6 +4,7 @@
 import { REPORT_NOTE_MAX, type ReportReason } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { fieldInput } from '../design/field';
 import { haptic } from '../design/haptics';
 import { GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
 import { MY_REPORTS_KEY, postReport } from '../safety/api';
@@ -13,8 +14,6 @@ import { ApiError } from '../session';
 export type SprayReportTarget = { type: 'spray_problem' | 'spray_comment' | 'spray_list'; id: string };
 
 const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
-/** A note field on the sheet, as the climb sheet's report form. */
-const FIELD = 'w-full rounded-[14px] bg-white/[0.06] px-4 text-[16px] text-fg placeholder:text-[#8E8D95] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30';
 
 /** `onSent` runs as soon as the report is sent, as the safety sheet's does; Done runs `onDone`. */
 export function GlassReport({ target, onDone, onSent }: { target: SprayReportTarget; onDone: () => void; onSent?: () => void }) {
@@ -69,7 +68,7 @@ export function GlassReport({ target, onDone, onSent }: { target: SprayReportTar
       </div>
       {reason === 'other' && (
         <div className="mx-4 mt-3">
-          <textarea aria-label="Note" value={note} maxLength={REPORT_NOTE_MAX} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="What happened? (optional)" className={`${FIELD} resize-none py-3 leading-[1.4]`} />
+          <textarea aria-label="Note" value={note} maxLength={REPORT_NOTE_MAX} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="What happened? (optional)" className={`${fieldInput} h-auto resize-none py-3 leading-[1.4]`} />
           <p className="type-caption pr-1 text-right text-fg-muted tabular-nums">
             {note.length}/{REPORT_NOTE_MAX}
           </p>

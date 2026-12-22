@@ -19,6 +19,8 @@ import { SafetyBody, safetyHead, type Safety } from '../feed/glass/SafetyPage';
 import { SessionBody, SessionHead, type SessionLeave } from '../feed/glass/SessionView';
 import { useMe } from '../session';
 import { ProfileBody, ProfileHeader, SessionsBody, SessionsHeader } from './ProfilePage';
+import { fieldKeepsEscape } from '../design/escape';
+import { keptPages, useBackLayers } from '../map/backLayers';
 
 /** A page in the stack. A profile page remembers whether its session list was opened in full. */
 export type SheetPage =
@@ -77,7 +79,8 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
     if (signedOutNow && !dragged.current) setDetentNow('half');
   }, [signedOutNow]);
 
-  const [stack, setStack] = useState<SheetPage[]>([first]);
+  // Opened again on one of its page entries (Back from a climb opened off a pushed page), it opens on the pages it had.
+  const [stack, setStack] = useState<SheetPage[]>(() => [first, ...(keptPages<SheetPage>(router.history.location.state, router.history.location.pathname) ?? [])]);
   const [collapsed, setCollapsed] = useState(false);
   // Scroll of each page under the top one, by depth, so Back lands where the climber left it.
   const saved = useRef<number[]>([]);
@@ -96,6 +99,8 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
   const pop = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
   const replaceTop = (next: SheetPage) => setStack((s) => [...s.slice(0, -1), next]);
   const back = depth > 1 ? pop : undefined;
+  // Each pushed page has its own history entry: the phone's or browser's Back goes one page back, then closes the sheet.
+  useBackLayers(depth - 1, (n) => setStack((s) => s.slice(0, Math.max(1, s.length - n))), stack.slice(1));
   const show = (more: { allSessions: true } | { allSends: true }) => setStack((s) => s.map((p, i) => (i === s.length - 1 && p.kind === 'profile' ? { ...p, ...more } : p)));
 
   // A push starts the new page at the top; Back puts the page under it where it was.
@@ -113,7 +118,7 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
   // the host's and the DNA's on the window. An open glass menu keeps Escape for itself.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]') || fieldKeepsEscape(e)) return;
       if (pages.current?.querySelector(':scope > [data-sheet-page]:not([data-page-under]) [data-dna-wind]')) e.preventDefault();
       else if (depth > 1) {
         e.preventDefault();

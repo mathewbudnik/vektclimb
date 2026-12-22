@@ -220,7 +220,9 @@ describe('comments', () => {
     const qc = client();
     qc.setQueryData(sessionDetailKey(ID), detail());
     await addComment(qc, ID, 'Nice one');
-    expect(fetchMock).toHaveBeenCalledWith('/api/sessions/u-lena/sst/2026-12-01/comments', expect.objectContaining({ method: 'POST', body: JSON.stringify({ body: 'Nice one' }) }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/sessions/u-lena/sst/2026-12-01/comments', expect.objectContaining({ method: 'POST' }));
+    const sent = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string);
+    expect(sent).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), body: 'Nice one' });
     expect(qc.getQueryData<SessionDetail>(sessionDetailKey(ID))!.comments.map((c) => c.id)).toEqual(['c1', 'c2', 'c3']);
     const t = text(render(qc.getQueryData<SessionDetail>(sessionDetailKey(ID))!, qc));
     expect(t).toContain('3 comments');
@@ -235,6 +237,23 @@ describe('comments', () => {
     expect(commentError(new ApiError(500, 'failed'))).toBe('Couldn’t post. Try again.');
     expect(commentError(new ApiError(400, 'comment_not_allowed'))).toBe("That comment can't be posted. Change the wording and try again.");
     expect(commentError(new TypeError('offline'))).toBe('Couldn’t post. Try again.');
+  });
+
+  it('a post retried after a lost answer sends the same id, so it posts once; the next comment gets a new one', async () => {
+    const posted = comment({ id: 'c9', author: person({ userId: 'u-me', name: 'Boodnik' }), body: 'Sent it', own: true, at: START });
+    fetchMock.mockImplementationOnce(async () => {
+      throw new TypeError('offline');
+    });
+    fetchMock.mockImplementation(async () => json(posted, 200)); // 200: the server's replay of the stored comment
+    const qc = client();
+    qc.setQueryData(sessionDetailKey(ID), detail());
+    await expect(addComment(qc, ID, 'Sent it')).rejects.toThrow('offline');
+    await addComment(qc, ID, 'Sent it');
+    await addComment(qc, ID, 'Sent it');
+    const ids = fetchMock.mock.calls.map((c) => JSON.parse((c as [string, RequestInit])[1].body as string).id);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[1]);
+    expect(qc.getQueryData<SessionDetail>(sessionDetailKey(ID))!.comments.filter((c) => c.id === 'c9')).toHaveLength(1);
   });
 
   it('deletes a comment and drops it from the page', async () => {

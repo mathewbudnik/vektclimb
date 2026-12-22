@@ -16,6 +16,11 @@ async function serve(page: Page) {
   await page.route('**/api/feed?*', (r) => r.fulfill(json({ error: 'boom' }, 500)));
 }
 const mapFirst = (page: Page) => page.addInitScript(() => localStorage.setItem('vekt.mapfirst', '1'));
+// Tests of the old shell pin the switches the old e2e build had (map-first off, crews, divisions and the feed on):
+// the default e2e build is the live one, with map-first on and those paused.
+const oldShell = (page: Page) => page.addInitScript(() => (localStorage.setItem('vekt.mapfirst', '0'), localStorage.setItem('vekt.extras', '1')));
+// Tests that open the feed or count its row turn crews, divisions and the feed back on: the live build has them paused.
+const extrasOn = (page: Page) => page.addInitScript(() => localStorage.setItem('vekt.extras', '1'));
 const tabBar = (page: Page) => page.locator('nav[aria-label="Main"]');
 const path = (page: Page) => new URL(page.url()).pathname;
 const openMap = async (page: Page) => {
@@ -24,6 +29,7 @@ const openMap = async (page: Page) => {
 };
 
 test('switch off: /profile and /feed are the old pages with the tab bar, and /you is the profile', async ({ page }) => {
+  await oldShell(page);
   await serve(page);
   await page.goto('/profile');
   await expect(page.locator('[data-level]')).toBeVisible();
@@ -80,7 +86,19 @@ test('switch on: a link to one list opens the Projects sheet over the map, and B
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
 });
 
+test('switch on: a link to /settings/delete opens Settings on Delete account, and Back closes it to the map', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await page.goto('/settings/delete');
+  await waitForMapReady(page);
+  await expect(page.locator('[data-sheet="settings"] [data-sheet-page="delete"]')).toBeVisible();
+  await page.goBack();
+  await expect.poll(() => path(page)).toBe('/');
+  await expect(page.locator('[data-sheet]')).toHaveCount(0);
+});
+
 test('switch on: You, then Feed, then close lands on the map', async ({ page }) => {
+  await extrasOn(page);
   await serve(page);
   await mapFirst(page);
   await openMap(page);
@@ -269,6 +287,7 @@ async function holdCount(page: Page) {
 }
 
 test('switch on: /stack is the map, /settings/delete opens Settings, /feed?view=crew and ?view=gym open Feed', async ({ page }) => {
+  await extrasOn(page);
   await serve(page);
   await mapFirst(page);
   // Divisions are parked: the address goes to the map, with nothing over it.

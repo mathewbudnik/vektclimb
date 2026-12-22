@@ -23,20 +23,33 @@ export async function followingOf(db: D1Database, userId: string): Promise<Set<s
   return out;
 }
 
-/** False for: self, a character, a deleted or missing account, a block either way, or a hidden or held name outside the viewer's crew. */
+/**
+ * False for: self, a character, a deleted or missing account, a block either way, or a hidden or held name or a private
+ * account outside the viewer's crew.
+ */
 export async function canFollow(db: D1Database, viewerId: string, targetId: string): Promise<boolean> {
   if (viewerId === targetId || isCharacterId(targetId)) return false;
   const row = await db
-    .prepare('SELECT show_name, deleted_at, is_character FROM players WHERE id = ?')
+    .prepare('SELECT show_name, private_account, deleted_at, is_character FROM players WHERE id = ?')
     .bind(targetId)
-    .first<{ show_name: number; deleted_at: number | null; is_character: number }>();
+    .first<{ show_name: number; private_account: number; deleted_at: number | null; is_character: number }>();
   if (!row || row.deleted_at != null || row.is_character === 1) return false;
   if ((await blockedWith(db, viewerId)).has(targetId)) return false;
-  // A name switched off or under a moderation hold (Ruling E) takes new followers from its crew only.
-  const hidden = row.show_name === 0 || (await isHeld(db, 'player', targetId));
-  if (hidden && !(await crewOf(db, viewerId)).has(targetId)) return false;
+  // A name switched off or under a moderation hold (Ruling E), or a private account, takes new followers from its crew only.
+  const closed = row.show_name === 0 || row.private_account === 1 || (await isHeld(db, 'player', targetId));
+  if (closed && !(await crewOf(db, viewerId)).has(targetId)) return false;
   return true;
 }
+
+/**
+ * SQL, the private-account rule for paths that read in one statement (personVisible holds it for the feed): the players row
+ * `p` is open to the viewer `v` (a numbered parameter) when it is not a private account, or it is the viewer, a crewmate, or
+ * someone the viewer already follows. Blocks, suspensions and deleted accounts are each path's own check.
+ */
+export const accountOpenSql = (p: string, v: string) =>
+  `(${p}.private_account = 0 OR ${p}.id = ${v}
+    OR EXISTS (SELECT 1 FROM follows fo WHERE fo.follower_id = ${v} AND fo.followee_id = ${p}.id)
+    OR EXISTS (SELECT 1 FROM crew_members cm JOIN crew_members cv ON cv.crew_id = cm.crew_id WHERE cv.user_id = ${v} AND cm.user_id = ${p}.id))`;
 
 /** Ids of the private sessions these players kept, from `sinceDay` (gym-local YYYY-MM-DD) on. */
 export async function privateSessions(db: D1Database, userIds: string[], sinceDay: string): Promise<Set<string>> {

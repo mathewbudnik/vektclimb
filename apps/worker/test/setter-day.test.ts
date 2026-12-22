@@ -1,7 +1,7 @@
 // Plan the day: read and save a whole setting day (several walls' planned climbs for one date).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 let f: SetterFixture;
 let cookie: string;
@@ -27,8 +27,8 @@ beforeEach(async () => {
   blue = await add('Blue', '#376bfb');
 });
 
-const put = (walls: { wallId: string; distribution: { colorId: string; counts: Record<string, number> }[] }[], date = DATE, ck = cookie) =>
-  f.call('PUT', `/api/setter/gyms/sst/day/${date}`, { walls }, ck);
+const put = async (walls: { wallId: string; distribution: { colorId: string; counts: Record<string, number> }[] }[], date = DATE, ck = cookie) =>
+  f.call('PUT', `/api/setter/gyms/sst/day/${date}`, { rev: await dayRev(f, 'sst', date, ck), walls }, ck);
 const get = async (date = DATE) => (await f.call('GET', `/api/setter/gyms/sst/day/${date}`, undefined, cookie)).json();
 const A = (counts: Record<string, number>, extra: Record<string, number> = {}) => ({ wallId: 'w1', distribution: [{ colorId: orange, counts }, ...(Object.keys(extra).length ? [{ colorId: blue, counts: extra }] : [])] });
 const B = (counts: Record<string, number>) => ({ wallId: 'w2', distribution: [{ colorId: blue, counts }] });
@@ -479,6 +479,14 @@ describe('a slot taken between the read and the write', () => {
     const now = (await get()).rev;
     expect((await f.call('PUT', `/api/setter/gyms/sst/day/${DATE}`, { rev: now, walls: [A({ '5': 3 })] }, cookie)).status).toBe(200);
     expect(rowsOf('w1')).toHaveLength(3);
+  });
+
+  it('a save with no rev is refused and writes nothing', async () => {
+    await put([A({ '5': 1 })]);
+    const before = rowsOf('w1');
+    const res = await f.call('PUT', `/api/setter/gyms/sst/day/${DATE}`, { walls: [A({ '5': 3 })] }, cookie);
+    expect(res.status).toBe(400);
+    expect(rowsOf('w1')).toEqual(before);
   });
 
   it('a pending set made for a wall meanwhile answers pending_exists and nothing is written', async () => {

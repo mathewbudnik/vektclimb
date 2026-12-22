@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ClimbEdit, SetterClimb } from '@vekt/shared';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 const DATE = '2026-11-18';
 const API = '/api/setter';
@@ -52,7 +52,7 @@ beforeEach(async () => {
   const put = await f.call(
     'PUT',
     `${API}/gyms/sst/day/${DATE}`,
-    { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 3 } }, { colorId: red, counts: { '4': 2 } }] }] },
+    { rev: await dayRev(f, 'sst', DATE, ownerCookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 3 } }, { colorId: red, counts: { '4': 2 } }] }] },
     ownerCookie,
   );
   const d = await put.json();
@@ -205,73 +205,23 @@ describe('publishing', () => {
     expect(new Set(xs).size).toBe(5);
   });
 
-  it('finishedOnly publishes status 5 and up, and the rest are gone from the set', async () => {
-    await save(slots[0]!, { status: 5 }, ownerCookie);
-    await save(slots[3]!, { status: 7 }, ownerCookie);
-    await save(slots[1]!, { status: 4 }, ownerCookie);
-    expect((await publish({ finishedOnly: true })).status).toBe(200);
-    expect(liveOrder().map((c) => c.source_id).sort()).toEqual([slots[0], slots[3]].sort());
-    for (const id of [slots[1]!, slots[2]!, slots[4]!]) expect(row(id).deleted_at).not.toBeNull();
-    const wall = await (await f.call('GET', `${API}/walls/w1`, undefined, ownerCookie)).json();
-    expect(wall.current.id).toBe(setId);
-    expect(wall.current.climbs.map((c: { id: string }) => c.id).sort()).toEqual([slots[0], slots[3]].sort());
-  });
-
-  it('finishedOnly with nothing finished answers nothing_finished and changes nothing', async () => {
-    const res = await publish({ finishedOnly: true });
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: 'nothing_finished' });
-    for (const id of slots) expect(row(id).deleted_at).toBeNull();
-    expect(f.db.prepare('select status from setter_sets where id = ?').get(setId)).toEqual({ status: 'pending' });
-  });
-
-  it('finishedOnly would delete someone else\'s unfinished slot: a setter gets not_yours with the holders; the holder and an admin may', async () => {
+  it('finishedOnly is refused whole_sets_only (D11) and changes nothing, even for an admin with a finished slot', async () => {
     await claim(0, ana);
     await take(slots[0]!, 0, 0, ana); // ana's, not finished
     await save(slots[1]!, { status: 5 }, ownerCookie);
-    const refused = await publish({ finishedOnly: true }, ben.cookie);
-    expect(refused.status).toBe(403);
-    expect(await refused.json()).toEqual({ error: 'not_yours', holders: ['ana'] });
+    for (const cookie of [ownerCookie, ana.cookie, ben.cookie]) {
+      const res = await publish({ finishedOnly: true }, cookie);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'whole_sets_only' });
+    }
+    expect(await (await publish({ finishedOnly: true, allFinished: true })).json()).toEqual({ error: 'whole_sets_only' });
     for (const id of slots) expect(row(id).deleted_at).toBeNull();
-    expect((await publish({ finishedOnly: true }, ana.cookie)).status).toBe(200);
-    expect(row(slots[0]!).deleted_at).not.toBeNull();
-  });
-
-  it('an admin may publish the finished over a setter\'s unfinished slot', async () => {
-    await claim(0, ana);
-    await take(slots[0]!, 0, 0, ana);
-    await save(slots[1]!, { status: 5 }, ownerCookie);
-    expect((await publish({ finishedOnly: true })).status).toBe(200);
-    expect(liveOrder().map((c) => c.source_id)).toEqual([slots[1]]);
-  });
-
-  it('a publish that fails leaves the unfinished slots in the set', async () => {
-    await save(slots[0]!, { status: 5 }, ownerCookie);
-    const prepare = f.env.DB.prepare.bind(f.env.DB);
-    f.env.DB.prepare = ((sql: string) => {
-      if (sql.startsWith('SELECT id, started_at, turf_started_at FROM sets')) throw new Error('lost the connection'); // banking the live set fails
-      return prepare(sql);
-    }) as typeof f.env.DB.prepare;
-    const res = await publish({ finishedOnly: true });
-    expect(res.status).toBe(500);
-    for (const id of slots) expect(row(id).deleted_at).toBeNull();
-  });
-
-  it('a slot that reached status 5 after the read is deleted, not left in the set without a live climb', async () => {
-    await save(slots[0]!, { status: 5 }, ownerCookie);
-    const prepare = f.env.DB.prepare.bind(f.env.DB);
-    f.env.DB.prepare = ((sql: string) => {
-      if (sql.startsWith('UPDATE setter_climbs SET deleted_at')) f.db.exec(`update setter_climbs set status = 5 where id = '${slots[1]}'`); // finished between the read and the batch
-      return prepare(sql);
-    }) as typeof f.env.DB.prepare;
-    expect((await publish({ finishedOnly: true })).status).toBe(200);
-    expect(row(slots[0]!).deleted_at).toBeNull();
-    expect(row(slots[1]!).deleted_at).not.toBeNull();
-    expect(liveOrder().map((c) => c.source_id)).toEqual([slots[0]]);
+    expect(f.db.prepare('select status from setter_sets where id = ?').get(setId)).toEqual({ status: 'pending' });
+    expect(liveOrder()).toEqual([]);
   });
 
   it('no body, or finishedOnly false, publishes all', async () => {
-    expect((await publish()).status).toBe(200);
+    expect((await publish({ finishedOnly: false })).status).toBe(200);
     expect(liveOrder()).toHaveLength(5);
   });
 

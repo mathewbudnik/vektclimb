@@ -6,7 +6,7 @@ import { placeOnLayer } from '../src/plastic/place';
 import { NEW_SET_MAX, proveOnlyAdded, sendWall, SendRefused, type PlasticClimb, type SendRecord, type SendStore } from '../src/plastic/write';
 import { plasticSendDeps } from '../src/setter/plasticSend';
 import { plasticQuery } from '../src/plastic/client';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 type Sent = { op?: string; query: string; variables?: Record<string, unknown> };
 const PLACEMENT = { posX: 300, posY: 200, scaleX: 0.3, scaleY: 0.3, rotate: 0 };
@@ -277,7 +277,7 @@ describe('the owner endpoints', () => {
     f.env.PLASTIC_REFRESH_TOKEN = 'the-secret';
     await f.call('POST', `${API}/gyms/sst/adopt`, {}, boss.cookie);
     const green = (await (await f.call('POST', `${API}/gyms/sst/colors`, { name: 'Green', hex: '#22aa44' }, boss.cookie)).json()).find((c: { name: string }) => c.name === 'Green').id;
-    await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [{ wallId: 'sst-w4494', distribution: [{ colorId: green, counts: { '0': 1, '3': 1, '5': 1 } }] }] }, boss.cookie);
+    await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: await dayRev(f, 'sst', DATE, boss.cookie), walls: [{ wallId: 'sst-w4494', distribution: [{ colorId: green, counts: { '0': 1, '3': 1, '5': 1 } }] }] }, boss.cookie);
     // Two of the three are taken: a spot on the wall and a holder. The V5 stays in the bank.
     const [x1, y1] = placeOnLayer([120, 200], PLACEMENT);
     const [x2, y2] = placeOnLayer([200, 210], PLACEMENT);

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { useBackdropDepth } from '../design/depth';
 import { Frame } from '../design/Frame';
@@ -28,6 +28,7 @@ import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
 import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
 import { PARKED } from '../parked';
 import { MapFirstHud } from '../map/MapFirstHud';
+import { networkDown, useOnline } from '../map/useOnline';
 import { SheetHost, useClimbTap, type ZoneAsk } from '../mapfirst/SheetHost';
 import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
@@ -59,11 +60,10 @@ import { climberHex, readableInk, type MapView } from '../map/print';
 import { ViewSwitch } from '../map/ViewSwitch';
 import { CheckInStatus } from '../log/CheckInStatus';
 import { TodayCapsule } from '../map/TodayCapsule';
-import { LOG_SHEET_FRAC, LogList } from '../log/LogList';
+import { LOG_SHEET_FRAC } from '../log/logSheet';
 import { hideNames, wallStakes } from '../log/wallStake';
 import { raceSentence } from '../map/race';
-import { useWide, WallSheet } from '../map/WallSheet';
-import { SinceLastVisit } from '../replay/SinceLastVisit';
+import { useWide } from '../map/WallSheet';
 import { mapSides, useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { sendFailed } from '../climb/sendResult';
@@ -80,6 +80,14 @@ import { FilterButton, FilterSheet } from '../filters/FilterSheet';
 import { effectiveFilter, useClimbFilter } from '../filters/useClimbFilter';
 
 export { GymNotFoundError, fetchGym };
+
+// The old shell's pieces (`?mapfirst=0`) in their own chunks: map-first never draws them, so it never downloads them.
+const loadLogList = () => import('../log/LogList');
+const loadWallSheet = () => import('../map/WallSheetView');
+const loadSinceLastVisit = () => import('../replay/SinceLastVisit');
+const LogList = lazy(() => loadLogList().then((m) => ({ default: m.LogList })));
+const WallSheet = lazy(() => loadWallSheet().then((m) => ({ default: m.WallSheet })));
+const SinceLastVisit = lazy(() => loadSinceLastVisit().then((m) => ({ default: m.SinceLastVisit })));
 
 const NO_LAYERS: LayerStateDTO[] = [];
 const NO_FLIPS = new Map<string, number>();
@@ -100,6 +108,10 @@ export function MapScreen() {
   const gameOn = useGameOn();
   // Read once per mount on purpose: the URL and localStorage do not change while the map is mounted.
   const mapFirst = useMemo(mapFirstOn, []);
+  // Off, fetch the old shell's pieces at once, so a first wall tap opens its sheet without waiting on the network.
+  useEffect(() => {
+    if (!mapFirst) for (const load of [loadLogList, loadWallSheet, loadSinceLastVisit]) void load().catch(() => {});
+  }, [mapFirst]);
   // The URL wins; without one the remembered choice holds, and Individual leads until Crew is picked.
   // Map-first has no Crew switch: the climbs' map, whatever the URL or the stored view says.
   const view: MapView = gameOn && !mapFirst && !PARKED.crews ? (search.view ?? readMapView()) : 'individual';
@@ -111,7 +123,9 @@ export function MapScreen() {
     [navigate],
   );
   const qc = useQueryClient();
-  const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing });
+  // 60 s like the climb screens: a quick look at another app does not pull the whole gym again. A return after a minute
+  // still refetches, which is how a game-off gym (no live socket) shows a new set.
+  const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing, staleTime: 60_000 });
   const live = useGymLive(slug, { enabled: gameOn });
   const bundled = bundledFloorFor(slug);
   const me = useMe();
@@ -201,9 +215,10 @@ export function MapScreen() {
   }, [router]);
   // The tab bar's Log button (`?log=true`): the Log screen, a list of zones and walls (owner 2026-12-11: Log is its own
   // fast screen, not a second map). A wall opens the same sheet the map does; closing it comes back to the list.
-  const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
+  // Map-first has no Log list: an old `?log=true` on any path (/you?log=true) is the bare map, as router.tsx makes it on '/'.
+  const logging = useRouterState({ select: (s) => !mapFirst && logFromSearch(s.location.search) });
   // The Log list's zone lives in the URL: a climb page opened from the list comes Back to the same list.
-  const logZone = useRouterState({ select: (s) => (logFromSearch(s.location.search) ? zoneFromSearch(s.location.search) : null) });
+  const logZone = useRouterState({ select: (s) => (!mapFirst && logFromSearch(s.location.search) ? zoneFromSearch(s.location.search) : null) });
   const setLogZone = useCallback(
     (zone: string | null) => {
       const { pathname, search } = router.state.location;
@@ -295,7 +310,7 @@ export function MapScreen() {
     return () => clearTimeout(t);
   }, [toast]);
   // A flush nobody was waiting on (offline, then back online; or a later app open) pays out as a toast too.
-  const { lateBounties } = useLogQueue();
+  const { lateBounties, queuedSent } = useLogQueue();
   useEffect(() => {
     if (!lateBounties) return;
     setToast({ id: -lateBounties.seq, lines: lateBounties.beats.map(beatLine) });
@@ -394,13 +409,20 @@ export function MapScreen() {
   const [mapCapture, setMapCapture] = useState<CaptureRun | null>(null);
   const perSend = payload?.gym.config.atTierPoints ?? 100;
   const userId = me.data?.profileComplete ? me.data.id : null;
+  // Sends queued on this phone (no signal) count as sent: the mark stays ticked once the climb sheet that logged one
+  // closes, and a hold-menu Flash on that climb is not filed as a flash.
+  const sentOrQueued = useMemo(() => {
+    const queued = [...queuedSent].filter(([, g]) => g === slug).map(([id]) => id);
+    return queued.length === 0 ? sent.data : new Set([...(sent.data ?? []), ...queued]);
+  }, [sent.data, queuedSent, slug]);
   const mapLog = useMapLog({
     gym: slug,
     userId,
     signedIn,
     gameOn,
     perSend,
-    sentIds: sent.data,
+    sentIds: sentOrQueued,
+    serverSent: sent.data,
     onSettled,
     onOutcome: (climb, outcome) => {
       const run = captureRun(climb, outcome, { gameOn, me: userId, perSend });
@@ -490,14 +512,17 @@ export function MapScreen() {
   }, []);
   const lastOverlay = useRef<MapOverlay | null>(null);
   const sentOnMap = useMemo(() => {
-    if (mapLog.localSent.size === 0) return sent.data;
-    return sent.data ? new Set([...sent.data, ...mapLog.localSent]) : mapLog.localSent;
-  }, [sent.data, mapLog.localSent]);
+    // Signed out, an off query still hands back the last player's list: their marks are not drawn for nobody.
+    if (!signedIn) return undefined;
+    if (mapLog.localSent.size === 0) return sentOrQueued;
+    return sentOrQueued ? new Set([...sentOrQueued, ...mapLog.localSent]) : mapLog.localSent;
+  }, [signedIn, sentOrQueued, mapLog.localSent]);
   const dockRows = layerRows(Boolean(me.data), gameOn, mapLayers, sentOnMap?.size ?? 0);
   // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
   const [storedFilter, setFilter] = useClimbFilter(slug);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const filter = useMemo(() => effectiveFilter(storedFilter, payload?.climbs ?? []), [storedFilter, payload]);
+  // Map-first has no control to see or clear a filter, so one saved before the switch narrows nothing (storage keeps it).
+  const filter = useMemo(() => effectiveFilter(mapFirst ? cleared(storedFilter) : storedFilter, payload?.climbs ?? []), [mapFirst, storedFilter, payload]);
   // Closing the sheet puts focus back on the button that opened it.
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -598,6 +623,9 @@ export function MapScreen() {
   // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
   const missing = gym.error instanceof GymNotFoundError;
   const offline = (gym.isError && !missing) || (gameOn && live.failed);
+  // Map-first's Offline pill: only a dropped connection (not a server error), and only over a map already drawn.
+  const online = useOnline();
+  const netDown = Boolean(payload) && (networkDown(online, gym.isError ? gym.error : null) || (gameOn && live.unreachable));
   // Losing the connection puts the sheet up: the offline notice and its retry live there.
   useEffect(() => {
     // Map-first has no offline notice yet: the old gym sheet must not open on it (it also takes the controls away).
@@ -846,31 +874,37 @@ export function MapScreen() {
         {mapCapture && me.data && <MapCapture run={mapCapture} payload={payload} gymName={info.name} me={me.data.id} onDone={() => setMapCapture(null)} />}
         {logging && (
           <div className="pointer-events-none absolute inset-0 z-[5] [&>*]:pointer-events-auto">
-            <LogList
-              gymName={info.name}
-              walls={payload.walls}
-              pads={payload.gym.pads}
-              byWall={shownByWall ?? derived.byWall}
-              sent={sentForFilter}
-              zoneId={logZone}
-              wallId={selected}
-              picked={picked}
-              filter={filter}
-              filterCount={filterOn}
-              signedIn={signedIn}
-              onFilter={setFilter}
-              onFilters={() => setFiltersOpen(true)}
-              onClear={() => {
-                close();
-                setLogZone(null);
-              }}
-              onRow={(c) => void navigate({ to: '/climb/$id', params: { id: c.id }, state: { from: 'map' } as never })}
-              stakes={gameOn && viewer.userId ? wallStakes(payload.walls, layers, viewer.userId, payload.gym.config.atTierPoints, viewer.hiddenIds) : undefined}
-              race={gameOn && viewer.userId && wall && wall.setStatus !== 'stripped' && wall.setStatus !== 'fresh' ? raceSentence(wallLayer && hideNames(wallLayer, viewer.hiddenIds), viewer, payload.gym.config.atTierPoints, wall.name).text : null}
-            />
+            <Suspense fallback={null}>
+              <LogList
+                gymName={info.name}
+                walls={payload.walls}
+                pads={payload.gym.pads}
+                byWall={shownByWall ?? derived.byWall}
+                sent={sentForFilter}
+                zoneId={logZone}
+                wallId={selected}
+                picked={picked}
+                filter={filter}
+                filterCount={filterOn}
+                signedIn={signedIn}
+                onFilter={setFilter}
+                onFilters={() => setFiltersOpen(true)}
+                onClear={() => {
+                  close();
+                  setLogZone(null);
+                }}
+                onRow={(c) => void navigate({ to: '/climb/$id', params: { id: c.id }, state: { from: 'map' } as never })}
+                stakes={gameOn && viewer.userId ? wallStakes(payload.walls, layers, viewer.userId, payload.gym.config.atTierPoints, viewer.hiddenIds) : undefined}
+                race={gameOn && viewer.userId && wall && wall.setStatus !== 'stripped' && wall.setStatus !== 'fresh' ? raceSentence(wallLayer && hideNames(wallLayer, viewer.hiddenIds), viewer, payload.gym.config.atTierPoints, wall.name).text : null}
+              />
+            </Suspense>
           </div>
         )}
-        {gameOn && !mapFirst && <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />}
+        {gameOn && !mapFirst && (
+          <Suspense fallback={null}>
+            <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />
+          </Suspense>
+        )}
         <AnimatePresence>
           {!wall && zonesOpen && (!gameOn || live.territory || offline) && (
             <GymSheet
@@ -906,34 +940,36 @@ export function MapScreen() {
             />
           )}
           {wall && !logging && (
-            <WallSheet
-              key="sheet"
-              notice={offline ? <OfflineNotice short since={since} onRetry={retry} /> : undefined}
-              wall={wall}
-              timeZone={live.territory?.timeZone}
-              climbs={shownByWall?.get(wall.id) ?? []}
-              allClimbs={derived.byWall.get(wall.id) ?? []}
-              progressClimbs={progressByWall?.get(wall.id) ?? []}
-              allCount={(derived.byWall.get(wall.id) ?? []).filter((c) => !c.isFeature).length}
-              filtered={filterOn > 0}
-              order={filter.order}
-              onClearFilter={clearFilter}
-              layer={wallLayer}
-              area={wallArea}
-              sideName={(id) => sides?.[id]?.name ?? ''}
-              bounties={myBounties.filter((b) => b.wallId === wall.id)}
-              bands={derived.bands}
-              perSend={payload.gym.config.atTierPoints}
-              viewer={viewer}
-              view={view}
-              picked={picked}
-              onPick={setPicked}
-              onClose={close}
-              onPayoff={startPayoff}
-              onSettled={onSettled}
-              onLogged={onLogged}
-              onTickOutcome={onTickOutcome}
-            />
+            // Keyed on the Suspense: AnimatePresence tracks its direct child for the sheet's exit.
+            <Suspense key="sheet" fallback={null}>
+              <WallSheet
+                notice={offline ? <OfflineNotice short since={since} onRetry={retry} /> : undefined}
+                wall={wall}
+                timeZone={live.territory?.timeZone}
+                climbs={shownByWall?.get(wall.id) ?? []}
+                allClimbs={derived.byWall.get(wall.id) ?? []}
+                progressClimbs={progressByWall?.get(wall.id) ?? []}
+                allCount={(derived.byWall.get(wall.id) ?? []).filter((c) => !c.isFeature).length}
+                filtered={filterOn > 0}
+                order={filter.order}
+                onClearFilter={clearFilter}
+                layer={wallLayer}
+                area={wallArea}
+                sideName={(id) => sides?.[id]?.name ?? ''}
+                bounties={myBounties.filter((b) => b.wallId === wall.id)}
+                bands={derived.bands}
+                perSend={payload.gym.config.atTierPoints}
+                viewer={viewer}
+                view={view}
+                picked={picked}
+                onPick={setPicked}
+                onClose={close}
+                onPayoff={startPayoff}
+                onSettled={onSettled}
+                onLogged={onLogged}
+                onTickOutcome={onTickOutcome}
+              />
+            </Suspense>
           )}
         </AnimatePresence>
         {!gameOn && tagRun && me.data && <TagOnly key={tagRun.id} run={tagRun} userId={me.data.id} onDone={() => setTagRun(null)} />}
@@ -979,6 +1015,7 @@ export function MapScreen() {
               onLayer={(l) => { setOnlyOf(null); mapLayers.setLayer(l); }}
               onMenu={mapLayers.menuOpened}
               place={place && { ...place, onOpen: (anchor) => setZoneAsk({ wallId: place.id, anchor }) }}
+              offline={netDown}
             />
           )}
           {/* Every destination opens here as a glass sheet over the map, picked by the address (mapfirst/README.md). */}

@@ -104,7 +104,14 @@ export async function startNewSet(env: Env, wallId: string, climbs: NewClimb[], 
        hold_color, hold_color2, set_at, style_tags_json, is_feature, kaya_ascent_total)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
+  // The batch's own guard (setter_guard): a set started on this wall since the read above (a set publish and a job
+  // publish at once) rolls this one back, so a wall never has two live sets.
+  const guarded = (e: unknown) => e instanceof Error && /CHECK constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`);
   await db.batch([
+    db
+      .prepare("INSERT INTO setter_guard (n) SELECT count(*) FROM sets WHERE wall_id = ? AND status != 'archived' AND ended_at IS NULL")
+      .bind(wallId),
+    db.prepare('DELETE FROM setter_guard'),
     db
       .prepare(
         `INSERT INTO sets (id, wall_id, source_set_date, status, fresh_target, fresh_progress, started_at)
@@ -118,7 +125,9 @@ export async function startNewSet(env: Env, wallId: string, climbs: NewClimb[], 
         c.kayaAscentTotal ?? null,
       ),
     ),
-  ]);
+  ]).catch((e: unknown) => {
+    throw guarded(e) ? new Error(`wall ${wallId} already has an active set`) : e;
+  });
   await notifyRoom(env, x.slug, { type: 'new_set', wallId, setId, at });
   return { setId };
 }
@@ -135,10 +144,12 @@ export async function applyFreshProgress(env: Env, wallId: string, delta: number
     .first<{ id: string }>();
   if (!set) return { flipped: false };
   const x = await loadWall(db, wallId);
-  await db
-    .prepare("UPDATE sets SET fresh_progress = fresh_progress + ? WHERE id = ? AND status = 'fresh'")
-    .bind(Math.max(0, Math.floor(delta)), set.id)
-    .run();
+  if (delta > 0) {
+    await db
+      .prepare("UPDATE sets SET fresh_progress = fresh_progress + ? WHERE id = ? AND status = 'fresh'")
+      .bind(Math.floor(delta), set.id)
+      .run();
+  }
   const s = (await db
     .prepare('SELECT fresh_progress, fresh_target, started_at FROM sets WHERE id = ?')
     .bind(set.id)

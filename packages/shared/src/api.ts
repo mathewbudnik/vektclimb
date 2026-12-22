@@ -262,7 +262,7 @@ export type PushPrefs = z.infer<typeof PushPrefsSchema>;
 export const PUSH_DEFAULTS: PushPrefs = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true, comment: true, reply: true, respect: true, follow: true, friendGrade: true };
 
 /** The current terms and privacy policy version (its date). A change here asks every player to agree again. */
-export const TERMS_VERSION = '2026-12-20';
+export const TERMS_VERSION = '2026-12-21';
 
 export const MeSchema = z.object({
   id: z.string(),
@@ -285,8 +285,6 @@ export const MeSchema = z.object({
   /** The gym the player told the first-run question (POST /api/me/home-gym); null until then. Older servers send none. */
   homeGym: GymSlugSchema.nullable().default(null),
   grade: GradeBadgeSchema,
-  /** The badge as last seen (POST /api/me/grade/seen); null before the first time. Moments compare it with `grade`. */
-  gradeSeen: GradeBadgeSchema.nullable().default(null),
   /** Push switches and how many browsers have push on. Older servers send none: the defaults, no devices. */
   push: PushPrefsSchema.extend({ devices: z.number().int() }).default({ ...PUSH_DEFAULTS, devices: 0 }),
   /** The player agreed to the current TERMS_VERSION. False until then; the app asks before anything else. */
@@ -862,7 +860,12 @@ export type GoalBody = z.infer<typeof GoalBodySchema>;
 
 /** POST /api/climbs/:id/tries: one tap on the counter. */
 /** `at`: when the try was tapped (ms). A try replayed from the offline queue counts on that day; omitted means now. */
-export const TriesBodySchema = z.object({ delta: z.union([z.literal(1), z.literal(-1)]), at: z.number().int().min(0).optional() });
+/** `clientId`: the tap's own id, so a replay whose first answer was lost counts once (older builds send none). */
+export const TriesBodySchema = z.object({
+  delta: z.union([z.literal(1), z.literal(-1)]),
+  at: z.number().int().min(0).optional(),
+  clientId: z.string().min(1).max(64).optional(),
+});
 export type TriesResponse = { tries: number };
 /** PUT /api/climbs/:id/project: mark or unmark a climb as a project. */
 export const ProjectBodySchema = z.object({ on: z.boolean() });
@@ -983,6 +986,8 @@ export const AdminReportsSchema = z.object({
       reports: z.array(z.object({ reason: z.enum(ANY_REPORT_REASONS), note: z.string().nullable(), at: z.number() })),
     }),
   ),
+  /** Open items past the newest ones listed (only when there are any). */
+  more: z.number().int().optional(),
 });
 
 export type ReportReason = (typeof REPORT_REASONS)[number];

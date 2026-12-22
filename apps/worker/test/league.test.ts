@@ -106,7 +106,7 @@ describe('ensureWeek podium payout', () => {
     const t = seedWeek();
     await ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => [pay('u2')]);
     const ref = `podium:sst:${LAST_MON}:r1:1`;
-    expect(ledger(t)).toEqual([{ id: `${ref}:u2`, user_id: 'u2', gym_id: 'sst', xp: 20, kind: 'podium', ref_id: ref, created_at: THIS_MON - 1 }]);
+    expect(ledger(t)).toEqual([{ id: ref, user_id: 'u2', gym_id: 'sst', xp: 20, kind: 'podium', ref_id: ref, created_at: THIS_MON - 1 }]);
   });
 
   it('ensureWeek run twice, or two in parallel, pays each podium once', async () => {
@@ -125,6 +125,23 @@ describe('ensureWeek podium payout', () => {
     ).rejects.toThrow('boom');
     await ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => [{ ...pay('u2'), tier: 'PRIME' }]);
     expect(ledger(t)).toHaveLength(1);
+  });
+
+  it('a re-run whose first place changed pays the place once, to the first payee', async () => {
+    const t = seedWeek();
+    await expect(
+      ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => [pay('u2')], async () => { throw new Error('boom'); }),
+    ).rejects.toThrow('boom');
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => [pay('u1')]);
+    expect(ledger(t).map((r) => r.user_id)).toEqual(['u2']);
+  });
+
+  it('a place already paid under the older per-user id is not paid again', async () => {
+    const t = seedWeek();
+    const ref = `podium:sst:${LAST_MON}:r1:1`;
+    t.f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('${ref}:u2', 'u2', 'sst', 20, 'podium', '${ref}', ${THIS_MON - 1})`);
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => [pay('u1')]);
+    expect(ledger(t).map((r) => r.user_id)).toEqual(['u2']);
   });
 
   it('with no podiums function, the close behaves as before', async () => {
@@ -161,7 +178,7 @@ describe('ensureWeek hold pay (owner, 2026-12-02: holding pays weekly points)', 
     await ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, async (endsAt) => (seen.push(endsAt), [piece('u2', 'w1'), piece('u2', 'w2')]));
     expect(seen).toEqual([THIS_MON]);
     const ref = `hold:sst:${LAST_MON}:w1`;
-    expect(ledger(t)[0]).toEqual({ id: `${ref}:u2`, user_id: 'u2', xp: 10, kind: 'hold', ref_id: ref, created_at: THIS_MON - 1 });
+    expect(ledger(t)[0]).toEqual({ id: ref, user_id: 'u2', xp: 10, kind: 'hold', ref_id: ref, created_at: THIS_MON - 1 });
     expect(t.rows(LAST_MON).map((r) => [r.user_id, r.final_rank, r.final_veks])).toEqual([['u1', 2, 40], ['u2', 1, 50]]);
   });
 
@@ -171,6 +188,16 @@ describe('ensureWeek hold pay (owner, 2026-12-02: holding pays weekly points)', 
     await Promise.all([ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, held), ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, held)]);
     await ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, held);
     expect(ledger(t).map((r) => r.user_id)).toEqual(['u1']);
+  });
+
+  it('a re-run whose holder changed pays the wall once, to the first payee', async () => {
+    const t = seedWeek();
+    await expect(
+      ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, async () => { throw new Error('boom'); }),
+    ).rejects.toThrow('boom');
+    t.f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('hold:sst:${LAST_MON}:w1:u2', 'u2', 'sst', 10, 'hold', 'hold:sst:${LAST_MON}:w1', ${THIS_MON - 1})`);
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, async () => [piece('u1', 'w1')]);
+    expect(ledger(t).map((r) => r.user_id)).toEqual(['u2']);
   });
 
   it('a re-run whose holder reads a different tier pays the wall once (the tier is a label, not part of the id)', async () => {

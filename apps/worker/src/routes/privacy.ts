@@ -1,10 +1,11 @@
 // POST /api/me/privacy: private mode. With showName off, strangers see "A climber"; the player and their crew still see the name.
-// With privateAccount on, other climbers see only the name on the climber page (K10).
+// With privateAccount on, only the player's crew and people who followed them before see their sessions, milestones, lists and
+// climber page (others see the name only), and only crewmates can newly follow them. Turning it on keeps every follow (K10).
 // POST /api/me/delete and /api/me/restore: a deleted account is hidden at once and purged after 30 days (purge.ts).
 // POST /api/me/terms: agree to the current terms and privacy policy (the one-time agree screen).
 import { Hono } from 'hono';
 import { revokeApple } from '../apple';
-import { enabled, requirePlayer, requireUser } from '../auth';
+import { deletedError, enabled, requirePlayer, requireUser } from '../auth';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
 import { RESTORE_DAYS } from '../purge';
@@ -37,12 +38,30 @@ privacyRoutes.post('/terms', async (c) => {
 });
 
 privacyRoutes.post('/delete', async (c) => {
-  const u = await requirePlayer(c);
+  const u = await requireUser(c);
+  if (u.deletedAt != null) deletedError(c);
   const db = c.env.DB;
+  // No climber profile at all (signed in, stopped before the name and birth year, or staff who never climbed): nothing
+  // to keep for 30 days, so the account goes now. Apple's tokens are revoked first, while the account row still holds them.
+  // A players row, finished or not, takes the 30-day path below, so the purge clears whatever it owns.
+  const hasPlayer = await db.prepare('SELECT 1 AS x FROM players WHERE id = ?').bind(u.id).first();
+  if (!hasPlayer) {
+    await revokeAppleTokens(c.env, u.id);
+    await db.batch([
+      db.prepare('DELETE FROM setter_push_subs WHERE user_id = ?').bind(u.id),
+      db.prepare('DELETE FROM setter_push_prefs WHERE user_id = ?').bind(u.id),
+      db.prepare('UPDATE setter_staff SET user_id = NULL WHERE user_id = ?').bind(u.id),
+      db.prepare('DELETE FROM account WHERE user_id = ?').bind(u.id),
+      db.prepare('DELETE FROM session WHERE user_id = ?').bind(u.id),
+      db.prepare('DELETE FROM user WHERE id = ?').bind(u.id),
+    ]);
+    return c.json({ ok: true });
+  }
   // Signing out everywhere: every session row goes, so this browser's cookie stops working too.
   await db.batch([
     db.prepare('UPDATE players SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').bind(Date.now(), u.id),
     db.prepare('DELETE FROM session WHERE user_id = ?').bind(u.id),
+    db.prepare('DELETE FROM setter_push_subs WHERE user_id = ?').bind(u.id), // setter notices stop at once, not after the purge
   ]);
   await forgetEverywhere(c.env, [u.id]);
   await revokeAppleTokens(c.env, u.id);

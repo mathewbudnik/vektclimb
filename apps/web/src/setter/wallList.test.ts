@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
 import { SetterError } from './api';
-import { holdersLine, joinNames, listed, othersRemoved, setEditBody, setTitle, setEditMessage, statusChoices, statusMessage } from './wallList';
+import { joinNames, listed, notSetLine, setEditBody, setTitle, setEditMessage, statusChoices, statusMessage, wallBack } from './wallList';
 
 const climb = (id: string, status: number) => ({ id, status }) as SetterClimb;
 
@@ -53,17 +53,27 @@ describe('wording helpers', () => {
     expect(joinNames(['Sam', 'Jo'])).toBe('Sam and Jo');
     expect(joinNames(['Sam', 'Jo', 'Zac'])).toBe('Sam, Jo and Zac');
   });
-  it('agrees the verb with the holders', () => {
-    expect(holdersLine(['Sam'])).toBe('Sam still holds unfinished climbs on this wall. Ask them, or publish all.');
-    expect(holdersLine(['Sam', 'Jo', 'Zac'])).toContain('Sam, Jo and Zac still hold unfinished');
-    expect(holdersLine([])).toContain('Others still hold');
-  });
-  it('counts what a finished-only publish removes', () => {
-    expect(othersRemoved(1)).toBe('The other climb is removed from the set.');
-    expect(othersRemoved(7)).toBe('The other 7 climbs are removed from the set.');
+  it('says why a set can’t go up yet: what its climbs still need, nothing once each has a grade and a color', () => {
+    const c = (grade: number | null, colorId: string | null) => ({ grade, colorId });
+    expect(notSetLine([c(3, 'r'), c(4, 'b')])).toBeNull();
+    expect(notSetLine([])).toBeNull();
+    expect(notSetLine([c(3, 'r'), c(null, 'b')])).toBe('1 climb needs a grade');
+    expect(notSetLine([c(3, null), c(4, null)])).toBe('2 climbs need a color');
+    expect(notSetLine([c(null, null), c(4, 'r')])).toBe('1 climb left to set');
+    expect(notSetLine([c(null, 'r'), c(4, null)])).toBe('2 climbs left to set');
   });
   it('drops the date the worker puts on a set name', () => {
     expect(setTitle('Wave Wall 4 2026-12-14')).toBe('Wave Wall 4');
     expect(setTitle('Spring refresh')).toBe('Spring refresh');
+  });
+});
+
+describe('wallBack', () => {
+  it('goes back to the planned set a planned climb came from', () => {
+    expect(wallBack('sst', 'w1', 's2', 's2')).toEqual({ to: '/setter/sst/wall/w1', search: { set: 's2' } });
+  });
+  it('goes to the wall as it opens for a climb in the set that is up', () => {
+    expect(wallBack('sst', 'w1', 's1', 's2')).toEqual({ to: '/setter/sst/wall/w1' });
+    expect(wallBack('sst', 'w1', 's1', undefined)).toEqual({ to: '/setter/sst/wall/w1' });
   });
 });

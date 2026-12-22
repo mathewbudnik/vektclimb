@@ -118,13 +118,13 @@ export function ClimberViewSettings() {
   const gym = useSetterGym(slug);
   const view = useClimberView(slug);
   const title = 'What climbers see';
-  if (gym.isPending || view.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  if (gym.isPending || view.isPending) return <SetterShell column="lg:max-w-xl" title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell column="lg:max-w-xl" title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const shell = { slug: gym.data.slug, name: gym.data.name, role: gym.data.role };
-  if (gym.data.role !== 'admin') return <SetterShell gym={shell} title={title}><Note>Only admins can change what climbers see.</Note></SetterShell>;
-  if (!view.data) return <SetterShell gym={shell} title={title}><Note>The settings didn’t load. Reload and try again.</Note></SetterShell>;
+  if (gym.data.role !== 'admin') return <SetterShell column="lg:max-w-xl" gym={shell} title={title}><Note>Only admins can change what climbers see.</Note></SetterShell>;
+  if (!view.data) return <SetterShell column="lg:max-w-xl" gym={shell} title={title}><Note>The settings didn’t load. Reload and try again.</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title}>
+    <SetterShell column="lg:max-w-xl" gym={shell} title={title}>
       <Form slug={slug} start={view.data.view} />
     </SetterShell>
   );

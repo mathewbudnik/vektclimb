@@ -5,6 +5,7 @@ import { addItem, benchmark, deleteProblem, getList, itemIds, listsWorld, mkList
 import { photoUp, publishPhoto, block } from './spray-reset-helpers';
 import { SPRAY_LIMITS } from '@vekt/shared';
 import { purgeDeleted } from '../src/purge';
+import { trustReporter } from './sets-fixture';
 import { BENCHMARK_SQL } from '../src/spray/photoSql';
 import { call, count, db, h, ownerPlayer, rowsOf, seedActs, seedLogs, seedProblem, setup, uuid, DAY } from './spray-social-helpers';
 
@@ -311,6 +312,10 @@ describe('Review focus 4: private lists and the one 404', () => {
       db().prepare('update players set deleted_at = ? where id = ?').run(Date.now(), W.P.id);
       await gone();
     });
+    it('the owner is a private account Q is not in a crew with and did not follow before', async () => {
+      db().prepare('update players set private_account = 1 where id = ?').run(W.P.id);
+      await gone();
+    });
     it('a moderation hold is open on it', async () => {
       db().prepare("insert into moderation_holds (target_type, target_id, held_at) values ('spray_list', ?, 1)").run(L);
       await gone();
@@ -325,6 +330,18 @@ describe('Review focus 4: private lists and the one 404', () => {
       await gone();
       expect((await getList(W.P, L)).status).toBe(404);
     });
+  });
+  it("a private account's public list opens to someone who followed it before and to its crew, never across a block", async () => {
+    db().prepare('update spray_lists set is_public = 1 where id = ?').run(L);
+    db().prepare('insert into follows (follower_id, followee_id, created_at) values (?, ?, 1)').run(W.Q.id, W.P.id);
+    db().prepare('update players set private_account = 1 where id = ?').run(W.P.id);
+    expect((await getList(W.Q, L)).status).toBe(200);
+    expect((await getList(W.R, L)).status).toBe(404);
+    db().prepare("insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Crew', 'ABC', ?, 0)").run(W.P.id);
+    db().prepare("insert into crew_members (crew_id, user_id, joined_at) values ('cr1', ?, 0), ('cr1', ?, 0)").run(W.P.id, W.R.id);
+    expect((await getList(W.R, L)).status).toBe(200);
+    block(W.P, W.Q);
+    expect((await getList(W.Q, L)).status).toBe(404);
   });
   it('a retired wall lists are a 404 for all, a draft wall for Q but not for S', async () => {
     const pub = seedList({ wall: W.v, kind: 'official', name: 'On v' });
@@ -672,6 +689,13 @@ describe('Review focus 6: saves', () => {
     expect((await call('GET', `/api/spray/walls/${W.v}/saved`, W.Q)).status).toBe(200);
     expect((await call('GET', `/api/spray/walls/${uuid()}/saved`, W.Q)).status).toBe(404);
   });
+  it('saves made in the same millisecond list in the order they were made, newest first', async () => {
+    const ids = [W.o1, W.a, W.c].sort().reverse();
+    const at = Date.now();
+    for (const id of ids) db().prepare('insert into spray_bookmarks (user_id, problem_id, created_at) values (?, ?, ?)').run(W.Q.id, id, at);
+    const page = await (await call('GET', `/api/spray/walls/${W.w}/saved`, W.Q)).json();
+    expect(page.items.map((i: { id: string }) => i.id)).toEqual([...ids].reverse());
+  });
   it('saving a hidden or draft problem as Q is 404; a saved problem the saver later cannot see stays but does not list or count', async () => {
     expect((await save(W.Q, W.hp)).status).toBe(404);
     expect((await save(W.Q, W.dr)).status).toBe(404);
@@ -721,6 +745,7 @@ describe('Review focus 7: reports, purge and export', () => {
   const report = (p: typeof W.Q, id: string) => call('POST', '/api/reports', p, { targetType: 'spray_list', targetId: id, reason: 'spam' });
   it('three reports on a public list hold it: a 404 for Q and R, still 200 for the owner, and Admin Remove renames it and makes it private', async () => {
     const L = seedList({ wall: W.w, kind: 'personal', owner: W.P, name: 'Rude list', isPublic: true });
+    for (const who of [W.Q, W.R, W.S]) trustReporter(db(), who.id);
     for (const who of [W.Q, W.R, W.S]) expect((await report(who, L)).status).toBe(200);
     expect(rowsOf("select count(*) n from moderation_holds where target_type = 'spray_list' and target_id = ? and resolved_at is null", L)[0]).toEqual({ n: 1 });
     for (const who of [W.Q, W.R, W.M]) expect((await getList(who, L)).status).toBe(404);

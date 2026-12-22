@@ -75,16 +75,17 @@ export function WallChip({ title, sub, open, onClick, clear, caret = true, ref }
     );
 }
 
-/** The screen's main action, top right: a pink pill ("Publish 15"). */
-export function PinkPill({ children, onClick, disabled, shaking, attr }: { children: ReactNode; onClick: () => void; disabled?: boolean; shaking?: boolean; attr?: Record<string, string | boolean | undefined> }) {
+/** The screen's main action, top right: a pink pill ("Publish 15"). `gray`: not yet, as the setting day's grey Publish. */
+export function PinkPill({ children, onClick, disabled, gray, shaking, attr }: { children: ReactNode; onClick: () => void; disabled?: boolean; gray?: boolean; shaking?: boolean; attr?: Record<string, string | boolean | undefined> }) {
   return (
     <button
       type="button"
       {...attr}
       disabled={disabled}
+      aria-disabled={gray || undefined}
       onPointerDown={() => pressFeedback('tick')}
       onClick={onClick}
-      className={`vekt-press inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--select)] px-5 text-[16px] font-semibold whitespace-nowrap text-[var(--on-select)] shadow-[0_2px_10px_rgb(0_0_0/0.35)] tabular-nums active:bg-[var(--setter-fill-press)] disabled:cursor-default disabled:opacity-50 ${shaking ? 'vekt-shake' : ''}`}
+      className={`vekt-press inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full ${gray ? 'bg-[#26262A] text-[#F2F2F3]' : 'bg-[var(--select)] text-[var(--on-select)] active:bg-[var(--setter-fill-press)]'} px-5 text-[16px] font-semibold whitespace-nowrap shadow-[0_2px_10px_rgb(0_0_0/0.35)] tabular-nums disabled:cursor-default disabled:opacity-50 ${shaking ? 'vekt-shake' : ''}`}
     >
       {children}
     </button>

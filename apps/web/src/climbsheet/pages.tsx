@@ -4,10 +4,10 @@
 // report and block forms are in forms.tsx, shared with the feed's safety page; the list rows are lists/AddToList's).
 import { useRouter } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { COMMENT_MAX, type ClimbComment, type GymClimb, type GymSlug } from '@vekt/shared';
+import { useState, type ReactNode } from 'react';
+import { MISSING_CLIMB_NOTE_MAX, type ClimbComment, type GymClimb, type GymSlug } from '@vekt/shared';
 import { BetaStrip } from '../beta/BetaStrip';
-import { commentErrorFor, counterText, editedComposer, loadErrorLine, menuActions, type CommentAction } from '../climb/comments';
+import { commentErrorFor, loadErrorLine, menuActions, type CommentAction } from '../climb/comments';
 import { useClimbComments } from '../climb/useClimbComments';
 import { boxOf, GlassMenu, type Box } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
@@ -15,10 +15,14 @@ import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { AvatarChip, GlassTile, GradeChip, SheetRow, SheetRows } from '../design/sheetKit';
 import { age, GYM_TZ } from '../feed/cards/parts';
 import { ListRows } from '../lists/AddToList';
+import { NOTE_LABEL, NOTE_PLACEHOLDER, ROW, THANKS, intro } from '../missing/copy';
+import { attempt, requestFor } from '../missing/MissingClimbSheet';
 import { useTry } from '../projects/useClimbState';
 import { onboardingHref } from '../screens/Onboarding';
+import { FillButton, fieldInput, fieldLabel } from '../settings/rows';
 import { colourName, gradeText } from './climbFacts';
-import { BlockForm, FIELD, PAIR, RED, ReportForm } from './forms';
+import { CommentComposer } from './CommentComposer';
+import { BlockForm, PAIR, RED, ReportForm } from './forms';
 
 export type CommentStep = 'delete' | 'reportComment' | 'reportClimber' | 'block';
 
@@ -68,59 +72,6 @@ type Thread = ReturnType<typeof useClimbComments>;
 
 const ACTION_STEP: Record<CommentAction, CommentStep> = { Delete: 'delete', 'Report comment': 'reportComment', Block: 'block', 'Report climber': 'reportClimber' };
 const ACTION_ICON: Record<CommentAction, RemixName> = { Delete: 'deleteBin', 'Report comment': 'flag', Block: 'forbid', 'Report climber': 'errorWarning' };
-
-function Composer({ thread }: { thread: Thread }) {
-  const [{ text, error }, setComposer] = useState({ text: '', error: '' });
-  const [busy, setBusy] = useState(false);
-  const body = text.trim();
-  const counter = counterText(text.length);
-  const id = useId();
-
-  async function submit(e?: FormEvent) {
-    e?.preventDefault();
-    if (!body || busy) return;
-    setBusy(true);
-    setComposer((c) => ({ ...c, error: '' }));
-    try {
-      if (await thread.post(body)) {
-        setComposer({ text: '', error: '' });
-        haptic('commit');
-      }
-    } catch (err) {
-      setComposer((c) => ({ ...c, error: commentErrorFor(err) })); // the text stays in the box
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form data-climb-comment-composer onSubmit={(e) => void submit(e)} className="mx-4 mt-2 flex flex-col gap-2">
-      <label htmlFor={id} className="sr-only">
-        Add a comment
-      </label>
-      <textarea
-        id={id}
-        rows={2}
-        value={text}
-        maxLength={COMMENT_MAX}
-        placeholder="Add a comment"
-        onChange={(e) => setComposer((c) => editedComposer(c, e.target.value))}
-        className={`${FIELD} resize-none py-3 leading-[1.4]`}
-      />
-      {error && (
-        <p role="alert" className="text-[13px]">
-          {error}
-        </p>
-      )}
-      <div className="flex items-center justify-end gap-3">
-        {counter && <span className="text-[13px] text-fg-muted tabular-nums">{counter}</span>}
-        <GlassTile name="post" label="Post comment" onTap={() => void submit()} className={`type-label h-9 rounded-full px-4 ${!body || busy ? 'opacity-40' : ''}`}>
-          Post
-        </GlassTile>
-      </div>
-    </form>
-  );
-}
 
 /** Not a SheetRow: it holds its own button (the "…"), and SheetRow is a button. A list item in SheetRows. */
 function CommentRow({ comment, now, onMore, onPerson }: { comment: ClimbComment; now: number; onMore: (from: Box) => void; onPerson: (userId: string) => void }) {
@@ -184,7 +135,7 @@ export function CommentsPage({ climbId, live, onPerson, onStep }: { climbId: str
   return (
     <div data-climb-comments>
       {live ? (
-        <Composer thread={thread} />
+        <CommentComposer marker="data-climb-comment-composer" post={thread.post} errorFor={commentErrorFor} />
       ) : (
         <p data-climb-comments-closed className={`${QUIET} px-5 pt-1`}>
           This climb is no longer on the wall. Comments are closed.
@@ -237,6 +188,11 @@ export function CommentStepPage({ climbId, comment, step, onDone, onStep }: { cl
 // ----- delete your comment -----
 
 function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread: Thread; onDone: () => void }) {
+  return <CommentDelete body={comment.body} remove={() => thread.remove(comment.id)} onDone={onDone} />;
+}
+
+/** Deleting your comment, asked first: the comment quoted, a red Delete and Keep. The climb sheet's and the session's. */
+export function CommentDelete({ body, remove: removeIt, onDone }: { body: string; remove: () => Promise<unknown>; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function remove() {
@@ -244,7 +200,7 @@ function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread
     setBusy(true);
     setError('');
     try {
-      await thread.remove(comment.id);
+      await removeIt();
       haptic('commit');
       onDone();
     } catch {
@@ -255,7 +211,7 @@ function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread
   return (
     <div data-comment-confirm className="px-5 pt-1">
       <p className={QUIET}>This can’t be undone.</p>
-      <p className="mt-3 rounded-[14px] bg-white/[0.06] px-4 py-3 text-[15px] leading-[1.4] break-words whitespace-pre-line">{comment.body}</p>
+      <p className="mt-3 rounded-[14px] bg-white/[0.06] px-4 py-3 text-[15px] leading-[1.4] break-words whitespace-pre-line">{body}</p>
       {error && (
         <p role="alert" className="mt-2 text-[15px]">
           {error}
@@ -281,15 +237,78 @@ export function ClimbRow({ climb, status, onTap, data }: { climb: Pick<GymClimb,
   return <SheetRow title={colourName(climb.holdColor)} value={status} onTap={onTap} data={data} leading={chip} attrs={{ 'data-climb-row': climb.id }} />;
 }
 
-export function OthersPage({ climbs, sent, flashed, onOpen }: { climbs: GymClimb[]; sent: ReadonlySet<string>; flashed: ReadonlySet<string> | undefined; onOpen: (climbId: string) => void }) {
-  if (climbs.length === 0) return <p className={`${QUIET} px-5 pt-2`}>No other climbs on this wall.</p>;
+/** `onMissing`: the last row, A climb is missing (signed in with a finished profile only). */
+export function OthersPage({ climbs, sent, flashed, onOpen, onMissing }: { climbs: GymClimb[]; sent: ReadonlySet<string>; flashed: ReadonlySet<string> | undefined; onOpen: (climbId: string) => void; onMissing?: () => void }) {
+  const missing = onMissing && <SheetRow title={ROW} onTap={onMissing} data="missing-climb" attrs={{ 'data-missing-climb': '' }} />;
+  if (climbs.length === 0)
+    return (
+      <>
+        <p className={`${QUIET} px-5 pt-2`}>No other climbs on this wall.</p>
+        {missing && (
+          <div className="mt-3">
+            <SheetRows>{missing}</SheetRows>
+          </div>
+        )}
+      </>
+    );
   return (
     <div data-other-climbs>
       <SheetRows>
         {climbs.map((c) => (
           <ClimbRow key={c.id} climb={c} status={flashed?.has(c.id) ? 'Flashed' : sent.has(c.id) ? 'Sent' : undefined} onTap={() => onOpen(c.id)} data={`climb-${c.id}`} />
         ))}
+        {missing}
       </SheetRows>
+    </div>
+  );
+}
+
+/** Tell the gym team a climb on this wall isn't in the app: one optional note, Send, then the thanks line. Online only. */
+export function MissingPage({ gym, wallId, wallName, onDone }: { gym: string; wallId: string; wallName: string; onDone: () => void }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+
+  async function send() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    const result = await attempt(requestFor(gym, wallId, note));
+    if (result.ok) {
+      haptic('commit');
+      setSent(true);
+    } else setError(result.message);
+    setBusy(false);
+  }
+
+  if (sent)
+    return (
+      <div data-missing-sent className="px-5 pt-1">
+        <p role="status" className="text-[17px] leading-[1.4]">
+          {THANKS}
+        </p>
+        <div className="mt-4 grid">
+          <GlassTile name="missing-done" label="Done" onTap={onDone} className={PAIR}>
+            Done
+          </GlassTile>
+        </div>
+      </div>
+    );
+
+  return (
+    <div data-missing-form className="mx-4 mt-2 flex flex-col gap-2">
+      <p className="px-1 text-[15px] leading-[1.45]">{intro(wallName)}</p>
+      <label className="mt-2 flex flex-col gap-1.5">
+        <span className={fieldLabel}>{NOTE_LABEL}</span>
+        <input className={fieldInput} value={note} maxLength={MISSING_CLIMB_NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder={NOTE_PLACEHOLDER} />
+      </label>
+      <p role="alert" className="min-h-5 px-1 text-[15px] font-medium">
+        {error}
+      </p>
+      <FillButton disabled={busy} onTap={() => void send()} name="missing-send" className="w-full">
+        Send
+      </FillButton>
     </div>
   );
 }
@@ -308,7 +327,7 @@ export function BetaPage({ climbId, name, signedIn, sentHere }: { climbId: strin
 export function OnboardingPill({ label }: { label: string }) {
   const router = useRouter();
   return (
-    <GlassTile name="onboarding" label={label} onTap={() => void router.navigate({ href: onboardingHref(router.state.location.pathname) })} className="type-label h-9 shrink-0 rounded-full px-4">
+    <GlassTile name="onboarding" label={label} onTap={() => void router.navigate({ href: onboardingHref(router.state.location.pathname) })} className="type-label h-10 shrink-0 rounded-full px-4">
       {label}
     </GlassTile>
   );

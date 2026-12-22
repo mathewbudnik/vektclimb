@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { ChangeLiveSetSchema, DistributionSchema, NewClimbSchema, NewSetSchema, PublishSchema, SetEditSchema, type Distribution, type LiveSetChoices, type PublishProblem } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C } from './access';
-import { dropDeletedClimbMedia } from './media';
 import { noonOn } from './day';
 import { CLIMB_COLS, loadSet, SET_COLS, toClimb, type ClimbRow, type SetRow } from './dto';
 import { addLiveClimb, problemsOf, publishSet } from './publish';
@@ -13,7 +12,7 @@ import { wallRope } from './ropes';
 import { wallOf } from './wall';
 import { localDay } from './assignment';
 import { climbText, shortDay } from './claims';
-import { afterResponse, holderDrafts, noticeInserts, notifyNow, pushNotices, wallFacts, wallLink } from './notify';
+import { afterResponse, holderDrafts, noticeInserts, pushNotices, wallFacts, wallLink } from './notify';
 
 export const setRoutes = new Hono<{ Bindings: Env }>();
 
@@ -84,19 +83,28 @@ setRoutes.post('/walls/:id/sets', async (c) => {
   const at = Date.now();
   const id = crypto.randomUUID();
   try {
-    await db
-      .prepare(
-        `INSERT INTO setter_sets (id, gym_id, wall_id, name, set_date, notes, status, created_by, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
-      )
-      .bind(id, wall.gym_id, wall.id, b.name, b.setDate, b.notes, me.userId, at)
-      .run();
+    // The set and its climbs together: a set is never left half made.
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO setter_sets (id, gym_id, wall_id, name, set_date, notes, status, created_by, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+        )
+        .bind(id, wall.gym_id, wall.id, b.name, b.setDate, b.notes, me.userId, at),
+      ...climbInserts(db, id, wall.id, rows, at).statements,
+    ]);
   } catch (e) {
     if (isSecondPending(e)) return fail(c, 409, 'pending_exists'); // another pending set landed since the check
     throw e;
   }
-  await insertClimbs(db, id, wall.id, rows, at);
-  if (b.setNow) await publishSet(c.env, id, at);
+  if (b.setNow && (await publishSet(c.env, id, at)).lost) {
+    // Another publish of this wall is going up: "set now" didn't happen, so the set it made goes too.
+    await db.batch([
+      db.prepare("DELETE FROM setter_climbs WHERE set_id = ? AND EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'pending')").bind(id, id),
+      db.prepare("DELETE FROM setter_sets WHERE id = ? AND status = 'pending'").bind(id),
+    ]);
+    return fail(c, 409, 'not_pending');
+  }
   return c.json(await loadSet(db, (await setWithGym(db, id))!));
 });
 
@@ -152,9 +160,9 @@ export const parseJson = (t: string): unknown => {
 };
 
 /** The climbs a per-wall publish would put up that have no grade or no colour, each named ("purple V?"). */
-async function missingGradeOrColour(db: D1Database, set: SetRow, finishedOnly: boolean) {
+async function missingGradeOrColour(db: D1Database, set: SetRow) {
   const { results } = await db
-    .prepare(`SELECT ${CLIMB_COLS} FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL${finishedOnly ? ' AND status >= 5' : ''} ORDER BY created_at, id`)
+    .prepare(`SELECT ${CLIMB_COLS} FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL ORDER BY created_at, id`)
     .bind(set.id)
     .all<ClimbRow>();
   const rope = await wallRope(db, set.wall_id);
@@ -172,13 +180,13 @@ setRoutes.post('/sets/:id/publish', async (c) => {
   if (!set) return fail(c, 404, 'set_not_found');
   const me = await requireStaff(c, set.gym_id);
   await requireVektRun(c, set.gym_id);
-  if (set.status !== 'pending') return fail(c, 409, 'not_pending');
   const text = (await c.req.text()).trim(); // no body at all means publish everything
   const parsed = PublishSchema.safeParse(text ? parseJson(text) : {});
   if (!parsed.success) return fail(c, 400, 'invalid');
-  const { finishedOnly, allFinished } = parsed.data;
-  if (finishedOnly && allFinished) return fail(c, 400, 'invalid');
-  if (allFinished) {
+  // D11: a set goes up whole or not at all. An older app may still ask for the finished only: it is refused, nothing changes.
+  if (parsed.data.finishedOnly) return fail(c, 400, 'whole_sets_only');
+  if (set.status !== 'pending') return fail(c, 409, 'not_pending');
+  if (parsed.data.allFinished) {
     // Another setter may have un-finished a boulder since the board last read: nothing is published or noticed.
     const open = await db
       .prepare('SELECT id FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL AND status < 5')
@@ -186,35 +194,14 @@ setRoutes.post('/sets/:id/publish', async (c) => {
       .all<{ id: string }>();
     if (open.results.length) return c.json({ error: 'not_ready', climbs: [] }, 409);
   }
-  if (finishedOnly) {
-    // Publishing the finished deletes the rest from the set: nothing to publish is refused, and so is deleting a slot someone
-    // else holds, unless the caller is an admin.
-    const { results } = await db
-      .prepare('SELECT status, claimed_by FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL')
-      .bind(set.id)
-      .all<{ status: number; claimed_by: string | null }>();
-    if (!results.some((r) => r.status >= 5)) return fail(c, 409, 'nothing_finished');
-    const others = [...new Set(results.filter((r) => r.status < 5 && r.claimed_by && r.claimed_by !== me.staffId).map((r) => r.claimed_by!))];
-    if (others.length && me.role !== 'admin') {
-      const { results: people } = await db
-        .prepare(`SELECT name FROM setter_staff WHERE id IN (${others.map(() => '?').join(',')}) ORDER BY name`)
-        .bind(...others)
-        .all<{ name: string }>();
-      const f = await wallFacts(db, set.gym_id, set.wall_id, me.staffId);
-      const link = `${wallLink(f.slug, set.wall_id)}?set=${set.id}`;
-      await notifyNow(c, set.gym_id, me.staffId, others.map((staffId) => ({ staffId, kind: 'refused' as const, text: `${f.who} tried to publish ${f.wall}, but your climbs there aren’t finished`, link })));
-      return c.json({ error: 'not_yours', holders: people.map((p) => p.name) }, 403);
-    }
-  }
   // Round 4: nothing goes on the map without a grade and a colour. (A climb with no spot is still spread along the wall
   // here; publishing the day is the path that holds a spotless climb back.)
-  const notReady = await missingGradeOrColour(db, set, !!finishedOnly);
+  const notReady = await missingGradeOrColour(db, set);
   if (notReady.length) return c.json({ error: 'not_ready', climbs: notReady }, 409);
   const f = await wallFacts(db, set.gym_id, set.wall_id, me.staffId);
   const drafts = await holderDrafts(db, set.id, 'live', `${f.who} published ${f.wall}. It’s live on the map.`, wallLink(f.slug, set.wall_id));
   const { statements, ids } = noticeInserts(db, set.gym_id, me.staffId, drafts, { sql: "EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'current')", args: [set.id] }, Date.now());
-  if ((await publishSet(c.env, set.id, Date.now(), { finishedOnly, extra: statements })).lost) return fail(c, 409, 'not_pending');
-  if (finishedOnly) await dropDeletedClimbMedia(c.env, { setId: set.id }, Date.now()); // the climbs it deleted take their media
+  if ((await publishSet(c.env, set.id, Date.now(), { extra: statements })).lost) return fail(c, 409, 'not_pending');
   afterResponse(c, pushNotices(c.env, ids));
   return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
 });

@@ -12,7 +12,7 @@ import { Btn, CheckRow, Rows, glassLink } from '../fields';
 import { nClimbs } from '../grades';
 import { Note, SetterShell } from '../SetterShell';
 import { Swatch } from '../Swatch';
-import { PLASTIC_KEY, refusalText, sendPlasticWall, usePlasticPreview } from './apiPlastic';
+import { PLASTIC_KEY, refusalText, sendFailureText, sendPlasticWall, usePlasticPreview } from './apiPlastic';
 
 const PLASTIC_URL = 'https://set.plastick.rocks/';
 /** Adding to what's up is for a handful of climbs; a new set takes at most 36 in one send (the server's caps). */
@@ -61,7 +61,7 @@ function WallSend({ wall, slug, date, disabled }: WallProps) {
       const r = await sendPlasticWall(slug, date, wall.vektWallId, { mode, planKey: wall.planKey });
       if (r.stopped === 'mismatch') setProblem('Plastic made the new set, but its climbs didn’t match this list, so no dots were written. Check the set in Plastic.');
     } catch (e) {
-      setProblem(refusalText(e));
+      setProblem(sendFailureText(e));
     }
     setAsking(false);
     setBusy(false);
@@ -82,7 +82,7 @@ function WallSend({ wall, slug, date, disabled }: WallProps) {
       ) : (
         <Rows name={`What goes to ${zone}`}>
           {wall.climbs.map((c, i) => (
-            <div key={i} className="vekt-glass-row grid min-h-12 grid-cols-[auto_3rem_1fr_auto] items-center gap-3 px-4">
+            <div key={i} className="vekt-glass-row grid min-h-[50px] grid-cols-[auto_3rem_1fr_auto] items-center gap-3 px-4">
               <Swatch color={c.hex ? { name: c.colour, hex: c.hex, hex2: c.hex2 } : undefined} />
               <span className="text-[15px] font-semibold tabular-nums">{c.grade}</span>
               <span className="truncate text-[15px]">{c.colour}</span>
@@ -187,12 +187,15 @@ function WallSend({ wall, slug, date, disabled }: WallProps) {
   );
 }
 
+/** The owner comes here from the plan board's menu, so back goes to that board (`?board=1`), not the setting day. */
+export const plasticBack = (slug: string, date: string) => ({ to: `/setter/${slug}/day/${date}`, search: { board: '1' }, label: 'Back to the board' });
+
 export function PlasticSendScreen() {
   const { gym: slug, date } = useParams({ strict: false }) as { gym: string; date: string };
   const gym = useSetterGym(slug);
   const preview = usePlasticPreview(slug, date);
   const title = 'Send to Plastic';
-  const back = { to: `/setter/${slug}/day/${date}`, label: 'Back to the board' };
+  const back = plasticBack(slug, date);
   if (gym.isPending || preview.isPending) return <SetterShell title={title} back={back}><Note>Reading Plastic…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const shell = { slug: gym.data.slug, name: gym.data.name, role: gym.data.role };

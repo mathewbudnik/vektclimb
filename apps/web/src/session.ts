@@ -1,24 +1,62 @@
 // Client side of sign-in: who is signed in, which providers are on, and the auth calls.
 import type { GymSlug, Me, Providers, ReactionKind } from '@vekt/shared';
-import { keepPreviousData, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, notifyManager, useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import { useGym } from './gym/GymContext';
 import { MY_CLIMBS_KEY } from './projects/useClimbState';
 import { PROJECTS_KEY } from './projects/useProjects';
 
 const schemas = () => import('@vekt/shared');
 
+/** The player each cache last saw (null: signed out), and the queries that are nobody's: they stay on a change of player. */
+const lastPlayer = new WeakMap<QueryClient, string | null>();
+const NOBODYS = new Set<unknown>(['me', 'gym', 'auth-providers']);
+
+/**
+ * Sign-out, deletion, expiry or another sign-in: every query but the gym's is reset, so nothing the last player saw
+ * (their sent marks, profile, sessions, inbox) shows for the next. Reset, not removed, so a screen still watching one
+ * (the map's sent marks) lets go of it too.
+ */
+function onPlayer(qc: QueryClient, id: string | null): void {
+  if (lastPlayer.has(qc) && lastPlayer.get(qc) !== id) {
+    const predicate = (q: Query) => !NOBODYS.has(q.queryKey[0]);
+    if (id === null) resetSignedOut(qc, predicate);
+    else void qc.resetQueries({ predicate });
+  }
+  lastPlayer.set(qc, id);
+}
+
+/**
+ * Signed out: the data goes now, with no refetch, since the screens still think someone is signed in and each fetch
+ * would answer 401. Once the signed-out answer has landed and the screens have turned their own queries off, the
+ * ones still on (public: popularity, a climb's page) load again.
+ */
+function resetSignedOut(qc: QueryClient, predicate: (q: Query) => boolean): void {
+  const cache = qc.getQueryCache();
+  const reset = new Set(cache.findAll({ predicate }));
+  notifyManager.batch(() => reset.forEach((q) => q.reset()));
+  const stop = cache.subscribe((e) => {
+    if (e.type !== 'updated' || e.query.queryKey[0] !== ME_KEY[0] || e.action.type !== 'success') return;
+    stop();
+    // Queued behind the observers' notice of it, then a task later, once React has rendered nobody signed in.
+    notifyManager.schedule(() => setTimeout(() => void qc.refetchQueries({ type: 'active', predicate: (q) => reset.has(q) }), 0));
+  });
+}
+
 /** null when signed out; then the last player's tries and projects leave the cache (sign-out, deletion, expiry). */
-async function fetchMe(gym: GymSlug, qc: QueryClient): Promise<Me | null> {
+export async function fetchMe(gym: GymSlug, qc: QueryClient): Promise<Me | null> {
   const res = await fetch(`/api/me?gym=${gym}`, { credentials: 'same-origin' });
   if (res.status === 401) {
     qc.removeQueries({ queryKey: [MY_CLIMBS_KEY] });
     qc.removeQueries({ queryKey: PROJECTS_KEY });
     void import('./spray/sessionReset').then((m) => m.clearSpraySession(qc));
+    onPlayer(qc, null);
     return null;
   }
-  if (!res.ok) throw new Error(`/api/me → ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`/api/me → ${res.status}`), { status: res.status });
   const [body, api] = await Promise.all([res.json(), schemas()]);
-  return api.MeSchema.parse(body);
+  const me = api.MeSchema.parse(body);
+  onPlayer(qc, me.id);
+  return me;
 }
 
 async function fetchProviders(): Promise<Providers> {
@@ -31,9 +69,12 @@ async function fetchProviders(): Promise<Providers> {
 /** Prefix of every gym's /api/me query: invalidating it refreshes the tier of each gym. */
 export const ME_KEY = ['me'] as const;
 
+/** Weak gym signal: a dropped or 5xx /api/me is tried twice more before the player reads as signed out. Never a 4xx or a bad body. */
+export const retryMe = (failures: number, e: unknown): boolean => failures < 2 && (e instanceof TypeError || ((e as { status?: number }).status ?? 0) >= 500);
+
 export function useMe() {
   const { slug } = useGym();
-  return useQuery({ queryKey: [...ME_KEY, slug], queryFn: ({ client }) => fetchMe(slug, client), retry: false, staleTime: 30_000, placeholderData: keepPreviousData }); // keep the player while another gym's tier loads
+  return useQuery({ queryKey: [...ME_KEY, slug], queryFn: ({ client }) => fetchMe(slug, client), retry: retryMe, staleTime: 30_000, placeholderData: keepPreviousData }); // keep the player while another gym's tier loads
 }
 
 export function useProviders() {

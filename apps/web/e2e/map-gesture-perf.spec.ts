@@ -102,7 +102,7 @@ async function panPinchFling(page: Page, path: string, still?: string) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log(JSON.stringify({ pan, pinch, pan2, fling }));
   await page.waitForTimeout(800);
-  if (still) await page.screenshot({ path: still });
+  if (still && process.env.SHOTS) await page.screenshot({ path: still });
   // Phones run at 60 fps or better; no long task while a finger is on the map or right after it lifts.
   for (const r of [pan, pinch, pan2, fling]) {
     expect(r.fps).toBeGreaterThan(55);

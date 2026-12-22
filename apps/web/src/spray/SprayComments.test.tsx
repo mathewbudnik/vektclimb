@@ -8,7 +8,7 @@ type Q = { isPending: boolean; isError: boolean; data: { pages: { items: SprayCo
 let q: Q;
 const noop = async () => commentOf();
 vi.mock('./useSocial', () => ({ useSprayComments: () => q, useCommentActions: () => ({ post: noop, edit: noop, remove: noop, refresh: () => {} }) }));
-const { SprayComments } = await import('./SprayComments');
+const { SprayComments, sendAs } = await import('./SprayComments');
 
 const ok = (items: SprayComment[], more = false): Q => ({ isPending: false, isError: false, data: { pages: [{ items, total: items.length, nextCursor: more ? 'n' : null }], pageParams: [''] }, hasNextPage: more, isFetchingNextPage: false, fetchNextPage: () => {}, refetch: () => {} });
 const html = (canPost = true) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><SprayComments problemId="p1" canPost={canPost} /></QueryClientProvider>);
@@ -53,5 +53,21 @@ describe('SprayComments', () => {
     expect(html()).toContain('aria-busy');
     q = { ...ok([]), isError: true, data: undefined };
     expect(html()).toContain('Try again');
+  });
+});
+
+describe('the id a new comment is sent with', () => {
+  let n = 0;
+  const mint = () => `id${++n}`;
+  it('is a new one for a first try', () => expect(sendAs(null, 'hi', mint).id).toBe('id1'));
+  it('stays the same when the same words are sent again after a failed try', () => {
+    const tried = sendAs(null, 'hi', mint);
+    expect(sendAs(tried, 'hi', mint)).toEqual(tried);
+  });
+  it('is a new one when the words changed after a failed try, so the server does not refuse it as a duplicate', () => {
+    const tried = sendAs(null, 'hi', mint);
+    const again = sendAs(tried, 'hi there', mint);
+    expect(again.id).not.toBe(tried.id);
+    expect(again.body).toBe('hi there');
   });
 });

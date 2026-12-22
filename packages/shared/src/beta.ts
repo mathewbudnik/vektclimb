@@ -5,6 +5,8 @@ import { z } from 'zod';
 export const BETA_MAX_BYTES = 100_000_000;
 export const BETA_MAX_POSTER_BYTES = 300_000;
 export const BETA_MAX_MS = 60_000;
+/** All of one player's clips together. */
+export const BETA_MAX_TOTAL_BYTES = 2_000_000_000;
 
 export const BETA_CLIP_TYPES = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' } as const;
 

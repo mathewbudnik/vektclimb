@@ -8,7 +8,6 @@ import { Frame } from '../design/Frame';
 import { GlassButton } from '../design/GlassButton';
 import { haptics } from '../design/haptics';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
-import { GlassTile } from '../design/sheetKit';
 import { mapFirstOn } from '../map/mapFirst';
 import { FOCUS_RING } from './chipStyle';
 
@@ -47,6 +46,13 @@ export const GLASS_PILL = 'vekt-glass inline-flex min-h-11 shrink-0 cursor-point
  * control is dead to the touch.
  */
 export const GLASS_TAP = `${GLASS_PILL} ${TAP_MARK}`;
+
+/** A screen's one main action in the map-first look (D29): 48 px, filled pink, 16 px words. The fill class comes last. */
+const MAIN_PILL = 'vekt-glass inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center rounded-full px-6 text-[16px] font-semibold disabled:opacity-40';
+/** The main action on a GlassButton or SprayPill, which brings its own press. */
+export const GLASS_FILL_PILL = `${MAIN_PILL} vekt-glass-fill`;
+/** The main action on a plain button (Save, Make list, Publish): GLASS_TAP's touch, the main action's size and fill. */
+export const GLASS_FILL_TAP = `${MAIN_PILL} ${TAP_MARK} vekt-glass-fill`;
 
 /** A page's section title weight: Bricolage 800 in the map-first look (titles and big numbers), the old 600 off. Not a hook. */
 export const sprayTitleWeight = (): string => (mapFirstOn() ? 'font-[800]' : 'font-semibold');
@@ -116,28 +122,7 @@ export function GlassIconButton({
 
 /** One of a few choices as a glass capsule (the vote grades, a hold's role); the picked one is the kit's light fill. */
 export const CHOICE_GLASS = `vekt-glass ${TAP_MARK} inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3 text-[15px] font-semibold tabular-nums disabled:cursor-default disabled:opacity-40 ${FOCUS_RING}`;
-export const CHOICE_PICKED = { background: '#F2F2F3', color: '#121214' };
-
-const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
-/** Inline: the kit's glass sets its own text colour over utility classes (glass.css is unlayered). */
-const RED = { color: 'var(--red)' };
-
-/**
- * A question that takes something away, answered in glass: the climb sheet's delete step (climbsheet/pages.tsx DeleteStep),
- * two kit tiles side by side, the one that takes it away in red. A busy question ignores both until the answer is in.
- */
-export function GlassConfirm({ yes, no, yesLabel, noLabel, busy = false, onYes, onNo }: { yes: string; no: string; yesLabel?: string; noLabel?: string; busy?: boolean; onYes: () => void; onNo: () => void }) {
-  return (
-    <div data-glass-confirm className="grid grid-cols-2 gap-2">
-      <GlassTile name="confirm-yes" label={yesLabel ?? yes} onTap={() => !busy && onYes()} className={`${PAIR} ${busy ? 'opacity-40' : ''}`} style={RED}>
-        {yes}
-      </GlassTile>
-      <GlassTile name="confirm-no" label={noLabel ?? no} onTap={() => !busy && onNo()} className={`${PAIR} ${busy ? 'opacity-40' : ''}`}>
-        {no}
-      </GlassTile>
-    </div>
-  );
-}
+export const CHOICE_PICKED = { background: 'var(--fg)', color: 'var(--bg)' };
 
 /** Back, in glass. The caller keeps its own rule for where back goes. */
 export const GlassBack = ({ onBack, label = 'Back' }: { onBack: () => void; label?: string }) => <GlassIconButton icon="arrowLeftS" label={label} onClick={onBack} data-glass-back="" />;
@@ -154,8 +139,8 @@ export function GlassLayer({ children, name }: { children: ReactNode; name: stri
 type FrameProps = { title: ReactNode; back?: ReactNode; action?: ReactNode; children?: ReactNode };
 
 /**
- * `Frame` for the spray screens. Map-first: the glass layer with back on the left, the title in the middle and the
- * screen's actions on the right, no hairline and no tab bar. Off: Frame, unchanged.
+ * `Frame` for the spray screens. Map-first: the glass layer with back on the left, the title beside it (.type-title, as
+ * the climber sheets) and the screen's actions on the right, no hairline and no tab bar. Off: Frame, unchanged.
  */
 export function SprayFrame({ title, back, action, children, name = 'page' }: FrameProps & { name?: string }) {
   const glass = useSprayGlass();
@@ -163,10 +148,10 @@ export function SprayFrame({ title, back, action, children, name = 'page' }: Fra
   if (!glass || !back) return <Frame title={title} back={back} action={action}>{children}</Frame>;
   return (
     <GlassLayer name={name}>
-      <header className="grid shrink-0 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-2">
-        <div className="flex items-center">{back}</div>
-        <h1 className="min-w-0 truncate text-center text-[17px] font-semibold">{title}</h1>
-        <div className="flex items-center justify-end gap-2">{action}</div>
+      <header className="flex shrink-0 items-center gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-2">
+        <div className="flex shrink-0 items-center">{back}</div>
+        <h1 className="type-title min-w-0 flex-1 truncate">{title}</h1>
+        <div className="flex shrink-0 items-center justify-end gap-2">{action}</div>
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto">{children}</div>
     </GlassLayer>

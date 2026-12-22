@@ -2,12 +2,13 @@
 // count per colour), then one card per wall. Plastic's KAYA banner and star ratings are left out: VEKT has neither.
 // Everything comes from reads the Gym screen already makes: the gym map (climbs and outlines) and the walls' ages.
 import type { SetterColor, SetterDue, SetterFloor, WallKind } from '@vekt/shared';
+import { sectionTitle } from '../fields';
 import { Note } from '../SetterShell';
 import { gymStats, type KindStats } from './stats';
 import { ColourChart, GradeChart } from './StatsCharts';
 import { WallCard, type OverviewWall } from './WallCard';
 
-const heading = 'px-4 text-[20px] leading-tight font-[800] lg:px-8';
+const heading = `px-4 lg:px-8 ${sectionTitle}`;
 const KIND_NAME: Record<WallKind, string> = { boulder: 'Boulders', rope: 'Routes' };
 
 function KindBlock({ stats }: { stats: KindStats }) {

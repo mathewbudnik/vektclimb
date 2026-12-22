@@ -3,8 +3,7 @@
 import { ClimbPageSchema, gradeLabelOf, pieceName, isGymSlug, type ClimbPage, type ClimbSenders, type WallKind } from '@vekt/shared';
 import { Hono } from 'hono';
 import { getAuth, requirePlayer } from '../auth';
-import { blockedWith } from '../blocks';
-import { crewOf } from '../feed/audience';
+import { crewOrFollower, relationsOf } from '../feed/person';
 import { heldIds, inChunks, marks, namesSeenBy } from '../names';
 import type { Env } from '../index';
 import { hiddenGradeSets, hidesSetters } from '../setter/climberView';
@@ -49,7 +48,7 @@ const strings = (json: string | null): string[] => {
   }
 };
 
-async function viewerId(c: { req: { raw: Request }; env: Env } & Parameters<typeof getAuth>[0]): Promise<string | null> {
+export async function viewerId(c: { req: { raw: Request }; env: Env } & Parameters<typeof getAuth>[0]): Promise<string | null> {
   if (!c.req.raw.headers.get('cookie') && !c.req.raw.headers.get('authorization')) return null;
   try {
     const id = (await getAuth(c).api.getSession({ headers: c.req.raw.headers }))?.user.id;
@@ -184,23 +183,23 @@ async function senderCount(db: D1Database, climbId: string, now: number): Promis
 type SentAt = Pick<Row, 'id' | 'gym_slug' | 'tz'>;
 
 /**
- * The latest senders the viewer may see: nobody blocked either way, no private account or private session (but the
- * viewer's own), no hidden or held name unless that climber is in the viewer's crew, no character, deleted or suspended
- * account.
+ * The latest senders the viewer may see: nobody blocked either way, no private session (but the viewer's own), no private
+ * account unless the viewer is its crew or followed it before, no hidden or held name unless that climber is in the viewer's
+ * crew, no character, deleted or suspended account.
  */
 async function sendersFor(db: D1Database, viewer: string, row: SentAt, now: number, max: number): Promise<ClimbPage['recentSenders']> {
-  const [blocked, crew, { results }] = await Promise.all([
-    blockedWith(db, viewer),
-    crewOf(db, viewer),
+  const [rel, { results }] = await Promise.all([
+    relationsOf(db, viewer),
     db
       .prepare(
-        `SELECT a.user_id, a.effective_at AS at, a.is_flash AS flash, p.show_name, (p.private_account = 1 OR coalesce(p.suspended_until, 0) > ?) AS closed FROM ascents a JOIN players p ON p.id = a.user_id
+        `SELECT a.user_id, a.effective_at AS at, a.is_flash AS flash, p.show_name, p.private_account AS priv, coalesce(p.suspended_until, 0) > ? AS closed FROM ascents a JOIN players p ON p.id = a.user_id
          WHERE a.climb_id = ? AND p.is_character = 0 AND p.deleted_at IS NULL AND ${REAL_SEND}
          ORDER BY a.effective_at DESC, a.id DESC LIMIT ?`,
       )
       .bind(now, row.id, now, max * 20)
-      .all<{ user_id: string; at: number; flash: number; show_name: number; closed: number }>(),
+      .all<{ user_id: string; at: number; flash: number; show_name: number; priv: number; closed: number }>(),
   ]);
+  const { blocked, crew } = rel;
   const ids = [...new Set(results.map((r) => r.user_id))];
   const [held, priv] = await Promise.all([
     heldIds(db, 'player', ids),
@@ -217,7 +216,7 @@ async function sendersFor(db: D1Database, viewer: string, row: SentAt, now: numb
   const shown = results.filter((r) => {
     if (seen.has(r.user_id) || blocked.has(r.user_id)) return false;
     const self = r.user_id === viewer;
-    if (!self && r.closed === 1) return false;
+    if (!self && (r.closed === 1 || (r.priv === 1 && !crewOrFollower(rel, r.user_id)))) return false;
     if (!self && privateDays.has(`${r.user_id}|${localDay(r.at, row.tz)}`)) return false;
     if (!self && (r.show_name === 0 || held.has(r.user_id)) && !crew.has(r.user_id)) return false;
     seen.add(r.user_id);

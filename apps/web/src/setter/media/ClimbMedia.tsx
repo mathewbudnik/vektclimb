@@ -7,6 +7,7 @@ import { SetterError } from '../api';
 import { deleteMedia, mediaErrorLine, uploadMedia, useClimbMedia, useMediaEnabled, useRefreshMedia } from '../apiMedia';
 import { Thumb } from './Thumb';
 import { clipContentType, readClip } from '../../beta/media';
+import { apiUrl } from '../../beta/useBeta';
 import { downscalePhoto } from './downscale';
 
 type Props = { slug: string; climb: SetterClimb; readOnly: boolean };
@@ -97,7 +98,7 @@ export function ClimbMedia({ climb, readOnly }: Props) {
       <h3 className="pt-2 text-[17px] font-[800]">Video</h3>
       {video ? (
         <div className="flex flex-col items-start gap-2">
-          <video src={video.url} controls playsInline preload="metadata" className="aspect-video w-full max-w-md rounded-[14px] bg-black" aria-label="Video of this climb" />
+          <video src={apiUrl(video.url)} controls playsInline preload="metadata" className="aspect-video w-full max-w-md rounded-[14px] bg-black" aria-label="Video of this climb" />
           <p className="text-[13px] text-fg-muted">{Math.round(video.durationS ?? 0)} seconds</p>
           {!readOnly && del(video, 'video')}
         </div>

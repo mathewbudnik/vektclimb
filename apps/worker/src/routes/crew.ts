@@ -6,6 +6,7 @@ import {
   isGymSlug,
   pieceName,
   regionName,
+  sessionId,
   CreateCrewSchema,
   InkIdSchema,
   JoinCrewSchema,
@@ -27,6 +28,8 @@ import { gymLeague } from '../league';
 import { forgetEverywhere, namesSeenBy, publicCrewNames } from '../names';
 import { isClean } from '../moderation';
 import { gymFromQuery } from './gymParam';
+import { privateSessions } from '../feed/audience';
+import { localDay } from '../visits';
 import { NOT_VOID, REPEAT_LIVE } from '../voids';
 
 const HOUR_MS = 3_600_000;
@@ -244,16 +247,17 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
   memberIds = memberIds.filter((id) => !blocked.has(id));
   const since = now - FEED_DAYS * DAY_MS;
   const ids = placeholders(memberIds.length);
-  const [asc, ban, fa] = await Promise.all([
+  const [asc, ban, fa, priv] = await Promise.all([
     db
       .prepare(
-        `SELECT a.id, a.user_id, c.grade_label AS label, a.logged_at AS at, w.name AS wall, w.gym_id AS gym
-         FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id
+        `SELECT a.id, a.user_id, c.grade_label AS label, a.logged_at AS at, w.name AS wall, w.gym_id AS gym, a.effective_at AS sent_at, g.slug, g.timezone AS tz
+         FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
          WHERE a.user_id IN (${ids}) AND a.source = 'vekt' AND (a.is_repeat = 0 OR ${REPEAT_LIVE}) AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND ${NOT_VOID} AND a.logged_at > ?
+           AND (a.hold_until IS NULL OR a.hold_until <= ?)
          ORDER BY a.logged_at DESC LIMIT ?`,
       )
-      .bind(...memberIds, since, FEED_MAX)
-      .all<FeedRow>(),
+      .bind(...memberIds, since, now, FEED_MAX)
+      .all<FeedRow & { sent_at: number; slug: string; tz: string }>(),
     db
       .prepare(
         `SELECT b.id, b.user_id, b.tier AS label, b.created_at AS at, w.name AS wall, w.gym_id AS gym
@@ -272,9 +276,12 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
       )
       .bind(...memberIds, me, FEED_MAX)
       .all<FeedRow>(),
+    // A private session day shows to its owner only, as in the feed.
+    privateSessions(db, memberIds.filter((id) => id !== me), localDay(since - DAY_MS, 'UTC')),
   ]);
+  const shown = asc.results.filter((r) => !isGymSlug(r.slug) || !priv.has(sessionId(r.user_id, r.slug, localDay(r.sent_at, r.tz))));
   const items = [
-    ...asc.results.map((r) => ({ ...r, targetType: 'ascent' as const })),
+    ...shown.map((r) => ({ ...r, targetType: 'ascent' as const })),
     ...ban.results.map((r) => ({ ...r, targetType: 'banner' as const })),
     ...fa.results.map((r) => ({ ...r, targetType: 'fa' as const })),
   ]

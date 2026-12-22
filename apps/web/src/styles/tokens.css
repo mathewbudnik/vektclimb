@@ -56,8 +56,19 @@
   --on-accent: #1A0B3D;
   /* The setter side's one "picked" look (owner 2026-12-16: "the pink also stands out a lot better"): the current tab, the
      picked segment, a pressed chip. Pink with aubergine words, no glow, no rim. Not for main actions or hold colours. */
-  --select: #FF4FA3;
-  --on-select: #1A0B3D;
+  /* One colour for every fill (D29, 2026-12-22): the picked look and the main action follow --indigo, so nothing can drift. */
+  --select: var(--indigo);
+  --on-select: var(--on-accent);
+  --select-press: color-mix(in oklch, var(--select) 88%, white); /* the fill under a finger: the sheet kit's and the setter's */
+  /* The setting day board's own look (setter/day, approved on staging 2026-12-18): solid controls rather than glass, a
+     50 px pink main button with near-black words. Fixed values, so the board stays pink under the beta accents. */
+  --day-pink: #FF4FA3;
+  --on-pink: #121214;
+  --day-solid: #26262A;
+  --day-solid-pressed: #36363B;
+  --day-ink: #F2F2F3;
+  --taken: #FF5A4F;
+  --day-halo: 0 0 2px #121214, 0 0 4px #121214, 0 0 4px #121214, 0 0 10px #121214, 0 0 16px #121214;
   --accent-mark: var(--indigo);
   --glass: rgb(40 40 46 / 0.7);
   --glass-line: rgb(255 255 255 / 0.16);
@@ -111,37 +122,6 @@
   --age-red-tint: color-mix(in srgb, var(--red) 18%, var(--bg));
   --age-orange-dot: #FF8A57;
   --age-red-dot: #FF6B7B;
-}
-
-/*
- * Beta accent themes (owner, 2026-12-13): `html[data-accent]` swaps the accent.
- * No attribute is Indigo, the default. Set by design/accent.ts and the script in index.html.
- * The map's "yours" ink (--cobalt) stays indigo: orange is one of the eight inks a climber can pick.
- * The one accent use on the map is the floor's faint dot wash (--screen), which is texture, not an ink.
- * Momentum is the amber sampled from the logo file (#EAA540, owner 2026-12-13); Soft is a paler orange.
- * White on the amber is 2.1:1 and on Soft under 2:1, so text on the fill is charcoal. The marks are deeper than the fill so a
- * white toggle knob reaches 3:1 on them (styles/palette.test.ts).
- * To remove: delete this block, design/accent.ts, the Accent row in screens/Settings.tsx and the two lines in index.html.
- */
-:root[data-accent="momentum"] {
-  --poster-wash: #6E4408; /* the halftone photos' wash in this accent; white text on it is 5:1 or better */
-  --screen: rgb(234 165 64 / 0.2);
-  --indigo: #EAA540;
-  --on-accent: #1A1A1A;
-  --accent-mark: #B87514;
-  --bar: #EAA540;
-  --ink-yours-text: #F0B45C;
-  --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
-}
-:root[data-accent="momentum-soft"] {
-  --poster-wash: #7A3814; /* the halftone photos' wash in this accent; white text on it is 5:1 or better */
-  --screen: rgb(255 184 140 / 0.2);
-  --indigo: #FFB88C;
-  --on-accent: #1A1A1A;
-  --accent-mark: #DC7238; /* deeper than the fill: a toggle's white knob needs 3:1 on it */
-  --bar: #FFB88C;
-  --ink-yours-text: #FFC29B;
-  --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
 }
 
 /* Adaptive Direction-A icon surface tokens: Paper for a light card, Aubergine (the page) for dark, Indigo CTA, Coral rival. */
@@ -342,15 +322,15 @@
   }
 }
 /* A focused climb's chip springs up from its spot on the wall (owner 2026-12-11: "it should blimp up"). */
+/* Grows into place on the house spring, no overshoot (D31: no bounce). */
 @keyframes vekt-focus-pop {
   0% { transform: scale(0.45); opacity: 0; }
-  60% { transform: scale(1.12); opacity: 1; }
-  100% { transform: scale(1); }
+  100% { transform: scale(1); opacity: 1; }
 }
 .vekt-focus-pop {
   transform-box: fill-box;
   transform-origin: center;
-  animation: vekt-focus-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: vekt-focus-pop var(--spring-ms) var(--spring) both;
 }
 
 /*
@@ -474,11 +454,11 @@ svg[data-crest],
     visibility: hidden;
   }
 
-  /* Primary button: a round indigo pill. Variants only override --cta-bg / --cta-bg-press / --cta-fg.
-     Press scales it down 3% and darkens it in 60 ms; release springs back with the house spring. */
+  /* Primary button: a round pink pill (the token keeps the name indigo). Variants only override --cta-bg / --cta-bg-press / --cta-fg.
+     Press scales it down 3% and turns it the kit's pressed pink (--select-press) in 60 ms; release springs back with the house spring. */
   .vekt-cta {
     --cta-bg: var(--indigo);
-    --cta-bg-press: color-mix(in oklch, var(--indigo) 82%, black);
+    --cta-bg-press: var(--select-press);
     --cta-fg: var(--on-accent);
     display: inline-flex;
     align-items: center;
@@ -508,7 +488,7 @@ svg[data-crest],
       background-color var(--press-ms) linear;
   }
   .vekt-cta:focus-visible {
-    outline: 2px solid var(--accent-mark);
+    outline: 2px solid var(--fg);
     outline-offset: 3px;
   }
   .vekt-cta:disabled {
@@ -560,9 +540,6 @@ svg[data-crest],
   .vekt-photo[data-photo='hand-edge'] > i { background-image: url(/halftone/hand-edge-dark.jpg); }
   .vekt-photo[data-photo='hand-sloper'] > i { background-image: url(/halftone/hand-sloper-dark.jpg); }
   .vekt-photo[data-photo='gym-reach'] > i { background-image: url(/halftone/gym-reach-dark.jpg); }
-  /* The pictures are printed in magenta. In the Momentum accents the same dots are laid over the accent's own wash:
-     grey, lifted so the paper reads as the wash, then multiplied onto it. */
-  :root[data-accent] .vekt-photo > i { filter: grayscale(1) brightness(3.2); mix-blend-mode: multiply; }
   /* A header photo fades into the page; the poster's fades into its wash, where the white text sits. */
   .vekt-photo::after { content: ''; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(transparent, var(--bg)); }
   .vekt-photo-poster::after { height: 46%; background: linear-gradient(transparent, var(--poster-wash) 78%); }
@@ -773,25 +750,25 @@ svg[data-crest],
   @keyframes k-cspark { 0%{transform:scale(1) rotate(0); opacity:1} 28%{transform:scale(0.2); opacity:0.2} 60%{transform:scale(1.55) rotate(24deg); opacity:1} 100%{transform:scale(1) rotate(0); opacity:1} }
   @keyframes k-flip { 0%{transform:rotate(0)} 65%{transform:rotate(192deg)} 100%{transform:rotate(180deg)} }
 
-  button:not(:disabled):hover .vp-pin, a:hover .vp-pin, a[aria-current="page"] .vp-pin, .vk-play .vp-pin { animation: k-map-pin 520ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-pin, a:hover .vp-pin, a[aria-current="page"] .vp-pin, .vk-play .vp-pin { animation: k-map-pin 520ms var(--spring); }
   button:not(:disabled):hover .vp-fold, a:hover .vp-fold, a[aria-current="page"] .vp-fold, .vk-play .vp-fold { animation: k-map-fold 520ms ease-out; }
-  button:not(:disabled):hover .vp-pod-3, a:hover .vp-pod-3, a[aria-current="page"] .vp-pod-3, .vk-play .vp-pod-3 { animation: k-pod 480ms cubic-bezier(.22,1.2,.36,1) 0ms; }
-  button:not(:disabled):hover .vp-pod-2, a:hover .vp-pod-2, a[aria-current="page"] .vp-pod-2, .vk-play .vp-pod-2 { animation: k-pod 480ms cubic-bezier(.22,1.2,.36,1) 60ms; }
-  button:not(:disabled):hover .vp-pod-1, a:hover .vp-pod-1, a[aria-current="page"] .vp-pod-1, .vk-play .vp-pod-1 { animation: k-pod 480ms cubic-bezier(.22,1.2,.36,1) 120ms; }
+  button:not(:disabled):hover .vp-pod-3, a:hover .vp-pod-3, a[aria-current="page"] .vp-pod-3, .vk-play .vp-pod-3 { animation: k-pod 480ms var(--spring) 0ms; }
+  button:not(:disabled):hover .vp-pod-2, a:hover .vp-pod-2, a[aria-current="page"] .vp-pod-2, .vk-play .vp-pod-2 { animation: k-pod 480ms var(--spring) 60ms; }
+  button:not(:disabled):hover .vp-pod-1, a:hover .vp-pod-1, a[aria-current="page"] .vp-pod-1, .vk-play .vp-pod-1 { animation: k-pod 480ms var(--spring) 120ms; }
   button:not(:disabled):hover .vp-crew-b, a:hover .vp-crew-b, a[aria-current="page"] .vp-crew-b, .vk-play .vp-crew-b { animation: k-crew-b 420ms ease-out; }
   button:not(:disabled):hover .vp-crew-f, a:hover .vp-crew-f, a[aria-current="page"] .vp-crew-f, .vk-play .vp-crew-f { animation: k-crew-f 420ms ease-out; }
   button:not(:disabled):hover .vp-you-h, a:hover .vp-you-h, a[aria-current="page"] .vp-you-h, .vk-play .vp-you-h { animation: k-you-h 440ms ease-out; }
-  button:not(:disabled):hover .vp-send, a:hover .vp-send, .vk-play .vp-send { animation: k-send 380ms cubic-bezier(.22,1.2,.36,1); }
-  button:not(:disabled):hover .vp-swipe, a:hover .vp-swipe, .vk-play .vp-swipe { animation: k-swipe 380ms cubic-bezier(.22,1.2,.36,1); }
-  button:not(:disabled):hover .vp-crown, a:hover .vp-crown, .vk-play .vp-crown { animation: k-crown 520ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-send, a:hover .vp-send, .vk-play .vp-send { animation: k-send 380ms var(--spring); }
+  button:not(:disabled):hover .vp-swipe, a:hover .vp-swipe, .vk-play .vp-swipe { animation: k-swipe 380ms var(--spring); }
+  button:not(:disabled):hover .vp-crown, a:hover .vp-crown, .vk-play .vp-crown { animation: k-crown 520ms var(--spring); }
   button:not(:disabled):hover .vp-chk, a:hover .vp-chk, .vk-play .vp-chk { animation: k-chk 420ms ease-out; }
   button:not(:disabled):hover .vp-spark, a:hover .vp-spark, .vk-play .vp-spark { animation: k-spark 460ms ease-out; }
-  button:not(:disabled):hover .vp-thumb, a:hover .vp-thumb, .vk-play .vp-thumb { animation: k-thumb 420ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-thumb, a:hover .vp-thumb, .vk-play .vp-thumb { animation: k-thumb 420ms var(--spring); }
   button:not(:disabled):hover .vp-zap, a:hover .vp-zap, .vk-play .vp-zap { animation: k-zap 340ms linear; }
-  button:not(:disabled):hover .vp-clash-l, a:hover .vp-clash-l, .vk-play .vp-clash-l { animation: k-clash-l 420ms cubic-bezier(.22,1.2,.36,1); }
-  button:not(:disabled):hover .vp-clash-r, a:hover .vp-clash-r, .vk-play .vp-clash-r { animation: k-clash-r 420ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-clash-l, a:hover .vp-clash-l, .vk-play .vp-clash-l { animation: k-clash-l 420ms var(--spring); }
+  button:not(:disabled):hover .vp-clash-r, a:hover .vp-clash-r, .vk-play .vp-clash-r { animation: k-clash-r 420ms var(--spring); }
   button:not(:disabled):hover .vp-clash-spark, a:hover .vp-clash-spark, .vk-play .vp-clash-spark { animation: k-cspark 420ms ease-out; }
-  button:not(:disabled):hover .vp-flip, a:hover .vp-flip, .vk-play .vp-flip { animation: k-flip 560ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-flip, a:hover .vp-flip, .vk-play .vp-flip { animation: k-flip 560ms var(--spring); }
 
   .vk-loop .vp-pin { animation: k-map-pin 1.8s ease-in-out infinite; }
   .vk-loop .vp-fold { animation: k-map-fold 1.8s ease-in-out infinite; }
@@ -815,8 +792,8 @@ svg[data-crest],
 
   @keyframes k-emblem-pop { 0%{transform:scale(1) translateY(0)} 38%{transform:scale(1.08) translateY(-2px)} 72%{transform:scale(0.97) translateY(0.5px)} 100%{transform:scale(1) translateY(0)} }
   @keyframes k-dyno-rise { 0%,100%{transform:translateY(0)} 35%{transform:translateY(-4px) scale(1.04)} 72%{transform:translateY(1px)} }
-  button:not(:disabled):hover .vp-emblem, .vk-play .vp-emblem { animation: k-emblem-pop 420ms cubic-bezier(.22,1.2,.36,1); }
-  button:not(:disabled):hover .vp-dyno, .vk-play .vp-dyno { animation: k-dyno-rise 420ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-emblem, .vk-play .vp-emblem { animation: k-emblem-pop 420ms var(--spring); }
+  button:not(:disabled):hover .vp-dyno, .vk-play .vp-dyno { animation: k-dyno-rise 420ms var(--spring); }
   .vk-loop .vp-emblem { animation: k-emblem-pop 2.2s ease-in-out infinite; }
   .vk-loop .vp-dyno { animation: k-dyno-rise 1.9s ease-in-out infinite; }
 }
@@ -838,6 +815,10 @@ svg[data-crest],
   .vekt-chip,
   .vekt-chip:active:not(:disabled) {
     transform: none;
+    transition: none;
+  }
+  /* The map tools no longer slide (the :root prefix beats the phone rule further down). */
+  :root [data-map-tools] {
     transition: none;
   }
   *,

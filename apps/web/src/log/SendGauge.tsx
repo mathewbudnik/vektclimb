@@ -121,9 +121,9 @@ export function SendGauge({
         <motion.span
           key={level}
           className={`inline-block ${compact ? 'text-[36px]' : 'text-[48px]'} leading-[0.82] font-semibold text-fg tabular-nums`}
-          initial={pop ? { scale: 1.8, textShadow: `0 0 22px ${SPARK}` } : false}
-          animate={pop ? { scale: 1, textShadow: '0 0 0px rgba(229, 216, 73, 0)' } : undefined}
-          transition={{ type: 'spring', stiffness: 380, damping: 16 }}
+          initial={pop ? { scale: 1.8 } : false}
+          animate={pop ? { scale: 1 } : undefined}
+          transition={POP_CURVE}
         >
           {level}
         </motion.span>

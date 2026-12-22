@@ -1,10 +1,10 @@
 // Settings sheet, Map: pick lists pushed from its rows (one row per choice, a check on the one in use). Ink saves to the
-// account like the old picker (profile/InkPicker.tsx); the log menu side and the beta accent are this device's.
+// account like the old picker (profile/InkPicker.tsx); the log menu side is this device's. The beta accent page
+// went with D29 (2026-12-22): the main button is pink (owner), and the setting day board and the kit's fallback tile
+// (climbsheet/zoneTint.ts) stay pink under any accent, so a trial accent could only give mixed colours.
 import { useQueryClient } from '@tanstack/react-query';
 import { INKS, type InkId } from '@vekt/shared';
 import { useRef, useState } from 'react';
-import { ACCENTS, useAccent } from '../design/accent';
-import { BrandMark } from '../design/BrandMark';
 import { haptics } from '../design/haptics';
 import { SheetRow, SheetRows } from '../design/sheetKit';
 import { usePetalSide, type PetalSide } from '../map/hold/petalSide';
@@ -81,34 +81,6 @@ export function PetalPage() {
         ))}
       </SheetRows>
       <GroupNote>Hold a climb on the map to log it. The menu opens on this side.</GroupNote>
-    </div>
-  );
-}
-
-export function AccentPage() {
-  const [accent, setAccent] = useAccent();
-  return (
-    <div>
-      <SheetRows>
-        {ACCENTS.map(({ accent: a, label }) => (
-          <div key={a} data-accent-option={a}>
-            <SheetRow
-              title={label}
-              checked={accent === a}
-              onTap={() => {
-                if (accent !== a) haptics.selectionChanged();
-                setAccent(a);
-              }}
-            />
-          </div>
-        ))}
-      </SheetRows>
-      <GroupNote>Momentum is the amber from Momentum’s logo. Soft is a paler orange. Saved on this device.</GroupNote>
-      {accent !== 'indigo' && (
-        <div className="mx-8 mt-5">
-          <BrandMark className="h-14" />
-        </div>
-      )}
     </div>
   );
 }

@@ -10,6 +10,10 @@ const json = (r: Route, body: unknown, status = 200) =>
 
 type Mock = { signedIn: boolean; name: string; birthYear: number | null; terms: boolean; extra?: Record<string, unknown> };
 
+// Tests of the old shell pin the switches the old e2e build had (map-first off, crews, divisions and the feed on):
+// the default e2e build is the live one, with map-first on and those paused.
+const oldShell = (page: Page) => page.addInitScript(() => (localStorage.setItem('vekt.mapfirst', '0'), localStorage.setItem('vekt.extras', '1')));
+
 async function mockApi(page: Page, providers: Record<string, boolean> = { google: false, magicLink: false, preview: true }) {
   const s: Mock = { signedIn: false, name: '', birthYear: null, terms: false };
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gym }));
@@ -59,6 +63,7 @@ async function mockApi(page: Page, providers: Record<string, boolean> = { google
 }
 
 test('sign in → profile with 18+ gate → skip Kaya → 3 how-to panels → MAP', async ({ page }) => {
+  await oldShell(page);
   const s = await mockApi(page);
   await page.goto('/onboarding');
 
@@ -111,6 +116,7 @@ test('sign in → profile with 18+ gate → skip Kaya → 3 how-to panels → MA
 });
 
 test('the how-to panels can be skipped straight to the map', async ({ page }) => {
+  await oldShell(page);
   const s = await mockApi(page);
   Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994, terms: true });
   await page.goto('/onboarding');
@@ -162,6 +168,7 @@ test('emailed code: send, a wrong code, too many tries, then sign in', async ({ 
 });
 
 test('signed in with no profile: onboarding opens at the profile step with an empty name', async ({ page }) => {
+  await oldShell(page);
   const s = await mockApi(page);
   Object.assign(s, { signedIn: true, name: '', birthYear: null });
   await page.goto('/profile');
@@ -171,6 +178,7 @@ test('signed in with no profile: onboarding opens at the profile step with an em
 });
 
 test('PROFILE: sign-in CTA when signed out; name, tier and sign-out when signed in', async ({ page }) => {
+  await oldShell(page);
   const s = await mockApi(page);
   await page.goto('/profile');
   await page.getByRole('link', { name: 'Sign in' }).click();
@@ -185,6 +193,7 @@ test('PROFILE: sign-in CTA when signed out; name, tier and sign-out when signed 
 });
 
 test('wall sheet: signed out, LOG stays off and SIGN IN TO LOG goes to onboarding', async ({ page }) => {
+  await oldShell(page);
   await mockApi(page);
   await page.goto('/');
   await waitForMapReady(page);
@@ -279,6 +288,7 @@ test.describe('first step picks the gym', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test('the first step picks the gym: a full-screen list, no dialog', async ({ page }) => {
+    await oldShell(page);
     await page.setViewportSize({ width: 375, height: 667 });
     const s = await mockApi(page);
     Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: null });
@@ -343,6 +353,7 @@ test.describe('first step picks the gym', () => {
   });
 
   test('signed out, the gym step still comes before sign-in, outside the step count', async ({ page }) => {
+    await oldShell(page);
     await page.setViewportSize({ width: 375, height: 667 });
     await mockApi(page);
     await page.goto('/onboarding');
@@ -369,6 +380,7 @@ test.describe('the gym dialog stays closed once onboarding picked a gym', () => 
 
   for (const signedIn of [false, true]) {
     test(`after onboarding to the map, signed ${signedIn ? 'in' : 'out'}`, async ({ page }) => {
+      await oldShell(page);
       await page.setViewportSize({ width: 375, height: 667 });
       const s = await mockApi(page);
       await page.route('**/api/me/home-gym', (r) => json(r, { ok: true }));

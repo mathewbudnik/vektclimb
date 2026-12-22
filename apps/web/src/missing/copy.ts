@@ -3,6 +3,8 @@ import { ApiError } from '../session';
 
 export const LINK = 'Report a missing climb';
 export const TITLE = 'Report a missing climb';
+/** The last row of the climb sheet's other climbs on a wall (map-first). */
+export const ROW = 'A climb is missing';
 export const intro = (wallName: string): string => `Tell the gym team a climb on ${theIfNamed(wallName)} isn't in the app.`;
 export const NOTE_LABEL = 'Note (optional)';
 export const NOTE_PLACEHOLDER = 'Color, grade, where on the wall';

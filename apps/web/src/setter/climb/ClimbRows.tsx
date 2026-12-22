@@ -310,7 +310,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
       </>,
     ),
     row('setter', 'Setter', setters.join(', ') || 'None', <SetterChoices ids={v.setterIds} staff={staff} mode={setterMode} onMode={setSetterMode} set={set} readOnly={readOnly} />),
-    row('notes', 'Notes', v.notes ?? '', <textarea aria-label="Notes" className={`${input} min-h-24 py-2`} maxLength={500} disabled={readOnly} value={v.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} />),
+    row('notes', 'Notes', v.notes ?? '', <textarea aria-label="Notes" className={`${input} h-auto min-h-24 py-2`} maxLength={500} disabled={readOnly} value={v.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} />),
     ...(move ? [row('wall', 'Wall', movedTo?.name ?? move.home.name, <WallChoices {...move} disabled={readOnly} />)] : []),
     row(
       'location',

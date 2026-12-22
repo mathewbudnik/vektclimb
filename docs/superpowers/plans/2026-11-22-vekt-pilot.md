@@ -39,7 +39,7 @@
 - Every task ends green on: `npm run typecheck && npm test && npm run build` from the repo root.
 - UI tasks also end with:
   - Playwright screenshots at 390×844 and 1920×1080, saved to `docs/checkpoints/shots/`
-  - a preview deploy (`npm run deploy:preview`)
+  - a look at it on staging (`docs/staging.md`; `deploy:preview` is gone: live has no preview addresses)
   - a checkpoint note `docs/checkpoints/NN-<slug>.md` listing the preview URL, what shipped, and known gaps
 - Commit after every task with Conventional Commit messages ending in `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
@@ -118,7 +118,7 @@ docs/checkpoints/
 
 **Interfaces:**
 - Produces:
-  - root scripts `typecheck`, `test`, `build`, `dev`, `deploy:preview` (`wrangler versions upload`, prints the preview URL), `deploy` (`wrangler deploy`), `e2e` (Playwright), `db:migrate:local`, `db:migrate:remote`
+  - root scripts `typecheck`, `test`, `build`, `dev`, `deploy:preview` (since removed: live has no preview addresses), `deploy` (`wrangler deploy`), `e2e` (Playwright), `db:migrate:local`, `db:migrate:remote`
   - `GET /api/health → {ok:true, version:string}`
 
 - [ ] **Step 1:** Write `health.test.ts` using `app.request('/api/health')` and expect status 200 with `{ ok: true }`.
@@ -132,7 +132,7 @@ docs/checkpoints/
   - vars: `ENVIRONMENT="preview"`, `KAYA_IMPORT_ENABLED="false"`
   Create the D1 database and R2 bucket with `npx wrangler d1 create vektclimb-db` and `npx wrangler r2 bucket create vektclimb-assets`, and paste the D1 id into the config. Export the Hono `app` and a stub `GymRoom` class.
 - [ ] **Step 4:** Run `npm test && npm run typecheck && npm run build`. Expected: PASS.
-- [ ] **Step 5:** Run `npm run deploy:preview`. Expected: a preview URL whose `/api/health` returns `{"ok":true,...}`. If Wrangler isn't authenticated, stop and record that in `docs/checkpoints/00-blocked.md`; continue the remaining non-deploy work, and retry deploys at the end.
+- [ ] **Step 5:** (Historical: `npm run deploy:preview` is gone, so check on staging, `docs/staging.md`.) Expected: staging's `/api/health` returns `{"ok":true,...}`. If Wrangler isn't authenticated, stop and record that in `docs/checkpoints/00-blocked.md`; continue the remaining non-deploy work, and retry deploys at the end.
 - [ ] **Step 6:** Commit `chore: scaffold vektclimb monorepo and deploy pipeline`.
 
 ---

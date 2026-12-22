@@ -232,18 +232,6 @@ describe('setter media', () => {
     expect([...f.r2.keys()]).toEqual([`setter/sst/climb_photo/${kept.id}.jpg`]);
   });
 
-  it('publishing only the finished climbs takes the deleted ones’ media', async () => {
-    const res = await f.call('POST', '/api/setter/walls/w2/sets', { name: 'Reset', setDate: NOW, distribution: [{ colorId: colorIdOf(), counts: { '3': 2 } }], setNow: false }, cookie);
-    const p = await res.json();
-    const [done, notDone] = p.climbs;
-    f.db.prepare('update setter_climbs set status = 5 where id = ?').run(done.id);
-    const keep = await photo(done.id);
-    await photo(notDone.id);
-    expect((await f.call('POST', `/api/setter/sets/${p.id}/publish`, { finishedOnly: true }, cookie)).status).toBe(200);
-    expect(liveRows().map((r) => r.id)).toEqual([keep.id]);
-    expect(f.r2.size).toBe(1);
-  });
-
   it('a planned climb or set with media can still be hard-deleted (clearing a day plan does that)', async () => {
     const res = await f.call('POST', '/api/setter/walls/w2/sets', { name: 'Reset', setDate: NOW, distribution: [{ colorId: colorIdOf(), counts: { '3': 1 } }], setNow: false }, cookie);
     const p = await res.json();
@@ -254,6 +242,28 @@ describe('setter media', () => {
     expect(f.db.prepare('select count(*) as n from setter_sets where id = ?').get(p.id)).toEqual({ n: 0 });
     const sweep = await (await f.call('GET', '/api/setter/gyms/sst/media/sweep', undefined, cookie)).json();
     expect(sweep.rowsWithoutParent).toHaveLength(2); // the sweep names them for an admin to clear
+  });
+
+  it('deleting a planned set, or dropping its wall from the day, takes its media and its climbs’ media', async () => {
+    const plan = async (wallId: string) => {
+      const p = await (await f.call('POST', `/api/setter/walls/${wallId}/sets`, { name: 'Reset', setDate: NOW, distribution: [{ colorId: colorIdOf(), counts: { '3': 1 } }], setNow: false }, cookie)).json();
+      await photo(p.climbs[0].id);
+      expect((await put(`/api/setter/sets/${p.id}/media`, cookie, { type: 'image/jpeg' })).status).toBe(201);
+      return p;
+    };
+    const [c] = await currentClimbs();
+    const kept = await photo(c!.id);
+    const p = await plan('w2');
+    expect((await f.call('POST', `/api/setter/sets/${p.id}/delete`, { confirm: 'delete' }, cookie)).status).toBe(200);
+    expect(liveRows().map((r) => r.id)).toEqual([kept.id]);
+    expect(f.r2.size).toBe(1);
+    await plan('w2');
+    const date = new Date(NOW).toISOString().slice(0, 10);
+    const { rev } = await (await f.call('GET', `/api/setter/gyms/sst/day/${date}`, undefined, cookie)).json();
+    expect((await f.call('PUT', `/api/setter/gyms/sst/day/${date}`, { rev, walls: [] }, cookie)).status).toBe(200);
+    expect(f.db.prepare("select count(*) as n from setter_sets where wall_id = 'w2'").get()).toEqual({ n: 0 });
+    expect(liveRows().map((r) => r.id)).toEqual([kept.id]);
+    expect(f.r2.size).toBe(1);
   });
 
   it('the sweep lists strays both ways for an admin and deletes nothing', async () => {

@@ -133,7 +133,7 @@ function TaskRow({ task, today, pending, nameOf, onTick, onEdit }: RowProps) {
       <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Untick' : 'Tick off'} ${task.title}`} onClick={onTick} disabled={pending} className="grid size-12 shrink-0 cursor-pointer place-items-center pl-1 disabled:opacity-40">
         <CheckCircle on={done} />
       </button>
-      <button type="button" onClick={onEdit} {...rowLight} className="vekt-glass-row flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col justify-center py-2 text-left">
+      <button type="button" onClick={onEdit} {...rowLight} className="vekt-glass-row flex min-h-[60px] min-w-0 flex-1 cursor-pointer flex-col justify-center py-2 text-left">
         <span className={`truncate text-[16px] ${done ? 'text-fg-muted line-through' : ''}`}>{task.title}</span>
         <span className="truncate text-[13px] text-fg-muted">{done ? `${meta} · ticked by ${nameOf(task.doneBy) ?? 'someone'}` : meta}</span>
       </button>

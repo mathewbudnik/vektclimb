@@ -18,9 +18,6 @@ export const pressScale = (s: PressState, reduced: boolean): number => (reduced 
 /** A control's `data-pressed`: absent when up, else "down" or "held" (design/glass.css reads both). */
 export const pressedAttr = (s: PressState): 'down' | 'held' | undefined => (s === 'up' ? undefined : s);
 
-/** Lands with overshoot (springs back past 1, then settles). */
-export const SPRING_BACK = { type: 'spring', stiffness: 520, damping: 17, mass: 0.8 } as const;
-
 type Timers = { set: (fn: () => void, ms: number) => unknown; clear: (id: unknown) => void };
 const realTimers: Timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
 

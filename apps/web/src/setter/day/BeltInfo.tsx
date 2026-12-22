@@ -1,15 +1,15 @@
-// MOCK (owner 2026-12-20): the middle card of the belt, opened: what there is to know about the climb, on the same glass.
+// The belt (owner 2026-12-20): the middle card of the belt, opened: what there is to know about the climb, on the same glass.
 import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchClimbPage } from '../../climb/useClimbPage';
 import { colourName } from '../../climbsheet/climbFacts';
 import { holdLook } from '../../map/holdLook';
 
-type Props = { id: string; grade: string; hex: string; zone: string; setAt: number | null; /** Left out where climbs can't be changed. */ onChange?: () => void; onClose: () => void };
-export function BeltInfo({ id, grade, hex, zone, setAt, onChange, onClose }: Props) {
+type Props = { id: string; grade: string; hex: string; zone: string; setAt: number | null; /** Left out where climbs can't be changed. */ onChange?: () => void; /** Marks this climb as the first of a strip. Left out with Change, and for a boulder not up yet. */ onStrip?: () => void; onClose: () => void };
+export function BeltInfo({ id, grade, hex, zone, setAt, onChange, onStrip, onClose }: Props) {
   // The press that opened it ends in a click: that one doesn't close it.
   const since = useRef(performance.now());
-  const page = useQuery({ queryKey: ['mock-belt', id], queryFn: () => fetchClimbPage(id), retry: false }).data;
+  const page = useQuery({ queryKey: ['belt-info', id], queryFn: () => fetchClimbPage(id), retry: false }).data;
   const at = page?.setDate ?? setAt;
   const days = at ? Math.max(0, Math.floor((Date.now() - at) / 864e5)) : null;
   const facts: [string, string][] = [
@@ -26,7 +26,10 @@ export function BeltInfo({ id, grade, hex, zone, setAt, onChange, onClose }: Pro
           <div className="text-[14px] font-medium text-white/75">{zone}</div>
           <div className="mt-1 text-[54px] leading-none font-semibold tracking-[-2px] tabular-nums">{grade}</div>
         </div>
-        {onChange && <button type="button" onClick={() => performance.now() - since.current > 350 && onChange()} className="vekt-press pointer-events-auto h-11 rounded-full px-5 text-[15px] font-semibold" style={{ background: '#FF4FA3', color: '#121214' }}>Change</button>}
+        <div className="flex shrink-0 gap-2">
+          {onStrip && <button type="button" data-belt-strip onClick={() => performance.now() - since.current > 350 && onStrip()} className="vekt-press pointer-events-auto h-11 rounded-full px-4 text-[15px] font-semibold whitespace-nowrap" style={{ background: 'var(--day-solid)', color: 'var(--day-ink)' }}>Strip from here</button>}
+          {onChange && <button type="button" onClick={() => performance.now() - since.current > 350 && onChange()} className="vekt-press pointer-events-auto h-11 rounded-full px-5 text-[15px] font-semibold" style={{ background: 'var(--day-pink)', color: 'var(--on-pink)' }}>Change</button>}
+        </div>
       </div>
       <div className="pointer-events-none relative mt-4 grid grid-cols-4 gap-2">
         {facts.map(([k, v]) => (

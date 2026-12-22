@@ -3,10 +3,10 @@
 // row moves the climb to another wall set the same day. A save carries the version it started from; if someone else saved first,
 // nothing of theirs is overwritten: their climb comes back with this setter's changes put on top, to check and save again.
 import { PLASTIC_ANGLE } from './GymFloorMap';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
 import { STATUS_NAMES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
-import { notYoursLine, statusChoices } from './wallList';
+import { notYoursLine, statusChoices, wallBack } from './wallList';
 import { SetterError, editOf, saveClimb, useMoveWalls, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
 import { reapply } from './climb/reapply';
 import { wallLabel } from './apiAdmin';
@@ -14,6 +14,7 @@ import { gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
 import { BottomAction } from '../design/foot';
+import { ask } from '../design/confirm';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { ClimbRows, ClimbTop } from './climb/ClimbRows';
 import { zoneAccent } from './WallView3D';
@@ -22,6 +23,9 @@ import { RouteFields } from './ropes/RouteFields';
 import { ClimbMedia } from './media/ClimbMedia';
 import { useWithWaiting } from './live/offlineQueue';
 import { canFill } from './zone/afterStatus';
+
+/** Leaving the climb page asks first: with changes not saved, not on the move a save makes, and only to another page. */
+export const leaveAsks = (dirty: boolean, saved: boolean, from: string, to: string): boolean => dirty && !saved && from !== to;
 
 export function ClimbScreen() {
   const { gym: slug, climb: climbId } = useParams({ strict: false }) as { gym: string; climb: string };
@@ -67,6 +71,16 @@ export function ClimbScreen() {
   }, [refetch]);
   const dirty = edit !== null && base !== null && JSON.stringify(edit) !== JSON.stringify(editOf(base));
   const theirs = climb.data && base && climb.data.version !== base.version ? climb.data : null;
+  // Leaving with changes not saved asks first (D16). A move within this page (?row= dropped, a sheet's history entry)
+  // never asks, and neither does the move a save makes back to the wall.
+  const saved = useRef(false);
+  useBlocker({
+    shouldBlockFn: async ({ current, next }) => {
+      if (!leaveAsks(dirty, saved.current, current.pathname, next.pathname)) return false;
+      return !(await ask('Leave without saving? Your changes to this climb are lost.', { yes: 'Leave', no: 'Stay', destructive: true, name: 'leave' }));
+    },
+    enableBeforeUnload: () => dirty && !saved.current,
+  });
   useEffect(() => {
     if (theirs && !dirty) {
       setEdit(editOf(theirs));
@@ -80,8 +94,8 @@ export function ClimbScreen() {
     setProblem(null);
   };
 
-  const wallTo = climb.data ? `/setter/${slug}/wall/${climb.data.wallId}` : `/setter/${slug}`;
-  const back = { to: wallTo, label: 'Back to the wall' };
+  const pendingId = wall.data?.pending?.id;
+  const back = { ...(climb.data ? wallBack(slug, climb.data.wallId, climb.data.setId, pendingId) : { to: `/setter/${slug}` }), label: 'Back to the wall' };
   if (gym.isPending || climb.isPending || !edit) {
     return <SetterShell title="Climb" back={back}>{climb.isError || gym.isError ? <Note>This climb couldn’t be loaded.</Note> : <Note>Loading…</Note>}</SetterShell>;
   }
@@ -96,14 +110,17 @@ export function ClimbScreen() {
   // A climb in a planned set takes its colour and grade from the day's plan; while the wall loads that isn't known, so they wait.
   const planned = wall.isPending || wall.data?.pending?.id === c.setId; // if the wall can't be read the selects stay usable (the worker still refuses a planned slot)
   const holder = c.claimedBy ? g.staff.find((s) => s.id === c.claimedBy)?.name : undefined;
+  // A stripped climb, or any climb in a gym Plastic still runs, can be read but not changed.
+  const look = c.stripped || !g.runByVekt;
 
   const save = async () => {
     setBusy(true);
     setProblem(null);
     try {
-      const saved = await saveClimb(c.id, edit);
+      const done = await saveClimb(c.id, edit);
       await refresh();
-      void navigate({ to: `/setter/${slug}/wall/${saved.wallId}` });
+      saved.current = true;
+      void navigate(wallBack(slug, done.wallId, done.setId, pendingId));
     } catch (e) {
       const code = e instanceof SetterError ? e.code : '';
       setRefusal(notYoursLine(e) ?? undefined);
@@ -136,11 +153,13 @@ export function ClimbScreen() {
       title={`${color?.name ?? 'Climb'} ${gradeLabel(edit.grade, kind)}`}
       back={back}
     >
-      <BottomAction>
-        <button type="button" className={`${primary} w-full`} disabled={busy || c.stripped} onClick={save}>
-          Save climb
-        </button>
-      </BottomAction>
+      {g.runByVekt && (
+        <BottomAction>
+          <button type="button" className={`${primary} w-full`} disabled={busy || c.stripped} onClick={save}>
+            Save climb
+          </button>
+        </BottomAction>
+      )}
       {theirs && dirty && kept !== theirs.version && problem !== 'reapplied' && (
         <div className="mx-4 mb-3 flex flex-col gap-2 rounded-[16px] bg-white/[0.06] p-4 lg:mx-8" role="alert">
           <p className="text-[15px] font-semibold">Someone else changed this climb.</p>
@@ -170,13 +189,14 @@ export function ClimbScreen() {
       {problem === 'not_yours' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{refusal ?? (holder ? `This one is ${holder}’s.` : 'This one is someone else’s.')}</p>}
       {problem === 'failed' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That didn’t save. Check your connection and try again.</p>}
       {c.stripped && <Note>This climb has been stripped. It can be read but not changed.</Note>}
+      {!g.runByVekt && <Note>Read only: this gym’s climbs still come from Plastic.</Note>}
 
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-5 py-3 lg:py-6">
         <ClimbTop
           dateSet={edit.dateSet}
-          onDate={c.stripped ? undefined : (ms) => set('dateSet', ms)}
+          onDate={look ? undefined : (ms) => set('dateSet', ms)}
           status={{ value: edit.status, name: STATUS_NAMES[edit.status] ?? `Status ${edit.status}` }}
-          statusChoices={c.stripped ? undefined : statusChoices(c.status)}
+          statusChoices={look ? undefined : statusChoices(c.status)}
           onStatus={(n) => set('status', n)}
           menu={[{ label: 'Load the latest version', disabled: dirty, onClick: () => void reload() }]}
         />
@@ -189,14 +209,14 @@ export function ClimbScreen() {
           staff={g.staff}
           tags={gymTags}
           kind={kind}
-          readOnly={c.stripped}
+          readOnly={look}
           planned={planned}
           wall={wall.data ? { polyline: wall.data.polyline, zone: wall.data.zone, pads: wall.data.pads, parts: wall.data.parts, angle: PLASTIC_ANGLE, accent: zoneAccent(slug, wall.data.name) } : null}
           others={others.map((x) => {
             const xc = colors.find((k) => k.id === x.colorId);
             return { id: x.id, pin: x.pin, hex: xc?.hex ?? '#888888', hex2: xc?.hex2 ?? null, label: gradeLabel(x.grade, kind) };
           })}
-          media={<ClimbMedia slug={slug} climb={c} readOnly={c.stripped} />}
+          media={<ClimbMedia slug={slug} climb={c} readOnly={look} />}
           feedback={<FeedbackRow slug={slug} climbId={c.id} stripped={c.stripped} />}
           move={
             wall.data
@@ -212,7 +232,7 @@ export function ClimbScreen() {
               : undefined
           }
         />
-        <RouteFields slug={slug} wallId={c.wallId} climb={c} readOnly={c.stripped} onSaved={() => void refresh()} />
+        <RouteFields slug={slug} wallId={c.wallId} climb={c} readOnly={look} onSaved={() => void refresh()} />
       </div>
     </SetterShell>
   );

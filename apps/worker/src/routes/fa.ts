@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { refuseIfSuspended, requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { isClean } from '../moderation';
+import { forgetGymMap } from '../gymMapCache';
 
 export const faRoutes = new Hono<{ Bindings: Env }>();
 
@@ -18,11 +19,12 @@ faRoutes.post('/', async (c) => {
   // Only a Feature of a live set can be named; the name lasts until NEW SET.
   const climb = await db
     .prepare(
-      `SELECT c.id, c.is_feature FROM climbs c JOIN sets s ON s.id = c.set_id
+      `SELECT c.id, c.is_feature, g.slug AS gym_slug FROM climbs c JOIN sets s ON s.id = c.set_id
+       JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
        WHERE c.id = ? AND s.status != 'archived' AND s.ended_at IS NULL`,
     )
     .bind(climbId)
-    .first<{ id: string; is_feature: number }>();
+    .first<{ id: string; is_feature: number; gym_slug: string }>();
   if (!climb) return c.json({ error: 'climb_not_found' }, 404);
 
   // FA rights: the first counting VEKT send of the climb (Kaya imports carry no time or location).
@@ -43,5 +45,6 @@ faRoutes.post('/', async (c) => {
     .prepare('UPDATE climbs SET fa_user_id = ?, fa_name = ?, fa_at = ? WHERE id = ?')
     .bind(player.id, name, first.effective_at, climbId)
     .run();
+  await forgetGymMap(c.env, climb.gym_slug); // the namer's map shows it at once
   return c.json({ climbId, name });
 });

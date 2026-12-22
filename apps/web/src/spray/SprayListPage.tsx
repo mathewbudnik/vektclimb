@@ -4,7 +4,9 @@ import { useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { footRuleLabel, gradeLabelOf, type FootRuleKey, type SprayListItem, type SprayListPage } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { GLASS_TAP, GlassConfirm, SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { navigateOptions } from './problemNav';
+import { GLASS_FILL_TAP, GLASS_TAP, SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { GlassConfirm } from '../design/confirm';
 import { GLASS_GROUP, LinkRow } from './glassRows';
 import { SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
 import { pill } from '../design/pill';
@@ -25,12 +27,14 @@ import { ListLink } from './ListLink';
 import { ListOrderEditor } from './ListOrderEditor';
 import { sprayListShareUrl } from './listsApi';
 import * as copy from './listsCopy';
-import { SprayBack } from './SprayBack';
+import { SprayBack, useSprayDone } from './SprayBack';
 import { refreshLists, useListActions, useSaved, useSprayList } from './useSprayLists';
 
 const BTN = `${pill} px-4 disabled:opacity-40 ${FOCUS_RING}`;
 const KNOWN = { presets: null, tags: [] } as const;
 const wallHref = (id: string) => `/spray/${encodeURIComponent(id)}`;
+/** `replace` swaps this entry out, so a deleted or retired page isn't left one Back away. */
+type Go = (href: string, opts?: { replace?: boolean }) => void;
 
 const Quiet = ({ children }: { children: ReactNode }) => <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
 
@@ -104,8 +108,9 @@ function Row({ item, n, go, onRemove, busy }: { item: SprayListItem; n: number |
 
 type Step = 'idle' | 'rename' | 'delete';
 
-function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline: boolean; go: (href: string) => void; onOrder: () => void }) {
+function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline: boolean; go: Go; onOrder: () => void }) {
   const actions = useListActions();
+  const leaveTo = useSprayDone(go);
   // Map-first: the kit's field, glass pills (Save filled) and the red glass confirm for Delete. Off: unchanged.
   const glass = useSprayGlass();
   const [step, setStep] = useState<Step>('idle');
@@ -144,7 +149,7 @@ function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline
         <input id="list-rename" value={name} maxLength={40} autoComplete="off" onChange={(e) => setName(e.target.value)} className={glass ? fieldInput : `${FIELD} min-h-11`} />
         {error && <p role="alert" className="text-[15px]">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" disabled={off || !name.trim()} className={glass ? `${GLASS_TAP} vekt-glass-fill` : `${BTN} bg-fg text-bg`}>{copy.saveWord}</button>
+          <button type="submit" disabled={off || !name.trim()} className={glass ? GLASS_FILL_TAP : `${BTN} bg-fg text-bg`}>{copy.saveWord}</button>
           <button type="button" disabled={busy} onClick={() => { setStep('idle'); setError(''); }} className={glass ? GLASS_TAP : BTN}>{copy.cancel}</button>
         </div>
       </form>
@@ -159,7 +164,7 @@ function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline
           no={copy.cancel}
           busy={busy}
           onYes={() => {
-            if (!offline) void run(() => actions.remove(id), () => go(wallHref(page.wall.id)));
+            if (!offline) void run(() => actions.remove(id), () => leaveTo(wallHref(page.wall.id)));
           }}
           onNo={() => {
             setStep('idle');
@@ -174,7 +179,7 @@ function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline
         <p className="text-[15px] leading-[1.4]">{copy.deleteAsk(benchmarks)}</p>
         {error && <p className="text-[15px]">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={off} onClick={() => void run(() => actions.remove(id), () => go(wallHref(page.wall.id)))} className={BTN}>{copy.deleteWord}</button>
+          <button type="button" disabled={off} onClick={() => void run(() => actions.remove(id), () => leaveTo(wallHref(page.wall.id)))} className={BTN}>{copy.deleteWord}</button>
           <button type="button" disabled={busy} onClick={() => { setStep('idle'); setError(''); }} className={BTN}>{copy.cancel}</button>
         </div>
       </div>
@@ -192,7 +197,7 @@ function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline
   );
 }
 
-export function SprayListPageView({ page, offline, go }: { page: SprayListPage; offline: boolean; go: (href: string) => void }) {
+export function SprayListPageView({ page, offline, go }: { page: SprayListPage; offline: boolean; go: Go }) {
   const actions = useListActions();
   const qc = useQueryClient();
   const { note, share } = useShare();
@@ -244,7 +249,8 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
 
   return (
     <article data-spray-list={id ?? 'saved'} className="flex flex-col pb-6">
-      <h2 ref={heading} tabIndex={-1} className={`px-4 pt-3 text-[22px] leading-tight ${sprayTitleWeight()} outline-hidden`}>{saved ? copy.savedTitle : page.name}</h2>
+      {/* Map-first, the frame's title already shows the name: the heading stays for screen readers and as Remove's focus target. */}
+      <h2 ref={heading} tabIndex={-1} className={glass ? 'sr-only' : `px-4 pt-3 text-[22px] leading-tight ${sprayTitleWeight()} outline-hidden`}>{saved ? copy.savedTitle : page.name}</h2>
       <p className="px-4 pb-1 text-[15px] text-fg-muted">
         {page.wall.name} · {page.wall.angleDeg}°
       </p>
@@ -312,7 +318,7 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
 type ListQuery = { isPending: boolean; isError: boolean; data: SprayListPage | null | undefined; error: unknown; refetch: () => unknown };
 
 /** The states around a list page, for a list and for Saved: signed out, offline, missing, loading, error, then the page. */
-function ListScreen({ q, go, back, name, missing }: { q: ListQuery; go: (href: string) => void; back?: ReactNode; name: string; missing: { href: string; label: string } }) {
+function ListScreen({ q, go, back, name, missing }: { q: ListQuery; go: Go; back?: ReactNode; name: string; missing: { href: string; label: string } }) {
   const me = useMe();
   const user = me.data ?? undefined;
   const ok = user?.profileComplete === true;
@@ -323,7 +329,7 @@ function ListScreen({ q, go, back, name, missing }: { q: ListQuery; go: (href: s
     body = (
       <Quiet>
         <p className="text-[17px] leading-[1.4]">{copy.signInList}</p>
-        <ListLink href="/onboarding" go={go} className="vekt-cta text-[15px]">{user ? 'Finish profile' : 'Sign in'}</ListLink>
+        <ListLink href="/onboarding" go={go} className={sprayTextButton('vekt-cta text-[15px]')}>{user ? 'Finish profile' : 'Sign in'}</ListLink>
       </Quiet>
     );
   else if (q.data) body = <SprayListPageView page={q.data} offline={offline} go={go} />;
@@ -360,13 +366,13 @@ function ListScreen({ q, go, back, name, missing }: { q: ListQuery; go: (href: s
 }
 
 /** One list by id. Router-free: links go through `go`, the back control comes in as `back`. A list that isn't there goes back to the map: its wall isn't known. */
-export function SprayListView({ listId, go, back }: { listId: string; go: (href: string) => void; back?: ReactNode }) {
+export function SprayListView({ listId, go, back }: { listId: string; go: Go; back?: ReactNode }) {
   const q = useSprayList(listId);
   return <ListScreen q={q} go={go} back={back} name="List" missing={{ href: '/', label: copy.backToMap }} />;
 }
 
 /** The player's saved problems on one wall. */
-export function SavedView({ wallId, go, back }: { wallId: string; go: (href: string) => void; back?: ReactNode }) {
+export function SavedView({ wallId, go, back }: { wallId: string; go: Go; back?: ReactNode }) {
   const q = useSaved(wallId);
   return <ListScreen q={q} go={go} back={back} name={copy.savedTitle} missing={{ href: wallHref(wallId), label: copy.backToWall }} />;
 }
@@ -374,7 +380,7 @@ export function SavedView({ wallId, go, back }: { wallId: string; go: (href: str
 export function SprayListScreen() {
   const router = useRouter();
   const { listId } = useParams({ from: '/spray/list/$listId' });
-  const go = (href: string) => void router.navigate({ href });
+  const go: Go = (href, opts) => void router.navigate(navigateOptions(href, opts));
   // With no earlier screen in the app (a shared link), back goes to the list's wall once it is known, else the map.
   const known = useSprayList(listId).data;
   return <SprayListView listId={listId} go={go} back={<SprayBack go={go} fallback={known ? wallHref(known.wall.id) : '/'} />} />;
@@ -383,6 +389,6 @@ export function SprayListScreen() {
 export function SavedScreen() {
   const router = useRouter();
   const { wallId } = useParams({ from: '/spray/$wallId/saved' });
-  const go = (href: string) => void router.navigate({ href });
+  const go: Go = (href, opts) => void router.navigate(navigateOptions(href, opts));
   return <SavedView wallId={wallId} go={go} back={<SprayBack go={go} fallback={wallHref(wallId)} />} />;
 }

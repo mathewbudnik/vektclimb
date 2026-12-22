@@ -3,7 +3,7 @@
 // so a push always reads exactly like its inbox row.
 // Lost walls, new sets, crew sends and bounty payouts span every gym; league weeks follow `leagueGyms`;
 // "bounties are up" is the home gym only.
-import { DEFAULT_GYM, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, parseSessionId, pieceName, sessionId, theIfNamed, type InboxItem, type SocialKind } from '@vekt/shared';
+import { DEFAULT_GYM, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, parseSessionId, pieceName, regionName, sessionId, theIfNamed, type InboxItem, type SocialKind } from '@vekt/shared';
 import { weekOf, type Tier } from '@vekt/engine';
 import { visibleGradeEvents } from '../feed/milestones';
 import { gameOn } from '../game';
@@ -77,6 +77,19 @@ export async function allUnitNames(db: D1Database): Promise<Map<string, string>>
   return new Map(maps.flatMap((m) => [...m]));
 }
 
+/** The names of just these wall and region ids (the ones the rows in hand point at), as unitNames/allUnitNames would give them. */
+async function namesOfUnits(db: D1Database, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const json = JSON.stringify(ids);
+  type Row = { id: string; name: string; gym_id: string };
+  const [w, r] = await Promise.all([
+    db.prepare('SELECT id, name, gym_id FROM walls WHERE id IN (SELECT value FROM json_each(?))').bind(json).all<Row>(),
+    db.prepare('SELECT id, name, gym_id FROM regions WHERE id IN (SELECT value FROM json_each(?))').bind(json).all<Row>(),
+  ]);
+  const shown = (x: Row, convert: typeof pieceName) => [x.id, isGymSlug(x.gym_id) ? convert(x.gym_id, x.name) : x.name] as const;
+  return new Map([...r.results.map((x) => shown(x, regionName)), ...w.results.map((x) => shown(x, pieceName))]);
+}
+
 // ---------- K9: items from other climbers ----------
 
 /** `?1` = recipient, `?2` = now. The actor is a present player: not the recipient, not deleted, a character or suspended, not blocked either way. */
@@ -123,9 +136,10 @@ async function socialRaw(db: D1Database, playerId: string, opts: InboxOptions): 
         JOIN players ap ON ap.id = k.author_id
         JOIN players op ON op.id = k.owner_id
         WHERE mine.author_id = ?1 AND mine.owner_id != ?1 ${WINDOW} AND ${actorOk('k.author_id')}
-          -- The owner as the session page treats them (personVisible): present, and a hidden or held name only to my crew and follows.
+          -- The owner as the session page treats them (personVisible): present, and a hidden or held name or a private account
+          -- only to my crew and follows.
           AND op.deleted_at IS NULL AND op.is_character = 0
-          AND ((op.show_name = 1 AND NOT EXISTS (SELECT 1 FROM moderation_holds oh WHERE oh.target_type = 'player' AND oh.target_id = op.id AND oh.resolved_at IS NULL))
+          AND ((op.show_name = 1 AND op.private_account = 0 AND NOT EXISTS (SELECT 1 FROM moderation_holds oh WHERE oh.target_type = 'player' AND oh.target_id = op.id AND oh.resolved_at IS NULL))
                OR op.id IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
                OR op.id IN (SELECT m.user_id FROM crew_members m JOIN crew_members me ON me.crew_id = m.crew_id WHERE me.user_id = ?1))
           AND k.owner_id NOT IN (${BLOCKED_WITH_ME}) AND ${notPrivate('k.owner_id')} AND ${commentOk('comment')}
@@ -277,7 +291,7 @@ function socialItems(raw: SocialRaw, playerId: string, selectedGym: string, name
 export async function inboxItems(db: D1Database, playerId: string, opts: InboxOptions): Promise<SourcedItem[]> {
   const { since, now, selectedGym, leagueGyms, limit } = opts;
 
-  const [lost, sets, league, sends, paid, up, units, socialData] = await Promise.all([
+  const [lost, sets, league, sends, paid, up, socialData] = await Promise.all([
     lostRows(db, playerId, since, limit),
     // New sets: only walls whose push time (newSetDue) has come. `since` is widened by a day because a set that
     // started just before it can fall due inside the window.
@@ -348,9 +362,11 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
       )
       .bind(playerId, DEFAULT_GYM, MORNING_MS, Math.max(since, now - 7 * DAY_MS), now)
       .all<UpRow>(),
-    opts.unitNames ?? allUnitNames(db),
     socialRaw(db, playerId, opts),
   ]);
+
+  // Only the walls and regions the rows above name, unless the caller loaded every name once (the push sweep).
+  const units = opts.unitNames ?? (await namesOfUnits(db, [...lost.results.map((r) => r.unit), ...paid.results.map((r) => r.wall_id)]));
 
   // Crewmates' sends and takes read their real name even when private; strangers read as in public.
   const names = await namesSeenBy(db, playerId, [

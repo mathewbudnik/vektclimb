@@ -313,6 +313,19 @@ describe('reactions', () => {
     expect(mine.feed.map((i) => i.targetId).sort()).toEqual(['as1', 'as2']);
   });
 
+  it("a crewmate's private day and a send still on hold stay out of the crew feed; the owner still sees their private day", async () => {
+    const { a, b } = await crewWithSend();
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, hold_until)
+      values ('as4', 'cl4', '${a.id}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${NOW - 2 * HOUR}, ${NOW - 2 * HOUR}, 'verified', 1, ${NOW + HOUR})`);
+    const feedOf = async (p: P) =>
+      (await json<{ feed: { targetId: string }[] }>(await call('GET', '/api/crews/mine', undefined, p.cookie))).feed.map((i) => i.targetId);
+    expect(await feedOf(b)).not.toContain('as4');
+    expect(await feedOf(a)).toContain('as1');
+    expect((await call('PUT', '/api/sessions/sst/2026-11-18/privacy', { private: true }, b.cookie)).status).toBe(200);
+    expect(await feedOf(a)).not.toContain('as1');
+    expect(await feedOf(b)).toContain('as1');
+  });
+
   it("can't react to your own ascent: 400", async () => {
     const { b } = await crewWithSend();
     const res = await react(b, 'as1');

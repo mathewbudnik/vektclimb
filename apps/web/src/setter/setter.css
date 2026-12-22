@@ -16,9 +16,9 @@
      (--select, styles/tokens.css). The main action is filled pink with aubergine words (--on-select); the accent as text on the
      page is the same pink (6.4:1 on #121214). No indigo or purple next to it. */
   --setter-accent: var(--select);
-  --setter-accent-press: #ff6fb5;
+  --setter-accent-press: var(--select-press);
   --setter-fill: var(--select);
-  --setter-fill-press: #ff6fb5;
+  --setter-fill-press: var(--select-press);
   --setter-rail: 240px;
 }
 
@@ -83,13 +83,13 @@
   from { transform: translate(var(--fx), var(--fy)); }
 }
 .vekt-flip {
-  animation: vekt-flip 500ms cubic-bezier(0.3, 1.25, 0.45, 1);
+  animation: vekt-flip var(--spring-ms) var(--spring);
 }
 @keyframes vekt-pop {
   from { transform: scale(0); }
 }
 .vekt-pop {
-  animation: vekt-pop 500ms cubic-bezier(0.3, 1.9, 0.45, 1);
+  animation: vekt-pop var(--spring-ms) var(--spring);
 }
 @media (prefers-reduced-motion: reduce) {
   .vekt-breathe,

@@ -3,7 +3,7 @@
 // the boulders placed in section 0 when the board gives it back.
 import { beforeEach, expect, it } from 'vitest';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 const DATE = '2026-11-18';
 const API = '/api/setter';
@@ -25,7 +25,7 @@ beforeEach(async () => {
   const green = await add('Green', '#22aa44');
   orange = await add('Orange', '#fd9827');
   // eight green V3 slots: two sections of four
-  const d = await (await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 8 } }] }] }, cookie)).json();
+  const d = await (await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: await dayRev(f, 'sst', DATE, cookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 8 } }] }] }, cookie)).json();
   setId = d.walls[0].set.id;
   slots = d.walls[0].set.climbs;
 });

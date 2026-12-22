@@ -191,15 +191,24 @@ export async function claimClimbBounties(db: D1Database, gymId: string, sends: C
   if (!sends.length) return paid;
   const gym = await db.prepare('SELECT timezone FROM gyms WHERE id = ?').bind(gymId).first<{ timezone: string }>();
   if (!gym) return paid;
-  for (const s of sends) {
-    const week = weekOf(s.effectiveAt, gym.timezone).start;
-    const b = await db
-      .prepare(
-        `SELECT id, sealed, reward_xp, share_xp FROM bounties
-         WHERE gym_id = ? AND kind = 'climb' AND climb_id = ? AND tier = ? AND week_start = ? AND void_at IS NULL LIMIT 1`,
-      )
-      .bind(gymId, s.climbId, s.tierAtSend, week)
-      .first<ClimbBountyRow>();
+  // Every send's bounty row, read in one query: the one for its climb, its tier at the send and its league week.
+  const weeks = sends.map((s) => weekOf(s.effectiveAt, gym.timezone).start);
+  const { results: rows } = await db
+    .prepare(
+      `SELECT id, climb_id, tier, week_start, sealed, reward_xp, share_xp FROM bounties
+       WHERE gym_id = ? AND kind = 'climb' AND void_at IS NULL
+         AND climb_id IN (SELECT value FROM json_each(?)) AND week_start IN (SELECT value FROM json_each(?))`,
+    )
+    .bind(gymId, JSON.stringify([...new Set(sends.map((s) => s.climbId))]), JSON.stringify([...new Set(weeks)]))
+    .all<ClimbBountyRow & { climb_id: string; tier: Tier; week_start: number }>();
+  const byKey = new Map<string, ClimbBountyRow>();
+  for (const r of rows) {
+    const key = `${r.climb_id}|${r.tier}|${r.week_start}`;
+    if (!byKey.has(key)) byKey.set(key, r);
+  }
+  for (const [i, s] of sends.entries()) {
+    const week = weeks[i]!;
+    const b = byKey.get(`${s.climbId}|${s.tierAtSend}|${week}`);
     if (!b) continue;
     const fullId = `bounty:${b.id}`;
     const [fulls, taken] = await Promise.all([

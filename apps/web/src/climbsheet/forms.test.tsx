@@ -7,7 +7,7 @@ const flags = vi.hoisted(() => ({ mapFirst: false }));
 vi.mock('../map/mapFirst', async (orig) => ({ ...(await orig<typeof import('../map/mapFirst')>()), mapFirstOn: () => flags.mapFirst }));
 
 const { BlockForm, ReportForm } = await import('./forms');
-const { SafetyBody } = await import('../feed/glass/SafetyPage');
+const { SafetyBody, safetyHead } = await import('../feed/glass/SafetyPage');
 const { ReportSheet } = await import('../safety/ReportSheet');
 const { BlockStep } = await import('../safety/PersonMenu');
 
@@ -43,7 +43,7 @@ describe('BlockForm', () => {
     const h = wrap(<BlockForm userId="u2" onBlocked={noop} onCancel={noop} />);
     expect(h).toContain('data-block-step');
     expect(h).toContain("They won't be able to see your posts or reach you. They won't be told.");
-    expect(h).toMatch(/data-control="block" aria-label="Block" class="vekt-glass [^"]*" style="color:var\(--red\)"/);
+    expect(h).toMatch(/data-control="block" aria-label="Block" class="vekt-glass [^"]*" style="color:var\(--ink-vermilion-text\)"/);
     expect(h).toContain('data-control="block-cancel"');
     expect(h).not.toContain('underline');
   });
@@ -55,6 +55,17 @@ describe('SafetyBody (the feed’s and projects’ safety page)', () => {
     expect(report).toMatch(/^<div data-safety-page="report"><div data-report-form="comment">/);
     const block = wrap(<SafetyBody safety={{ kind: 'player', id: 'u2', name: 'Sam', step: 'block' }} onStep={noop} onSent={noop} onBack={noop} />);
     expect(block).toMatch(/^<div data-safety-page="block"><div data-block-step/);
+  });
+
+  it('deleting your comment on a session asks first, as on a climb: the comment quoted, a red Delete and Keep (D16)', () => {
+    const safety = { kind: 'comment', id: 'k1', name: 'Sam', step: 'delete', body: 'Great send!', sessionId: 's1' } as const;
+    const h = wrap(<SafetyBody safety={safety} onStep={noop} onSent={noop} onBack={noop} />);
+    expect(h).toMatch(/^<div data-safety-page="delete"><div data-comment-confirm/);
+    expect(h).toContain("This can’t be undone.");
+    expect(h).toContain('>Great send!</p>');
+    expect(h).toMatch(/data-control="delete" [^>]*aria-label="Delete comment"[^>]*style="color:var\(--ink-vermilion-text\)"[^>]*>Delete</);
+    expect(h).toMatch(/data-control="keep" [^>]*aria-label="Keep comment"[^>]*>Keep</);
+    expect(safetyHead(safety)).toEqual({ title: 'Delete comment' });
   });
 });
 

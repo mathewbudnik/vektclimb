@@ -309,8 +309,12 @@ async function dropGym(page: Page) {
   await page.route('**/api/gyms/sst', (r) => r.abort('connectionrefused'));
 }
 
-/** Tell react-query the tab is back, so it refetches the stale gym query. */
-const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+/** Tell react-query the tab is back a minute later, so the gym query (60 s staleTime) is stale and refetches. */
+const comeBack = (page: Page) => page.evaluate(() => {
+  const real = Date.now.bind(Date);
+  Date.now = () => real() + 61_000;
+  window.dispatchEvent(new Event('visibilitychange'));
+});
 
 test('slow load shows the floor first and the still-loading line after 2 s', async ({ page }) => {
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }));
@@ -377,7 +381,7 @@ test('offline with a cached map shows the stale line and Try again restores', as
   const box = (await retry.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
   await expect(retry).toHaveCSS('border-top-width', '0px');
-  await expect(retry).toHaveCSS('text-decoration-line', 'underline');
+  await expect(retry).toHaveClass(/\bvekt-glass\b/); // the app's one Try again: a glass pill (D30)
   await page.unroute('**/api/gyms/sst');
   await serveGym(page);
   await retry.click();
@@ -651,7 +655,7 @@ const drawing = (page: Page) =>
   page.locator('[data-layer="base"] [data-walls] polygon').evaluateAll((els) => els.map((el) => el.getAttribute('points')));
 
 test('a two-finger twist writes the same drawing the keys do', async ({ browser }, info) => {
-  test.skip(info.project.name !== 'mobile', 'phone gesture');
+  test.skip(info.project.name.replace('old-', '') !== 'mobile', 'phone gesture');
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   await serveGym(page);
@@ -695,7 +699,7 @@ test('a two-finger twist writes the same drawing the keys do', async ({ browser 
 });
 
 test('a selected wall turns with the map: its lifted copy stays on the wall', async ({ page }, info) => {
-  test.skip(info.project.name === 'mobile', 'the phone sheet holds the map inert');
+  test.skip(info.project.name.replace('old-', '') === 'mobile', 'the phone sheet holds the map inert');
   await serveGym(page);
   await page.goto('/');
   await waitForMapReady(page);
@@ -757,7 +761,7 @@ test('a turned map still hovers, selects and lifts its walls', async ({ page }, 
   let p = null;
   for (const w of [wall, ...gym.walls]) if ((p = await wallHitPoint(page, w.id))) { wall = w; break; }
   expect(p, 'a reachable wall').not.toBeNull();
-  if (info.project.name === 'desktop') {
+  if (info.project.name.replace('old-', '') === 'desktop') {
     await page.mouse.move(p!.x, p!.y);
     await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
     await expect(page.locator(`[data-layer="base"] [data-zone-of="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
@@ -840,7 +844,7 @@ test('the sheet takes focus, gives it back to the wall, and holds the map inert 
   const sheet = page.getByRole('dialog', { name: pieceName('sst', wall.name) });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('heading', { name: pieceName('sst', wall.name) })).toBeFocused();
-  const phone = info.project.name === 'mobile';
+  const phone = info.project.name.replace('old-', '') === 'mobile';
   await expect(sheet).toHaveAttribute('aria-modal', phone ? 'true' : 'false');
   const region = page.locator('[data-map-region]');
   if (phone) await expect(region).toHaveAttribute('inert', '');
@@ -903,7 +907,7 @@ test('a wall without a zone renders and opens', async ({ page }) => {
 test("tapping a zone opens its wall's sheet", async ({ page }, info) => {
   // On a phone at whole-gym zoom the walls' 40 px tap area (owner 2026-12-11) covers these narrow floor zones: a tap
   // there lands on the wall, which opens the same sheet. Checked where the floor shows.
-  test.skip(info.project.name === 'mobile', 'floor zones sit under the wall tap area on a phone');
+  test.skip(info.project.name.replace('old-', '') === 'mobile', 'floor zones sit under the wall tap area on a phone');
   await serveGym(page);
   await page.goto('/');
   const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
@@ -945,7 +949,7 @@ test('hovering a wall highlights it and its zone, mutes the rest', async ({ page
 test('hovering a zone highlights its wall', async ({ page }, info) => {
   // On a phone at whole-gym zoom the walls' 40 px tap area (owner 2026-12-11) covers these narrow floor zones: a tap
   // there lands on the wall, which opens the same sheet. Checked where the floor shows.
-  test.skip(info.project.name === 'mobile', 'floor zones sit under the wall tap area on a phone');
+  test.skip(info.project.name.replace('old-', '') === 'mobile', 'floor zones sit under the wall tap area on a phone');
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
@@ -957,7 +961,7 @@ test('hovering a zone highlights its wall', async ({ page }, info) => {
 });
 
 test('no hover emphasis while a wall is selected: the other walls stay muted', async ({ page }, info) => {
-  test.skip(info.project.name === 'mobile', 'the phone sheet holds the map inert, so no other wall can be hovered');
+  test.skip(info.project.name.replace('old-', '') === 'mobile', 'the phone sheet holds the map inert, so no other wall can be hovered');
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
@@ -985,7 +989,7 @@ test('no hover emphasis while a wall is selected: the other walls stay muted', a
 test('a drag that starts on a zone pans and does not select', async ({ page }, info) => {
   // On a phone at whole-gym zoom the walls' 40 px tap area (owner 2026-12-11) covers these narrow floor zones: a tap
   // there lands on the wall, which opens the same sheet. Checked where the floor shows.
-  test.skip(info.project.name === 'mobile', 'floor zones sit under the wall tap area on a phone');
+  test.skip(info.project.name.replace('old-', '') === 'mobile', 'floor zones sit under the wall tap area on a phone');
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
@@ -1183,7 +1187,14 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
   await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
-  await page.waitForTimeout(400);
+  // Opening Zones on a phone slides the map up out of the sheet's way; the starting place is where that slide ends.
+  await expect
+    .poll(async () => {
+      const a = await shownAt(page);
+      await page.waitForTimeout(200);
+      return a === (await shownAt(page));
+    })
+    .toBe(true);
   const before = await stageView(page);
   const shownBefore = await shownAt(page);
   const outside = gym.walls.find((w) => w.regionId !== BIG)!;
@@ -1604,7 +1615,7 @@ test.describe('individual view', () => {
   });
 
   test('individual faces print the holder ink flat mid-turn, and the blend returns on release', async ({ page }, info) => {
-    test.skip(info.project.name !== 'mobile', 'the twist is a touch gesture');
+    test.skip(info.project.name.replace('old-', '') !== 'mobile', 'the twist is a touch gesture');
     await mockMap(page, blendLayers());
     await page.goto('/?view=individual');
     await waitForMapReady(page);
@@ -1742,7 +1753,7 @@ test.describe('individual view', () => {
   });
 
   test('TV stays crew', async ({ page }, info) => {
-    test.skip(info.project.name !== 'desktop', 'the TV page is built for 1920×1080');
+    test.skip(info.project.name.replace('old-', '') !== 'desktop', 'the TV page is built for 1920×1080');
     await page.addInitScript(() => localStorage.setItem('vekt:mapView', 'individual'));
     await mockMap(page, blendLayers());
     await page.route('**/api/gyms/sst/crews', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ crews: [] }) }));
@@ -1770,7 +1781,8 @@ test.describe('individual view', () => {
   });
 });
 
-test('the view switch is one 44 px segmented control', async ({ page }) => {
+// The app's one segmented control (design/Segmented): 44 px segments on a glass track with a 3 px inset, 50 px in all.
+test('the view switch is one segmented control, 44 px segments on a 50 px track', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await serveGym(page);
   await page.goto('/');
@@ -1778,7 +1790,7 @@ test('the view switch is one 44 px segmented control', async ({ page }) => {
   const group = page.getByRole('radiogroup', { name: 'Map view' });
   await expect(group).not.toHaveCSS('box-shadow', 'none'); // one outlined track, not separate pills
   const box = (await group.boundingBox())!;
-  expect(Math.abs(box.height - 44)).toBeLessThanOrEqual(1);
+  expect(Math.abs(box.height - 50)).toBeLessThanOrEqual(1);
   for (const r of await group.getByRole('radio').all()) {
     const b = (await r.boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(box.x);
@@ -1846,7 +1858,7 @@ test.describe('the HUD and the corner tools on a phone', () => {
     const fit = await status.evaluate((el) => ({ w: el.scrollWidth <= el.clientWidth, h: el.scrollHeight <= el.clientHeight }));
     expect(fit).toEqual({ w: true, h: true });
     const row = (await status.locator('..').boundingBox())!;
-    expect(row.height).toBeLessThanOrEqual(44.5);
+    expect(row.height).toBeLessThanOrEqual(50.5); // the switch's 50 px track sets the row
   });
 
   test('no north arrow; Fit turns the map back', async ({ page }) => {
@@ -1942,7 +1954,7 @@ test.describe('the HUD with the check-in caption showing', () => {
     const fit = await status.evaluate((el) => ({ w: el.scrollWidth <= el.clientWidth, h: el.scrollHeight <= el.clientHeight }));
     expect(fit).toEqual({ w: true, h: true });
     const row = (await status.locator('..').boundingBox())!;
-    expect(row.height).toBeLessThanOrEqual(44.5);
+    expect(row.height).toBeLessThanOrEqual(50.5); // the switch's 50 px track sets the row
   });
 });
 

@@ -4,7 +4,7 @@ import type { ResetWall } from '@vekt/shared';
 import { endSetAndBank } from '../src/sets/lifecycle';
 import { publishSet } from '../src/setter/publish';
 import { DAY, HOUR, addPlayer } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 let f: SetterFixture;
 let admin: string;
@@ -53,7 +53,7 @@ beforeEach(async () => {
 });
 
 const plan = async (walls: string[], count = 2, date = TODAY) =>
-  f.call('PUT', `/api/setter/gyms/sst/day/${date}`, { walls: walls.map((wallId) => ({ wallId, distribution: [{ colorId: purple, counts: { '5': count } }] })) }, admin);
+  f.call('PUT', `/api/setter/gyms/sst/day/${date}`, { rev: await dayRev(f, 'sst', date, admin), walls: walls.map((wallId) => ({ wallId, distribution: [{ colorId: purple, counts: { '5': count } }] })) }, admin);
 const pendingOf = (wall: string) => one<{ id: string } | undefined>("select id from setter_sets where wall_id = ? and status = 'pending'", wall)?.id;
 const list = async (cookie = admin) => (await (await f.call('GET', '/api/setter/gyms/sst/plans/reset', undefined, cookie)).json()).walls as ResetWall[];
 const told = (w: ResetWall) => ({ wallId: w.wallId, setId: w.setId, boulders: w.boulders, sections: w.sections, restoreId: w.restore?.setId ?? null });

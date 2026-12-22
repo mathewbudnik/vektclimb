@@ -62,6 +62,7 @@ async function postForm(path: string, fields: Record<string, string>): Promise<R
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(fields).toString(),
+    signal: AbortSignal.timeout(10_000),
   });
 }
 

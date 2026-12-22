@@ -28,6 +28,11 @@ describe('what the dock says', () => {
     expect(dockWords(send({ phase: 'saved', xp: 25, line: 'You hold Hummingbird · Sam needs 2 sends' }))).toMatchObject({ title: 'Sent V4 · +25 XP', sub: 'You hold Hummingbird' });
     expect(dockWords(send({ phase: 'saved', xp: 25 }))).toMatchObject({ title: 'Sent V4 · +25 XP', sub: 'Add details' });
     expect(dockWords(send({ phase: 'saved' })).sub).toBe('Add details');
+    // The map stays clear: a reason the send took no territory is one short line, not its full sentence (D27).
+    const unverified = 'Unverified location. Saved, but no territory: your phone didn’t confirm you’re at the gym. To take territory, allow location.';
+    expect(dockWords(send({ phase: 'saved', xp: 10, notice: unverified, short: 'No territory · location not confirmed' }))).toMatchObject({ title: 'Sent V4 · +10 XP', sub: 'No territory · location not confirmed' });
+    expect(dockWords(send({ phase: 'saved', line: 'You hold Hummingbird · Sam needs 2 sends', notice: 'Held for a day.', short: 'Territory in 24 h' })).sub).toBe('You hold Hummingbird · Territory in 24 h');
+    expect(dockWords(send({ phase: 'saved', notice: 'That day isn’t open' })).sub).toBe('That day isn’t open');
   });
 
   it('a waiting send says it is not synced yet; a failed one says what to do once', () => {

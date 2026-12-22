@@ -188,8 +188,9 @@ async function visibleEvents(db: D1Database, viewerId: string, c: FeedCtx, event
   const eventAuthors = [...new Set(events.map((e) => e.userId))];
   // A late-synced send's level can sit on a day before the window: read privacy from the earliest day any event sits on.
   const sinceDay = events.reduce((min, e) => (e.day !== null && e.day < min ? e.day : min), new Date(window.since - DAY_MS).toISOString().slice(0, 10));
-  const [{ people, hidden, gone }, priv] = await Promise.all([feedPeople(db, c, eventAuthors), privateSessions(db, eventAuthors, sinceDay)]);
+  const [{ people, hidden, closed, gone }, priv] = await Promise.all([feedPeople(db, c, eventAuthors), privateSessions(db, eventAuthors, sinceDay)]);
   for (const id of hidden) c.hidden.add(id);
+  for (const id of closed) c.closed.add(id);
   for (const id of gone) c.gone.add(id);
   for (const id of priv) c.private.add(id);
 

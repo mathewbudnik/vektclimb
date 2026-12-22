@@ -37,6 +37,7 @@ import {
 import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { refuseIfSuspended, requirePlayer } from '../auth';
+import { accountOpenSql } from '../feed/audience';
 import type { Env } from '../index';
 import { isClean, mixesScripts } from '../moderation';
 import { HIDDEN_NAME, namesSeenBy } from '../names';
@@ -149,8 +150,9 @@ const toOpen = (r: ListRow, viewerId: string, staff: boolean): OpenList => ({
 /**
  * The list when the viewer may read it, else null for every refusal. The list exists and is not deleted; its wall is not retired, and
  * is published unless the viewer is staff there. A gym list then opens for anyone. A personal list opens for its owner always, and for
- * anyone else only while it is public, its owner is not deleted, a character or suspended, nothing blocks either way, no moderation
- * hold is open on it and the viewer has not reported it. (?1 list, ?2 viewer, ?3 staff, ?4 now.) One statement, given whether the
+ * anyone else only while it is public, its owner is not deleted, a character or suspended, nor a private account the viewer is not
+ * in a crew with and did not follow before, nothing blocks either way, no moderation hold is open on it and the viewer has not
+ * reported it. (?1 list, ?2 viewer, ?3 staff, ?4 now.) One statement, given whether the
  * viewer is the gym's staff; `openSprayList` reads that first.
  */
 export async function readOpenList(db: D1Database, viewerId: string, listId: string, staff: boolean, now: number): Promise<OpenList | null> {
@@ -160,7 +162,7 @@ export async function readOpenList(db: D1Database, viewerId: string, listId: str
        WHERE l.id = ?1 AND l.deleted_at IS NULL AND w.status != 'retired' AND (w.status = 'published' OR ?3 = 1)
          AND (l.kind != 'personal' OR l.owner_id = ?2 OR (
            l.is_public = 1
-           AND EXISTS (SELECT 1 FROM players o WHERE o.id = l.owner_id AND o.deleted_at IS NULL AND o.is_character = 0 AND (o.suspended_until IS NULL OR o.suspended_until <= ?4))
+           AND EXISTS (SELECT 1 FROM players o WHERE o.id = l.owner_id AND o.deleted_at IS NULL AND o.is_character = 0 AND (o.suspended_until IS NULL OR o.suspended_until <= ?4) AND ${accountOpenSql('o', '?2')})
            AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?2 AND b.blocked_id = l.owner_id) OR (b.blocker_id = l.owner_id AND b.blocked_id = ?2))
            AND NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'spray_list' AND h.target_id = l.id AND h.resolved_at IS NULL)
            AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ?2 AND r.target_type = 'spray_list' AND r.target_id = l.id)))`,
@@ -820,7 +822,7 @@ sprayListRoutes.get('/walls/:id/saved', async (c) => {
       .prepare(
         `SELECT ${ITEM_COLUMNS}, b.created_at AS added_at
          FROM spray_bookmarks b JOIN spray_problems k ON k.id = b.problem_id JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
-         WHERE b.user_id = ?2 AND k.wall_id = ?1 AND ${VISIBLE('?2', '?3')} ORDER BY b.created_at DESC, b.problem_id DESC LIMIT ${SPRAY_LIST_ITEMS_MAX}`,
+         WHERE b.user_id = ?2 AND k.wall_id = ?1 AND ${VISIBLE('?2', '?3')} ORDER BY b.created_at DESC, b.rowid DESC LIMIT ${SPRAY_LIST_ITEMS_MAX}`,
       )
       .bind(...binds),
     db.prepare(SAVED_TALLY).bind(...binds),

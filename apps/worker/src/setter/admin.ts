@@ -25,11 +25,13 @@ import {
   type GymSlug,
   type WallLabels,
 } from '@vekt/shared';
+import { ownerEmails } from '../auth';
 import type { Env } from '../index';
 import { validFloorLines } from '../db/snapshot';
 import { endSetAndBank } from '../sets/lifecycle';
 import { body, fail, gymOf, requireStaff, type C, type GymRef } from './access';
 import { DEFAULT_STRETCH } from './due';
+import { dropOrphanedMedia } from './media';
 import { requireVektRun } from './sets';
 import { listStaff, staffName } from './staff';
 import { wallOf } from './wall';
@@ -411,24 +413,28 @@ adminRoutes.put('/walls/:id/line', async (c) => {
 
 // ---- gym settings ----
 
-async function readSettings(db: D1Database, gymId: string): Promise<AdminGymSettings> {
+async function readSettings(db: D1Database, gymId: string, owner: boolean): Promise<AdminGymSettings> {
   const r = await db
     .prepare('SELECT g.name, g.timezone, sg.address, sg.stale_weeks FROM gyms g LEFT JOIN setter_gyms sg ON sg.gym_id = g.id WHERE g.id = ?')
     .bind(gymId)
     .first<{ name: string; timezone: string; address: string | null; stale_weeks: number | null }>();
-  return { name: r!.name, timezone: r!.timezone, address: r!.address, staleWeeks: r!.stale_weeks ?? 8 };
+  return { name: r!.name, timezone: r!.timezone, address: r!.address, staleWeeks: r!.stale_weeks ?? 8, owner };
 }
 
 adminRoutes.get('/gyms/:slug/admin/settings', async (c) => {
   c.header('Cache-Control', 'private, no-store');
-  const { gym } = await adminOfGym(c);
-  return c.json(await readSettings(c.env.DB, gym.id));
+  const { gym, me } = await adminOfGym(c);
+  return c.json(await readSettings(c.env.DB, gym.id, ownerEmails(c.env).has(me.email)));
 });
 
 adminRoutes.put('/gyms/:slug/admin/settings', async (c) => {
-  const { gym } = await adminOfGym(c);
+  const { gym, me } = await adminOfGym(c);
   const s = await body(c, AdminGymSettingsSchema);
   const db = c.env.DB;
+  const owner = ownerEmails(c.env).has(me.email);
+  // The name and the time zone (which moves every climber's day and week) are the owner's; address and rotation a head setter's.
+  const now = await readSettings(db, gym.id, owner);
+  if (!owner && (s.name !== now.name || s.timezone !== now.timezone)) return fail(c, 403, 'owner_only');
   await db.batch([
     db.prepare('UPDATE gyms SET name = ?, timezone = ? WHERE id = ?').bind(s.name, s.timezone, gym.id),
     db
@@ -438,7 +444,7 @@ adminRoutes.put('/gyms/:slug/admin/settings', async (c) => {
       )
       .bind(gym.id, s.address || null, s.staleWeeks),
   ]);
-  return c.json(await readSettings(db, gym.id));
+  return c.json(await readSettings(db, gym.id, owner));
 });
 
 // ---- deleting a set ----
@@ -471,6 +477,7 @@ adminRoutes.post('/sets/:id/delete', async (c) => {
       db.prepare("DELETE FROM setter_sets WHERE id = ? AND status = 'pending' AND NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ?)").bind(set.id, set.id),
     ]);
     if (res[2]!.meta.changes === 0) return fail(c, 409, 'changed'); // taken or published since the read
+    await dropOrphanedMedia(c.env, set.gym_id, at);
     return c.json({ ok: true });
   }
 

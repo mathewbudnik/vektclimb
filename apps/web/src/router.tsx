@@ -1,16 +1,18 @@
-import { Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect, useParams, useRouterState } from '@tanstack/react-router';
+import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { Suspense, lazy, memo, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
 import { SPRAY_LIST_PARAM_MAX, type FeedView } from '@vekt/shared';
+import { ConfirmHost } from './design/confirm';
 import { DitherDefs } from './design/Dither';
 import { whenIdle } from './design/idle';
 import { GymFirstRun } from './gym/GymFirstRun';
 import { readGym, readWelcomed } from './gym/storage';
 import { GymProvider } from './gym/GymContext';
+import { ErrorPage } from './missing/ErrorPage';
 import { NotFoundPage } from './missing/NotFoundPage';
+import { pageTitle } from './pageTitle';
 import { prefetchProfileIfSignedIn } from './profile/useProfile';
-import { TabBar } from './design/TabBar';
 import { CheckInProvider } from './log/CheckInStatus';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import { homeSearch } from './map/wallParam';
@@ -20,9 +22,10 @@ import { parseShow, type GymShow } from './spray/gymPages';
 import { SprayWallLoading } from './spray/SprayWallLoading';
 import { mapFirstOn } from './map/mapFirst';
 import { PARKED } from './parked';
-import { preloadSheets } from './mapfirst/registry';
+import { preloadSheets, preloadSignedInSheets } from './mapfirst/registry';
 import { sheetOf } from './mapfirst/routes';
 import { useMe } from './session';
+import { SignOutText } from './settings/signOut';
 import { isSetterPath, setterRoutes } from './setter/routes';
 
 // The map is the landing screen and ships in the main chunk; every other screen is its own chunk.
@@ -52,6 +55,12 @@ const SprayWallSavedScreen = lazyRouteComponent(() => import('./spray/SprayListP
 const SprayGymClimbsScreen = lazyRouteComponent(() => import('./spray/SprayGymPages'), 'GymClimbsScreen');
 const SprayGymListsScreen = lazyRouteComponent(() => import('./spray/SprayGymPages'), 'GymListsScreen');
 const SprayLeaderboardScreen = lazyRouteComponent(() => import('./spray/SprayGymPages'), 'GymLeaderboardScreen');
+// Map-first opens these paths as sheets over the map (mapfirst/routes.ts) and never draws their old page, so the route
+// holds none: a lazy page there is still fetched on each visit and intent preload. Read once at load; off, as before.
+const NoPage = () => null;
+// The old shell's tab bar (`?mapfirst=0`) in its own chunk: map-first has none, so it never downloads it.
+const TabBar = lazy(() => import('./design/TabBar').then((m) => ({ default: m.TabBar })));
+const sheetPage = <C,>(page: C) => (mapFirstOn() ? NoPage : page);
 const ListsLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading your lists</p>;
 const ListLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading the list</p>;
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
@@ -65,11 +74,8 @@ const PrivacyScreen = lazyRouteComponent(() => import('./legal/Legal'), 'Privacy
 const TermsScreen = lazyRouteComponent(() => import('./legal/Legal'), 'TermsScreen');
 const AgreeScreen = lazyRouteComponent(() => import('./legal/Legal'), 'AgreeScreen');
 
-const LazyMasteryProtoScreen = lazy(() => import('./screens/MasteryProto').then((m) => ({ default: m.MasteryProtoScreen })));
-
-// Lab prototypes: throwaway full-screen experiments, outside the app's shell.
-const WorldLabScreen = lazyRouteComponent(() => import('./lab/world/World'), 'WorldScreen');
-const HalftoneMapLabScreen = lazyRouteComponent(() => import('./lab/halftone-map/HalftoneMap'), 'HalftoneMapScreen');
+// Dev only, like their routes: the import sits behind the same check, so a live build drops the prototype's chunk.
+const LazyMasteryProtoScreen = import.meta.env.DEV ? lazy(() => import('./screens/MasteryProto').then((m) => ({ default: m.MasteryProtoScreen }))) : () => null;
 
 // Dev-only previews: /lab/preview/<name> renders the default export of lab/preview/<name>.tsx (stills for screenshots).
 const PREVIEWS: Record<string, () => Promise<{ default: ComponentType }>> = import.meta.env.DEV ? import.meta.glob<{ default: ComponentType }>('./lab/preview/*.tsx') : {};
@@ -91,7 +97,7 @@ function LabPreviewRoute() {
   );
 }
 
-const LazyDnaSpikeScreen = lazy(() => import('./screens/DnaSpike').then((m) => ({ default: m.DnaSpikeScreen })));
+const LazyDnaSpikeScreen = import.meta.env.DEV ? lazy(() => import('./screens/DnaSpike').then((m) => ({ default: m.DnaSpikeScreen }))) : () => null;
 
 function DnaSpikeRoute() {
   return (
@@ -124,15 +130,44 @@ function WelcomeGate({ pathname }: { pathname: string }) {
   return <Navigate to="/welcome" replace />;
 }
 
-/** The owner removed this player's name: every screen goes to the profile step until they pick a new one. */
+/** The owner removed this player's name: every screen goes to the profile step until they pick a new one. Deleting the account is never held up. */
 function NameResetGate({ pathname }: { pathname: string }) {
   const me = useMe();
-  if (!me.data?.nameReset || me.data.deletedAt != null || pathname === '/onboarding') return null;
+  if (!me.data?.nameReset || me.data.deletedAt != null || pathname === '/onboarding' || pathname === '/settings/delete') return null;
   return <Navigate to="/onboarding" replace />;
 }
 
-/** Paths a player who hasn't agreed to the current terms can still open (or that another gate owns). */
-const TERMS_FREE = new Set(['/agree', '/privacy', '/terms', '/onboarding', '/restore']);
+/** Paths a player who hasn't agreed to the current terms can still open (or that another gate owns). Deleting the account is one. */
+const TERMS_FREE = new Set(['/agree', '/privacy', '/terms', '/onboarding', '/restore', '/settings/delete']);
+
+/**
+ * The new-terms page with its two ways out under it: a quiet Sign out and Delete account (App Store rule: nobody is
+ * trapped). Shown only to a player the terms gate is holding. Signing out from here lands on the map, signed out.
+ */
+function AgreePage() {
+  const me = useMe();
+  const d = me.data;
+  const held = Boolean(d && d.profileComplete && !d.termsAccepted && d.deletedAt == null && !d.nameReset);
+  const wasHeld = useRef(false);
+  if (held) wasHeld.current = true;
+  // Signed out from here: straight to the map, not through the new-terms page's own sign-in redirect.
+  if (wasHeld.current && me.isSuccess && d === null) return <Navigate to="/" replace />;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-bg">
+      <Suspense fallback={null}>
+        <AgreeScreen />
+      </Suspense>
+      {held && (
+        <div className="flex items-center justify-center gap-2 pb-[max(env(safe-area-inset-bottom),12px)]">
+          <SignOutText />
+          <Link to="/settings/delete" data-delete-account className="vekt-press flex min-h-11 items-center px-4 text-[15px] font-semibold text-white/70 no-underline">
+            Delete account
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** A player who hasn't agreed to the current terms and privacy policy goes to /agree first. */
 function TermsGate({ pathname }: { pathname: string }) {
@@ -162,6 +197,7 @@ function ProfilePrefetch() {
     return whenIdle(() => {
       prefetched.current = true;
       prefetchProfileIfSignedIn(qc, me.data);
+      if (mapFirstOn()) preloadSignedInSheets();
     });
   }, [signedIn, qc]);
   return null;
@@ -178,6 +214,10 @@ function Shell() {
   // than through the outlet, so the map and its camera stay put while sheets open and close. Providers and gates stay.
   const mapFirst = mapFirstOn();
   const onMap = mapFirst && (pathname === '/' || sheetOf(pathname) !== null);
+  // Each address names its browser tab (pageTitle.ts), the TV and setter pages too.
+  useEffect(() => {
+    document.title = pageTitle(pathname);
+  }, [pathname]);
   // Hooks sit above the TV early return, so the TV check reads the path at mount: a wall display never preloads.
   useEffect(() => {
     const { pathname: atMount } = window.location;
@@ -191,6 +231,7 @@ function Shell() {
       <MotionConfig reducedMotion="user">
         <DitherDefs />
         <Outlet />
+        <ConfirmHost />
       </MotionConfig>
     );
   }
@@ -206,6 +247,7 @@ function Shell() {
         <WelcomeGate pathname={pathname} />
         <GymFirstRun />
         <ProfilePrefetch />
+        <ConfirmHost />
         {/* Phones: the tab bar floats over the screen (styles/tokens.css, .vekt-shell). From `lg` it is the left rail. */}
         {mapFirst ? (
           <div className="relative grid h-dvh grid-rows-[minmax(0,1fr)]">
@@ -218,7 +260,9 @@ function Shell() {
           </main>
           <div className="vekt-shell-tabs lg:relative lg:order-1">
             <QueueBanner />
-            <TabBar />
+            <Suspense fallback={null}>
+              <TabBar />
+            </Suspense>
           </div>
         </div>
         )}
@@ -299,19 +343,19 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/session/$id',
-    component: SessionScreen,
+    component: sheetPage(SessionScreen),
     validateSearch: (search: Record<string, unknown>): { comment?: true } =>
       search.comment === true || search.comment === 1 || search.comment === '1' || search.comment === 'true' ? { comment: true } : {},
   }),
   // One climber's page, opened from a name in the feed.
-  createRoute({ getParentRoute: () => rootRoute, path: '/climber/$id', component: ClimberScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/climber/$id', component: sheetPage(ClimberScreen) }),
   // One climb's page, opened from the wall sheet's rows.
-  createRoute({ getParentRoute: () => rootRoute, path: '/climb/$id', component: ClimbScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/inbox', component: InboxScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: ProjectsScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/lists', component: ListsScreen, pendingComponent: ListsLoading, pendingMs: 0 }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/lists/$id', component: ListPage, pendingComponent: ListLoading, pendingMs: 0 }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/gym/$slug', component: GymPageScreen, pendingComponent: GymPageLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/climb/$id', component: sheetPage(ClimbScreen) }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/inbox', component: sheetPage(InboxScreen) }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: sheetPage(ProjectsScreen) }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lists', component: sheetPage(ListsScreen), pendingComponent: ListsLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lists/$id', component: sheetPage(ListPage), pendingComponent: ListLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/gym/$slug', component: sheetPage(GymPageScreen), pendingComponent: GymPageLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId', component: SprayWallScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/holds', component: HoldEditorScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/new', component: ProblemNewScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
@@ -342,14 +386,19 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/gym/$slug/lists', component: SprayGymListsScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/gym/$slug/leaderboard', component: SprayLeaderboardScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: DeleteAccountScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: sheetPage(SettingsScreen) }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: sheetPage(DeleteAccountScreen) }),
   createRoute({ getParentRoute: () => rootRoute, path: '/restore', component: RestoreScreen }),
   // Dev-only prototype gate; not shipped in production builds.
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/mastery-proto', component: MasteryProtoRoute })] : []),
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/dna-spike', component: DnaSpikeRoute })] : []),
-  createRoute({ getParentRoute: () => rootRoute, path: '/lab/world', component: WorldLabScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/lab/halftone-map', component: HalftoneMapLabScreen }),
+  // Lab prototypes: throwaway full-screen experiments, outside the app's shell. Dev only, imports included.
+  ...(import.meta.env.DEV
+    ? [
+        createRoute({ getParentRoute: () => rootRoute, path: '/lab/world', component: lazyRouteComponent(() => import('./lab/world/World'), 'WorldScreen') }),
+        createRoute({ getParentRoute: () => rootRoute, path: '/lab/halftone-map', component: lazyRouteComponent(() => import('./lab/halftone-map/HalftoneMap'), 'HalftoneMapScreen') }),
+      ]
+    : []),
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/lab/preview/$name', component: LabPreviewRoute })] : []),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/welcome', component: WelcomeScreen }),
@@ -358,11 +407,11 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/admin/reports', component: AdminReportsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/privacy', component: PrivacyScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/terms', component: TermsScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/agree', component: AgreeScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/agree', component: AgreePage }),
   ...setterRoutes(rootRoute),
 ]);
 
-export const router = createRouter({ routeTree, defaultPreload: 'intent' });
+export const router = createRouter({ routeTree, defaultPreload: 'intent', defaultErrorComponent: ErrorPage });
 
 declare module '@tanstack/react-router' {
   interface Register {

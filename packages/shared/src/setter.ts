@@ -198,8 +198,9 @@ export const NewSetSchema = z.object({
 export const NewClimbSchema = z.object({ setId: z.string(), colorId: z.string().nullable(), grade: Grade });
 
 /**
- * POST /sets/:id/publish: with `finishedOnly`, slots below status 5 are left off the map and removed from the set; with
- * `allFinished`, a set with any climb below status 5 is refused (409 not_ready) and nothing is written. Not both.
+ * POST /sets/:id/publish: with `allFinished`, a set with any climb below status 5 is refused (409 not_ready) and nothing
+ * is written. A set goes up whole (D11): `finishedOnly` stays in the schema only so an older app that sends it is answered
+ * 400 whole_sets_only, with nothing changed.
  */
 export const PublishSchema = z.object({ finishedOnly: z.boolean().optional(), allFinished: z.boolean().optional() });
 
@@ -267,7 +268,7 @@ export const WarningSchema = z.object({
 
 export const DayPlanSchema = z.object({
   walls: z.array(z.object({ wallId: z.string(), distribution: DistributionSchema })).max(40),
-  rev: z.string().optional(), // the day's rev the plan was made from; a different current rev answers 409 stale
+  rev: z.string(), // the day's rev the plan was made from; a different current rev answers 409 stale (a save without one is refused)
 });
 export type DayPlan = z.infer<typeof DayPlanSchema>;
 

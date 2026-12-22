@@ -11,7 +11,6 @@ import {
   SLAB_SPECIALIST,
   buildHelixMastery,
 } from './fixtures';
-import { helixFromProfile } from './fromProfile';
 import { buildChamferedRibbonData, edgeArcPoints, frontFacingRung, nodePosition, rungY, yawToFaceNode } from './geometry';
 import {
   GRADE_FROM,
@@ -212,28 +211,6 @@ describe('mastery helix model', () => {
         if (togo <= SENDS_PER_LEVEL) expect(filled + togo).toBe(SENDS_PER_LEVEL);
       }
     }
-  });
-
-  it('lights only styles that map to a real server bucket and leaves the rest locked', () => {
-    const profile = { level: 3, xp: 120, styles: { SLAB: 12, CRIMP: 0, OVERHANG: 31, COMPRESSION: 0, DYNAMIC: 0 } };
-    const m = helixFromProfile(profile);
-    const active = m.nodes.filter((n) => nodeState(n) !== 'locked').map((n) => n.id).sort();
-    expect(active).toEqual(['terrain-overhang', 'terrain-slab']);
-    expect(m.nodes.find((n) => n.id === 'terrain-slab')!.sends).toBe(12);
-    expect(m.nodes.find((n) => n.id === 'terrain-overhang')!.sends).toBe(31);
-    expect(nodeLevel(m.nodes.find((n) => n.id === 'terrain-overhang')!)).toBe(6);
-    expect(m.nodes.filter((n) => n.sends > 0)).toHaveLength(2);
-    expect(helixFromProfile({ level: 1, xp: 0, styles: { SLAB: 0, CRIMP: 0, OVERHANG: 0, COMPRESSION: 0, DYNAMIC: 0 } })).toBe(OPEN_MASTERY);
-  });
-
-  it('styleSends lights any node and wins over the buckets; absent styleSends falls back', () => {
-    const styles = { SLAB: 12, CRIMP: 0, OVERHANG: 0, COMPRESSION: 0, DYNAMIC: 0 };
-    const m = helixFromProfile({ level: 2, xp: 50, styles, styleSends: { 'holds-jug': 7, 'movement-flagging': 1 } });
-    const active = m.nodes.filter((n) => nodeState(n) !== 'locked').map((n) => n.id).sort();
-    expect(active).toEqual(['holds-jug', 'movement-flagging']);
-    expect(m.nodes.find((n) => n.id === 'holds-jug')!.sends).toBe(7);
-    const fb = helixFromProfile({ level: 2, xp: 50, styles });
-    expect(fb.nodes.filter((n) => n.sends > 0).map((n) => n.id)).toEqual(['terrain-slab']);
   });
 
   it('provides V0–V10+ pyramids and skill ranks', () => {

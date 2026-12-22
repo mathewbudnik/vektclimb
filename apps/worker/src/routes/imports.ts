@@ -1,6 +1,6 @@
 // K24: import a past logbook from a CSV. Imported climbs live in `imported_sends`, never in `ascents`:
 // only the player's own pyramid and sessions list read them (see routes/progress.ts and routes/sessions.ts).
-//   POST /api/me/imports/preview  what a file would do; writes nothing
+//   POST /api/me/imports/preview  what a file would do; writes nothing but its hourly count
 //   POST /api/me/imports          commit it, all rows or none, in one db.batch
 //   GET  /api/me/imports          imports that haven't been removed
 //   DELETE /api/me/imports/:id    remove one import's climbs
@@ -10,6 +10,7 @@ import {
 } from '@vekt/shared';
 import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { takeAct } from '../act';
 import { refuseIfSuspended, requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { gymNoonMs, localDay } from '../visits';
@@ -163,6 +164,7 @@ importRoutes.post('/preview', async (c) => {
   const player = await requirePlayer(c);
   await refuseIfSuspended(c, player.id);
   const db = c.env.DB;
+  if (!(await takeAct(db, player.id, 'import_preview', Date.now()))) return c.json({ error: 'rate_limited' }, 429);
   const { rows, errors, tz } = await readFile(c, db, Date.now());
   const keys = await keyed(rows, tz, Date.now());
   const have = await alreadyHave(db, player.id, keys.map((k) => k.key));

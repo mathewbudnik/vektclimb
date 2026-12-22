@@ -74,6 +74,23 @@ describe('POST /api/auth/dev', () => {
     expect(res.headers.getSetCookie().join(';')).toContain('session_token');
   });
 
+  it('is 404 in development when AUTH_URL names a live host, and on with a local one', async () => {
+    const dev = { ...env, ENVIRONMENT: 'development' };
+    const live = await post('/api/auth/dev', { email: 'owner@example.com' }, {}, { ...dev, AUTH_URL: 'https://vektclimb.com' });
+    expect(live.status).toBe(404);
+    expect(live.headers.getSetCookie()).toEqual([]);
+    expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test' }, {}, { ...dev, AUTH_URL: 'http://localhost:5173' })).status).toBe(200);
+    expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test' }, {}, { ...dev, AUTH_URL: 'http://127.0.0.1:8787' })).status).toBe(200);
+    expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test' }, {}, { ...dev, AUTH_URL: 'http://loop.localhost:5190' })).status).toBe(200);
+  });
+
+  it('a mistyped ENVIRONMENT turns the preview login and the console code off', async () => {
+    const typo = { ...env, ENVIRONMENT: 'prodution', EMAIL: undefined };
+    expect((await post('/api/auth/preview', { key: KEY, name: 'Test Climber' }, {}, typo)).status).toBe(404);
+    const res = await app.request(`${ORIGIN}/api/auth/providers`, {}, typo);
+    expect(await res.json()).toMatchObject({ preview: false, emailOtp: false, devSignIn: false });
+  });
+
   describe('on staging', () => {
     const PASS = 'p'.repeat(24);
     const staging = () => ({ ...env, ENVIRONMENT: 'staging', STAGING_PASSCODE: PASS });
@@ -91,6 +108,24 @@ describe('POST /api/auth/dev', () => {
         expect(await res.json()).toEqual({ error: 'wrong_passcode', field: 'passcode' });
         expect(res.headers.getSetCookie()).toEqual([]);
       }
+    });
+
+    it('stops guessing the passcode after 10 tries from one address, even a right one', async () => {
+      const ip = { 'cf-connecting-ip': '10.77.0.1' };
+      for (let i = 0; i < 10; i++) expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: 'q'.repeat(24) }, ip, staging())).status).toBe(403);
+      const res = await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: PASS }, ip, staging());
+      expect(res.status).toBe(429);
+      expect(await res.json()).toEqual({ error: 'rate_limited' });
+      expect(res.headers.getSetCookie()).toEqual([]);
+      // Another address is not held up.
+      expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: PASS }, { 'cf-connecting-ip': '10.77.0.2' }, staging())).status).toBe(200);
+    });
+
+    it('right passcodes do not use up the tries: a run signing many test accounts in from one address keeps going', async () => {
+      const ip = { 'cf-connecting-ip': '10.77.0.3' };
+      for (let i = 0; i < 15; i++) expect((await post('/api/auth/dev', { email: `t${i}@vekt.test`, passcode: PASS }, ip, staging())).status).toBe(200);
+      for (let i = 0; i < 10; i++) expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: 'q'.repeat(24) }, ip, staging())).status).toBe(403);
+      expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: PASS }, ip, staging())).status).toBe(429);
     });
 
     it('rejects any email outside @vekt.test, even with the passcode', async () => {

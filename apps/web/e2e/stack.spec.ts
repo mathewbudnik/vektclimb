@@ -308,7 +308,7 @@ test('the week result says what holding paid, in rows under the rank and XP stat
     await expect(cta).toBeInViewport();
     await expect(cta).toHaveClass(/vekt-cta/);
     await page.waitForTimeout(600);
-    await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/week-result-up-${scheme}-${info.project.name}.png` });
+    if (process.env.SHOTS) await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/week-result-up-${scheme}-${info.project.name}.png` });
   }
   expect(errors).toEqual([]);
 });
@@ -320,15 +320,15 @@ test('the week result stays quiet for a drop and fits a small phone', async ({ p
   await expect(dialog.getByRole('heading')).toHaveText('You dropped to Gold');
   await expect(dialog.locator('[data-week-rays]')).toHaveCount(0);
   await page.waitForTimeout(600);
-  await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/week-result-down-${info.project.name}.png` });
-  if (info.project.name !== 'mobile') return;
+  if (process.env.SHOTS) await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/week-result-down-${info.project.name}.png` });
+  if (info.project.name.replace('old-', '') !== 'mobile') return;
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/stack');
   await expect(dialog.getByRole('button', { name: 'Continue' })).toBeInViewport();
   await expect(dialog.locator('[data-week-held]')).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.waitForTimeout(600);
-  await page.screenshot({ path: 'docs/screenshots/step5-2026-12-04/week-result-down-320.png' });
+  if (process.env.SHOTS) await page.screenshot({ path: 'docs/screenshots/step5-2026-12-04/week-result-down-320.png' });
 });
 
 test('the week result says stayed and dropped', async ({ page }) => {

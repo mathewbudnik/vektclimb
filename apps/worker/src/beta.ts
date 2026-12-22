@@ -12,7 +12,8 @@ const enc = new TextEncoder();
 const hmacKey = (env: Env) =>
   crypto.subtle.importKey('raw', enc.encode(`beta-clip:${env.BETTER_AUTH_SECRET}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 
-const signed = (clipId: string, kind: MediaKind, exp: string) => enc.encode(`${clipId}.${kind}.${exp}`);
+// A review link (the clip's owner, or the moderator) is signed apart, so it alone keeps playing while the clip is held.
+const signed = (clipId: string, kind: MediaKind, exp: string, review: boolean) => enc.encode(`${clipId}.${kind}${review ? '.review' : ''}.${exp}`);
 
 const toBase64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
@@ -28,21 +29,21 @@ const fromBase64url = (s: string): Uint8Array | null => {
 const EXP_BUCKET_S = 600;
 
 /**
- * The query string `exp=…&sig=…` for one clip's video or poster, good for MEDIA_TTL_S to MEDIA_TTL_S + 10 min from `now` (ms).
+ * The query string `exp=…&sig=…` (plus `&review=1` for a review link) for one clip's video or poster, good for MEDIA_TTL_S to MEDIA_TTL_S + 10 min from `now` (ms).
  * `exp` is rounded up to a 10-minute bucket so the url stays the same across list refetches (playback and the browser cache keep working).
  */
-export async function signMedia(env: Env, clipId: string, kind: MediaKind, now: number): Promise<string> {
+export async function signMedia(env: Env, clipId: string, kind: MediaKind, now: number, review = false): Promise<string> {
   const exp = String(Math.ceil((Math.floor(now / 1000) + MEDIA_TTL_S) / EXP_BUCKET_S) * EXP_BUCKET_S);
-  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), signed(clipId, kind, exp)));
-  return `exp=${exp}&sig=${toBase64url(sig)}`;
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), signed(clipId, kind, exp, review)));
+  return `exp=${exp}&sig=${toBase64url(sig)}${review ? '&review=1' : ''}`;
 }
 
 /** True when `sig` signs this clip and kind with an `exp` still in the future. The compare is crypto.subtle.verify, so constant time. */
-export async function verifyMedia(env: Env, clipId: string, kind: MediaKind, exp: string | null, sig: string | null, now: number): Promise<boolean> {
+export async function verifyMedia(env: Env, clipId: string, kind: MediaKind, exp: string | null, sig: string | null, now: number, review = false): Promise<boolean> {
   if (!exp || !sig || !/^\d{1,12}$/.test(exp) || Number(exp) * 1000 <= now) return false;
   const sigBytes = fromBase64url(sig);
   if (!sigBytes) return false;
-  return crypto.subtle.verify('HMAC', await hmacKey(env), sigBytes, signed(clipId, kind, exp));
+  return crypto.subtle.verify('HMAC', await hmacKey(env), sigBytes, signed(clipId, kind, exp, review));
 }
 
 /**

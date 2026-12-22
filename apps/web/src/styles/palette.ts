@@ -10,11 +10,9 @@ export const PALETTE: Record<ThemeName, Palette> = {
 
 type AccentInks = { /** Fill under text (buttons, your avatar). */ fill: string; /** Text on the fill. */ onFill: string; /** Borders, rings, dots, toggles. */ mark: string; bar: string; /** The accent as text on the page. */ text: string; /** Share of the fill in the "yours" tint. */ tint: number };
 
-/** The accent themes as opaque hex, for contrast tests. Mirrors the `[data-accent]` blocks in tokens.css. */
-export const ACCENT_INKS: Record<'indigo' | 'momentum' | 'momentum-soft', Record<ThemeName, AccentInks>> = {
+/** The accent (pink; the token keeps the name indigo) as opaque hex, for contrast tests. Mirrors `:root` in tokens.css. */
+export const ACCENT_INKS: Record<'indigo', Record<ThemeName, AccentInks>> = {
   indigo: { dark: { fill: '#FF4FA3', onFill: '#1A0B3D', mark: '#FF4FA3', bar: '#FF4FA3', text: '#FF6FB5', tint: 0.16 } },
-  momentum: { dark: { fill: '#EAA540', onFill: '#1A1A1A', mark: '#B87514', bar: '#EAA540', text: '#F0B45C', tint: 0.16 } },
-  'momentum-soft': { dark: { fill: '#FFB88C', onFill: '#1A1A1A', mark: '#DC7238', bar: '#FFB88C', text: '#FFC29B', tint: 0.16 } },
 };
 
 const channel = (c: number): number => {

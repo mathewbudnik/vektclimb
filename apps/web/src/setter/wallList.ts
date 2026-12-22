@@ -7,6 +7,10 @@ import { SetterError } from './api';
 export const statusChoices = (current: number): { status: number; name: string }[] =>
   [...new Set([...OFFERED_STATUSES, current])].sort((a, b) => a - b).map((status) => ({ status, name: STATUS_NAMES[status] ?? `Status ${status}` }));
 
+/** Where a climb page goes back to: its wall, on the planned set when the climb is in it (without ?set= the wall shows the set that is up). */
+export const wallBack = (slug: string, wallId: string, setId: string, pendingId: string | undefined): { to: string; search?: Record<string, string> } =>
+  pendingId !== undefined && setId === pendingId ? { to: `/setter/${slug}/wall/${wallId}`, search: { set: setId } } : { to: `/setter/${slug}/wall/${wallId}` };
+
 /** The climbs a list shows: with `hideFinished`, those still short of Complete. */
 export const listed = (climbs: SetterClimb[], hideFinished: boolean): SetterClimb[] =>
   hideFinished ? climbs.filter((c) => c.status < SETTER_STATUS.COMPLETE) : climbs;
@@ -50,17 +54,21 @@ export const statusMessage = (e: unknown): string => {
 /** "A, B and C": names joined with commas and a final "and". */
 export const joinNames = (names: string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
-/** The "still hold(s)" sentence of a refused publish. */
-export const holdersLine = (holders: string[]): string => {
-  const who = joinNames(holders) || 'Others';
-  return `${who} still ${holders.length === 1 ? 'holds' : 'hold'} unfinished climbs on this wall. Ask them, or publish all.`;
-};
-
 /** A set's name without the date the worker appends ("Wave Wall 4 2026-12-14" is "Wave Wall 4"), since the header shows the date. */
 export const setTitle = (name: string): string => name.replace(/\s+\d{4}-\d{2}-\d{2}$/, '');
 
-/** "The other climb is removed" or "The other 3 climbs are removed". */
-export const othersRemoved = (n: number): string => `The other ${n === 1 ? 'climb is' : `${n} climbs are`} removed from the set.`;
+/**
+ * Why a set can't go up yet, for the grey Publish (D11, whole sets only): "2 climbs need a color", as the setting day words
+ * it. Null once every climb has a grade and a color, the server's own rule for a publish.
+ */
+export const notSetLine = (climbs: Pick<SetterClimb, 'grade' | 'colorId'>[]): string | null => {
+  const left = climbs.filter((c) => c.grade == null || c.colorId == null);
+  const n = left.length;
+  if (!n) return null;
+  const lacks = left.every((c) => c.grade != null) ? 'a color' : left.every((c) => c.colorId != null) ? 'a grade' : null;
+  if (!lacks) return `${n} ${n === 1 ? 'climb' : 'climbs'} left to set`;
+  return `${n} ${n === 1 ? 'climb needs' : 'climbs need'} ${lacks}`;
+};
 
 // Rope walls (round 3, track R): the routes of a set by anchor, and Plastic's "Lead / TR only" filter.
 export type LeadFilter = 'all' | 'lead' | 'toprope';

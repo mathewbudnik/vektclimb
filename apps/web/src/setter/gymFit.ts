@@ -7,7 +7,7 @@ export type Box = [number, number, number, number];
  * A wall's label: where its foot sits in plan units, how long its name is, and how many lines it has when there is room
  * (name, date, age). `short` is the length of its short name (shortName), shown where the full name has no room.
  */
-export type Label = { id: string; at: Pt; chars: number; most: 2 | 3; short?: number; /** Always shown in full where it is (the picked wall's). */ fixed?: boolean; /** Always shown in full: nudged clear where there is room, else where it is (the map board's names). */ always?: boolean };
+export type Label = { id: string; at: Pt; chars: number; most: 1 | 2 | 3; short?: number; /** Always shown in full where it is (the picked wall's). */ fixed?: boolean; /** Always shown in full: nudged clear where there is room, else where it is (the map board's names). */ always?: boolean };
 /** A label that shows: where, with how many lines, and `short` when it shows its short name alone. */
 export type Placed = { id: string; at: Pt; lines: number; short?: true };
 

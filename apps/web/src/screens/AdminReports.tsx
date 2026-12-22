@@ -49,7 +49,7 @@ type Item = AdminReports['items'][number];
 
 function Act({ children, busy, danger = false, onTap }: { children: string; busy: boolean; danger?: boolean; onTap: () => void }) {
   return (
-    <GlassButton shape="capsule" radius={18} disabled={busy} onClick={onTap} className="h-9 justify-center px-4 text-[14px] font-semibold disabled:opacity-50">
+    <GlassButton shape="capsule" radius={20} disabled={busy} onClick={onTap} className="h-10 justify-center px-4 text-[14px] font-semibold disabled:opacity-50">
       {/* The red of a destructive action (settings/rows.tsx FillButton's danger). On the label: glass.css sets the button's colour. */}
       {danger ? <span className="text-[#FF6961]">{children}</span> : children}
     </GlassButton>

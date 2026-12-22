@@ -4,6 +4,9 @@
 // The player table is `players`, keyed by the Better Auth user id. Better Auth
 // owns its own `user`/`session`/`account`/`verification` tables (added later),
 // so VEKT never collides with them.
+//
+// Migrations in ../../migrations are hand-written and are the truth; this file is not kept in step with them
+// (some tables are missing here). Do not run drizzle-kit generate (`npm run db:generate`) against it.
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
@@ -133,7 +136,7 @@ export const players = sqliteTable('players', {
   inboxSeenAt: integer('inbox_seen_at'), // the notifications inbox was last opened; null = never
   homeGymId: text('home_gym_id'), // the gym the player said they climb at; null = not asked yet
   showName: bool('show_name').notNull().default(true), // false = others see "Climber" instead of the display name
-  privateAccount: integer('private_account').notNull().default(0), // 1 = other climbers see only the name on the climber page (0064)
+  privateAccount: integer('private_account').notNull().default(0), // 1 = sessions, milestones, lists and the climber page show only to crew and earlier followers; new follows from crew only (0064)
   deletedAt: integer('deleted_at'), // null = active
   suspendedUntil: integer('suspended_until'), // null = not suspended
   nameReset: bool('name_reset').notNull().default(false), // the owner removed their name; ask for a new one
@@ -253,6 +256,17 @@ export const climbTries = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.climbId, t.day] }), index('climb_tries_user_gym_day_idx').on(t.userId, t.gymId, t.day)],
 );
 
+/** Client ids of tries already counted (0084), so a replayed + Try or Undo counts once. */
+export const tryRequests = sqliteTable(
+  'try_requests',
+  {
+    userId: text('user_id').notNull(),
+    clientId: text('client_id').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.clientId] })],
+);
+
 /** Climbs a player marked to work on (0028). */
 export const projects = sqliteTable(
   'projects',
@@ -297,10 +311,10 @@ export const ascents = sqliteTable(
     index('ascents_user_idx').on(t.userId, t.effectiveAt),
     index('ascents_climb_idx').on(t.climbId),
     index('ascents_user_climb_idx').on(t.userId, t.climbId), // Classics and REPEAT_LIVE read a player's sends of one climb
-    index('ascents_user_climb_idx').on(t.userId, t.climbId), // Classics and REPEAT_LIVE read a player's sends of one climb
     index('ascents_set_user_idx').on(t.setId, t.userId),
     index('ascents_user_logged_idx').on(t.userId, t.loggedAt), // hourly send cap
     index('ascents_gym_logged_idx').on(t.gymId, t.loggedAt), // the feed's window at one gym
+    index('ascents_hold_idx').on(t.gymId, t.holdUntil).where(sql`${t.holdUntil} IS NOT NULL`), // 0085: the gym room's alarm finds holds coming due
   ],
 );
 
@@ -383,7 +397,7 @@ export const xpLedger = sqliteTable(
     refId: text('ref_id').notNull(), // ascent id, bank_event id or podium key
     createdAt: integer('created_at').notNull(),
   },
-  (t) => [index('xp_ledger_user_idx').on(t.userId), index('xp_ledger_gym_time_idx').on(t.gymId, t.createdAt)],
+  (t) => [index('xp_ledger_user_idx').on(t.userId), index('xp_ledger_gym_time_idx').on(t.gymId, t.createdAt), index('xp_ledger_ref_idx').on(t.refId, t.kind)],
 );
 
 /** A gym's weekly bounties (territory bounties spec). `rewardXp` of a sealed climb bounty is drawn at week open. */
@@ -617,6 +631,17 @@ export const exportRequests = sqliteTable(
     at: integer('at').notNull(),
   },
   (t) => [index('export_requests_user_idx').on(t.userId, t.at)],
+);
+
+// Counted writes per player and kind, for hourly limits on routes with no ledger of their own (act.ts, 0082).
+export const actRequests = sqliteTable(
+  'act_requests',
+  {
+    userId: text('user_id').notNull(),
+    kind: text('kind').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [index('act_requests_user_idx').on(t.userId, t.kind, t.at)],
 );
 
 // Holder changes, written by the GymRoom when a recompute moves a layer (append-only, trigger in

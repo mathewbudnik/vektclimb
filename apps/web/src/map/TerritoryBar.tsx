@@ -26,7 +26,7 @@ export function TerritoryBar({ shares, show, picked, onPick }: { shares: Shares;
       data-territory-bar
       data-names={names}
       inert={!show}
-      className="absolute left-5 z-30 w-[272px] text-[13px] text-fg-muted"
+      className="absolute left-[max(20px,env(safe-area-inset-left))] z-30 w-[272px] text-[13px] text-fg-muted"
       style={{ top: 'calc(max(14px, env(safe-area-inset-top)) + 58px)', opacity: show ? 1 : 0, pointerEvents: show ? 'auto' : 'none', transition: `opacity ${show ? 250 : 120}ms` }}
     >
       <button type="button" aria-label={`Walls held: ${[...people.map((p) => `${p.name} ${percent(p, total)}`), `open ${total ? Math.round((100 * free) / total) : 0}%`].join(', ')}`} onClick={() => setTaps((n) => n + 1)} className="-my-5 block w-full cursor-pointer py-5">
@@ -45,7 +45,8 @@ export function TerritoryBar({ shares, show, picked, onPick }: { shares: Shares;
             data-share-name={p.id}
             aria-pressed={picked === p.id}
             onClick={() => onPick(picked === p.id ? null : p.id)}
-            className={`flex h-8 min-w-0 cursor-pointer items-center gap-1.5 whitespace-nowrap ${p.own ? 'shrink-0 font-semibold text-fg' : ''}`}
+            // A 44 px touch target without changing the look: the hidden after: area reaches 6 px past each side (half the gap).
+            className={`relative flex h-8 min-w-0 cursor-pointer items-center gap-1.5 whitespace-nowrap after:absolute after:-inset-1.5 after:content-[''] ${p.own ? 'shrink-0 font-semibold text-fg' : ''}`}
             style={{ opacity: picked && picked !== p.id ? 0.4 : 1 }}
           >
             <i aria-hidden="true" className="size-[7px] shrink-0 rounded-full" style={{ background: p.hex }} />

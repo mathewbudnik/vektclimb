@@ -10,6 +10,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useMemo, useState } from 'react';
 import { STATUS_NAMES, ageTone, type SetterClimb, type SetterDue, type SetterGym } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
+import { fieldInput } from '../design/field';
 import { call, wallLabel, useRefreshSetter, useSetterDue, useSetterFloor, useSetterGym, useSetterWall, useTasks } from './api';
 import { useMediaEnabled, useSetMedia } from './apiMedia';
 import { kindOf, useSetterRopes } from './apiRopes';
@@ -17,14 +18,14 @@ import { useGymTags } from './apiTags';
 import { ClimbCard } from './ClimbCard';
 import { Btn, switchInput } from './fields';
 import { GymFloorMap } from './GymFloorMap';
+import { BELT } from './day/DayBoard';
 import { DayScreen } from './day/DayScreen';
 import { gradeLabel } from './grades';
 import { Corner, CornerStack, WallChip, useCornerTop } from './Corners';
 import { Notices } from './live/NoticesSheet';
-import { Note, SetterShell, primary } from './SetterShell';
+import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { GymOverview } from './overview/GymOverview';
-import { FixListLink } from './publishing/FixListLink';
 import { listed, readHideFinished, writeHideFinished } from './wallList';
 import { MapFilterSheet, MapStripSheet } from './zone/MapParts';
 import {
@@ -44,6 +45,7 @@ import {
   type MapFilter,
   type Sort,
 } from './zone/zoneList';
+import { ask } from '../design/confirm';
 
 /** What a tap on a wall does, as on Plastic's map: the first tap picks the wall, a second tap on the picked wall opens it. */
 export const tapWall = (selected: string | null | undefined, tapped: string): { kind: 'select' | 'open'; wallId: string } =>
@@ -75,39 +77,10 @@ export function cardOrder(climbs: SetterClimb[], sort: CardSort, asc: boolean, h
     .map((x) => x.c);
 }
 
-function Adopt({ slug, name }: { slug: string; name: string }) {
-  const refresh = useRefreshSetter();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const adopt = async () => {
-    if (!window.confirm(`Run ${name} in VEKT? Plastic stops updating this gym's climbs in VEKT, and setters edit them here instead.`)) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      await call('POST', `/gyms/${slug}/adopt`, {});
-      await refresh();
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="mx-4 mb-3 flex flex-col gap-3 rounded-[16px] bg-white/[0.06] p-4 lg:mx-8">
-      <p className="text-[15px]">
-        {name}’s climbs come from Plastic. Running the gym in VEKT copies today’s climbs over and stops the Plastic sync for this gym.
-      </p>
-      <button type="button" className={`${primary} self-start`} disabled={busy} onClick={adopt}>
-        Run this gym in VEKT
-      </button>
-      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t go through. Reload and try again.</p>}
-    </div>
-  );
-}
-
 type DueWall = SetterDue['walls'][number];
 
-const field = 'min-h-11 w-full rounded-[12px] bg-white/[0.08] px-3 text-[16px] font-normal tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--setter-accent)]/70';
+/** The app's one text field (design/field.ts), with plain-weight figures under a semibold label. */
+const field = `${fieldInput} font-normal tabular-nums`;
 
 function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall: DueWall; gymDefault: number; onClose: () => void }) {
   const refresh = useRefreshSetter();
@@ -233,6 +206,7 @@ function WallCards({ g, wallId, kind, filter, ctx }: { g: SetterGym; wallId: str
   const fits = (c: SetterClimb) => passesMapFilter({ ...c, wallId, dateSet: c.dateSet ?? set?.setDate ?? null }, filter, ctx);
   const cards = set ? cardOrder(set.climbs.filter(fits), sort, asc, hide, (id) => (id ? colors.get(id)?.name ?? '' : '')) : [];
   const name = wallLabel(g.slug, g.walls.find((w) => w.id === wallId)?.name ?? wall.data?.name ?? '');
+  // A gym Plastic still runs is read only: its cards have no buttons, as on the wall page.
   const open = (id: string) => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: g.slug, climb: id } });
   return (
     <section aria-label={`${name} climbs`}>
@@ -273,10 +247,10 @@ function WallCards({ g, wallId, kind, filter, ctx }: { g: SetterGym; wallId: str
                     placed: c.pin != null,
                     statusLabel: STATUS_NAMES[c.status] ?? `Status ${c.status}`,
                   }}
-                  onOpen={() => open(c.id)}
+                  onOpen={g.runByVekt ? () => open(c.id) : undefined}
                   // The climb page holds the status and the rest for now; the climb sheet (step 2) takes these over.
-                  onStatus={() => open(c.id)}
-                  onMenu={() => open(c.id)}
+                  onStatus={g.runByVekt ? () => open(c.id) : undefined}
+                  onMenu={g.runByVekt ? () => open(c.id) : undefined}
                 />
               </li>
             );
@@ -322,9 +296,14 @@ export function GymScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const { view } = useSearch({ strict: false }) as { view?: string };
   const gym = useSetterGym(slug);
+  const due = useSetterDue(slug);
   // The live, staging and app builds set VITE_BELT: there Silver Street's Map tab is the setting map with the card belt. The
   // other gyms keep the map below until it has been tried on them (Katy has no climber map to draw).
-  if ((localStorage.getItem('vekt.mock.cards') || location.search.includes('belt=1') || import.meta.env.VITE_BELT === '1') && slug === 'sst' && view !== 'list' && gym.data) return <DayScreen slug={slug} date={new Date().toLocaleDateString('en-CA')} shell={{ slug, name: gym.data.name, role: gym.data.role }} />;
+  // Today is the gym's (its zone), not the phone's; the phone's only if that read fails.
+  // While either read is out on that path it says Loading, so the old map never draws for a moment before the swap.
+  const belt = BELT && slug === 'sst' && view !== 'list';
+  if (belt && (gym.isPending || due.isPending)) return <SetterShell title="Map"><Note>Loading…</Note></SetterShell>;
+  if (belt && gym.data) return <DayScreen slug={slug} date={due.data?.today ?? new Date().toLocaleDateString('en-CA')} shell={{ slug, name: gym.data.name, role: gym.data.role }} />;
   return <OldGymScreen />;
 }
 function OldGymScreen() {
@@ -406,7 +385,7 @@ function OldGymScreen() {
   const targets = stripBy && floor.data ? stripTargets(floor.data, covered, stripBy.by, stripBy.picked) : { ids: [], walls: 0 };
   const strip = async () => {
     const n = targets.ids.length;
-    if (!window.confirm(`Strip ${n} climb${n === 1 ? '' : 's'} on ${targets.walls} wall${targets.walls === 1 ? '' : 's'}? They come off the climber map.`)) return;
+    if (!(await ask(`Strip ${n} climb${n === 1 ? '' : 's'} on ${targets.walls} wall${targets.walls === 1 ? '' : 's'}? They come off the climber map.`, { yes: 'Strip', no: 'Cancel', destructive: true }))) return;
     setStripping(true);
     setStripFailed(false);
     try {
@@ -424,7 +403,6 @@ function OldGymScreen() {
       {/* With a wall picked the map stops short of the bottom, so the bar and the first card show and the page can be
           dragged up from them: the map itself takes every drag for panning. */}
       <div className={`flex flex-col ${list ? '' : selected ? 'h-[62dvh] min-h-[360px] lg:h-[68dvh]' : 'h-full'}`}>
-        {!g.runByVekt && (g.role === 'admin' ? <Adopt slug={g.slug} name={g.name} /> : <Note>{g.name}’s climbs still come from Plastic. An admin can move the gym to VEKT.</Note>)}
         {/* Top right on the map: Filter, pink with a count while it is on (owner 2026-12-17, corner buttons). */}
         {!list && floor.data && (
           <Corner slot="side">
@@ -473,7 +451,6 @@ function OldGymScreen() {
             {due.isPending && <Note>Loading…</Note>}
             {due.isError && <Note>The list didn’t load. Reload and try again.</Note>}
             {due.data?.day && <TodayCard slug={g.slug} today={due.data.day} />}
-            {due.data?.day && <FixListLink slug={g.slug} date={due.data.day.date} />}
             {due.data && (
               <GymOverview slug={g.slug} walls={due.data.walls} floor={floor.data} floorFailed={floor.isError} colors={g.colors} kindOf={(id) => kindOf(ropes.data, id)} onEdit={g.role === 'admin' ? setEditing : undefined} />
             )}

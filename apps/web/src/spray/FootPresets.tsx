@@ -5,7 +5,8 @@ import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
 import { presetAdd, presetError, presetInput, presetRemoveAsk, presetsBuiltIn, presetsHeading } from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
-import { GLASS_TAP, GlassConfirm, sprayTitleWeight, useSprayGlass } from './glass';
+import { GLASS_TAP, sprayTitleWeight, useSprayGlass } from './glass';
+import { GlassConfirm } from '../design/confirm';
 import { fieldInput } from '../settings/rows';
 import { useFootRuleActions, useFootRules } from './useBrowse';
 
@@ -45,7 +46,7 @@ export function FootPresets({ wallId }: { wallId: string }) {
 
   const presets = q.data.presets;
   return (
-    <section data-foot-presets aria-labelledby="foot-presets-h" className="flex flex-col gap-2 border-t border-hair px-4 pt-4 pb-24">
+    <section data-foot-presets aria-labelledby="foot-presets-h" className="flex flex-col gap-2 border-t border-hair px-4 pt-4 pb-4">
       <h2 id="foot-presets-h" className={`text-[17px] ${sprayTitleWeight()}`}>{presetsHeading}</h2>
       <p className="text-[15px] text-fg-muted">{presetsBuiltIn}</p>
       {presets.length > 0 && (

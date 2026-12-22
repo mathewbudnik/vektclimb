@@ -2,7 +2,7 @@
 // (the notice is in the event's batch, guarded by its effect).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 import { toB64url } from '../src/push/webpush';
 
 const DATE = '2026-11-18';
@@ -39,7 +39,7 @@ beforeEach(async () => {
   const list = await (await f.call('POST', `${API}/gyms/sst/colors`, { name: 'Green', hex: '#22aa44' }, o.cookie)).json();
   green = list.find((c: { name: string }) => c.name === 'Green').id;
   const d = await (
-    await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 2, '5': 3 } }] }] }, o.cookie)
+    await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: await dayRev(f, 'sst', DATE, o.cookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 2, '5': 3 } }] }] }, o.cookie)
   ).json();
   setId = d.walls[0].set.id;
   slots = d.walls[0].set.climbs.map((c: { id: string }) => c.id); // V3, V3, V5, V5, V5
@@ -177,27 +177,27 @@ describe('tasks, plans and publishing', () => {
 
   it('a changed plan and a dropped wall tell whoever holds a stretch there', async () => {
     await claim(0, ana);
-    const put = (counts: Record<string, number>) =>
-      f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts }] }] }, boss.cookie);
+    const put = async (counts: Record<string, number>) =>
+      f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: await dayRev(f, 'sst', DATE, boss.cookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts }] }] }, boss.cookie);
     expect((await put({ '3': 2, '5': 3 })).status).toBe(200); // same plan: nothing changed
     expect(notices(ana)).toEqual([]);
     expect((await put({ '3': 2, '5': 4 })).status).toBe(200);
     expect(notices(ana).map((n) => [n.kind, n.text])).toEqual([['plan', expect.stringMatching(/changed the plan for .+ \(Wed 18 Nov\)/)]]);
-    expect((await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [] }, boss.cookie)).status).toBe(200);
+    expect((await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: await dayRev(f, 'sst', DATE, boss.cookie), walls: [] }, boss.cookie)).status).toBe(200);
     expect(notices(ana).map((n) => n.text)[1]).toMatch(/dropped .+ from Wed 18 Nov/);
   });
 
-  it('publishing tells the holders the wall is live; a refused publish tells the holders in the way', async () => {
+  it('publishing tells the holders the wall is live; a refused half-set publish tells no one', async () => {
     await claim(0, ana);
     await take(slots[0]!, 0, 0, ana);
     await claim(1, ben);
     await take(slots[2]!, 1, 0, ben);
     f.db.prepare('update setter_climbs set status = 5 where id = ?').run(slots[2]!);
-    expect((await f.call('POST', `${API}/sets/${setId}/publish`, { finishedOnly: true }, ben.cookie)).status).toBe(403);
-    expect(notices(ana).map((n) => n.kind)).toEqual(['refused']);
+    expect((await f.call('POST', `${API}/sets/${setId}/publish`, { finishedOnly: true }, ben.cookie)).status).toBe(400);
+    expect(notices(ana)).toEqual([]);
     expect(notices(ben)).toEqual([]);
     expect((await f.call('POST', `${API}/sets/${setId}/publish`, {}, boss.cookie)).status).toBe(200);
-    expect(notices(ana).map((n) => n.kind)).toEqual(['refused', 'live']);
+    expect(notices(ana).map((n) => n.kind)).toEqual(['live']);
     expect(notices(ben).map((n) => n.kind)).toEqual(['live']);
   });
 });
@@ -257,6 +257,50 @@ describe('the inbox and push', () => {
     const climber = await f.signIn('climber');
     expect((await f.call('GET', `${API}/push/settings`, undefined, climber.cookie)).status).toBe(403);
     expect((await f.call('GET', `${API}/push/settings`)).status).toBe(401);
+    expect((await f.call('POST', `${API}/push/native`, { token: 'ab'.repeat(32) }, climber.cookie)).status).toBe(403);
+    expect((await f.call('POST', `${API}/push/unsubscribe`, { token: 'ab'.repeat(32) }, climber.cookie)).status).toBe(403);
+  });
+
+  it('turning push off with allNative drops every phone of this account, and nothing else', async () => {
+    const subs = () => f.db.prepare('select endpoint, apns_token from setter_push_subs order by endpoint, apns_token').all();
+    const p256dh = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4';
+    await f.call('POST', `${API}/push/native`, { token: 'aa'.repeat(32) }, ana.cookie);
+    await f.call('POST', `${API}/push/native`, { token: 'bb'.repeat(32) }, ana.cookie);
+    await f.call('POST', `${API}/push/subscribe`, { endpoint: 'https://push.example.com/ana', keys: { p256dh, auth: 'BTBZMqHH6r4Tts7J_aSIgg' } }, ana.cookie);
+    await f.call('POST', `${API}/push/native`, { token: 'cc'.repeat(32) }, ben.cookie);
+    // an empty body still drops nothing
+    expect((await (await f.call('POST', `${API}/push/unsubscribe`, {}, ana.cookie)).json()).devices).toBe(3);
+    const off = await f.call('POST', `${API}/push/unsubscribe`, { allNative: true }, ana.cookie);
+    expect(off.status).toBe(200);
+    expect((await off.json()).devices).toBe(1);
+    expect(subs()).toEqual([
+      { endpoint: null, apns_token: 'cc'.repeat(32) },
+      { endpoint: 'https://push.example.com/ana', apns_token: null },
+    ]);
+  });
+
+  it('the iPhone app’s token is saved for the setter signed in, and moves when another setter signs in on that phone', async () => {
+    const subs = () => f.db.prepare('select user_id, endpoint, apns_token from setter_push_subs order by user_id').all();
+    const token = 'AB'.repeat(32);
+    const native = await f.call('POST', `${API}/push/native`, { token }, ana.cookie);
+    expect(native.status).toBe(200);
+    expect((await native.json()).devices).toBe(1);
+    expect((await f.call('POST', `${API}/push/native`, { token: 'xyz' }, ana.cookie)).status).toBe(400);
+    const benId = (f.db.prepare("select id from user where name = 'ben'").get() as { id: string }).id;
+    expect((await (await f.call('POST', `${API}/push/native`, { token }, ben.cookie)).json()).devices).toBe(1);
+    expect(subs()).toEqual([{ user_id: benId, endpoint: null, apns_token: token.toLowerCase() }]);
+    expect((await (await f.call('GET', `${API}/push/settings`, undefined, ana.cookie)).json()).devices).toBe(0);
+  });
+
+  it('unsubscribe drops a token or a browser of your own, and never another setter’s', async () => {
+    const p256dh = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4';
+    const endpoint = 'https://push.example.com/ana';
+    await f.call('POST', `${API}/push/subscribe`, { endpoint, keys: { p256dh, auth: 'BTBZMqHH6r4Tts7J_aSIgg' } }, ana.cookie);
+    await f.call('POST', `${API}/push/native`, { token: 'cd'.repeat(32) }, ana.cookie);
+    expect((await (await f.call('POST', `${API}/push/unsubscribe`, { endpoint, token: 'cd'.repeat(32) }, ben.cookie)).json()).devices).toBe(0);
+    expect((await (await f.call('GET', `${API}/push/settings`, undefined, ana.cookie)).json()).devices).toBe(2);
+    expect((await (await f.call('POST', `${API}/push/unsubscribe`, { token: 'CD'.repeat(32) }, ana.cookie)).json()).devices).toBe(1);
+    expect((await (await f.call('POST', `${API}/push/unsubscribe`, { endpoint }, ana.cookie)).json()).devices).toBe(0);
   });
 });
 

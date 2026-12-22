@@ -5,7 +5,7 @@ import { RATING_MIN } from '../design/sheetKit';
 import { familyOf, type Family } from '../map/holdLook';
 import { graded } from '../map/model';
 
-const COLOUR_NAME: Record<Family, string> = { red: 'Red', salmon: 'Salmon', orange: 'Orange', yellow: 'Yellow', green: 'Green', neon: 'Neon green', mint: 'Mint', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink', black: 'Black', grey: 'Grey', white: 'White' };
+const COLOUR_NAME: Record<Family, string> = { red: 'Red', salmon: 'Salmon', orange: 'Orange', yellow: 'Yellow', green: 'Green', neon: 'Neon green', mint: 'Mint', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink', black: 'Black', grey: 'Gray', white: 'White' };
 
 /** "Green": the hold colour's family, as the map's marks sort it. */
 export const colourName = (hex: string): string => COLOUR_NAME[familyOf(hex)];

@@ -11,7 +11,7 @@ import { GroupNote, LinkRow, PageText } from './rows';
 /** A small glass action at the end of a row (as PrivacyPages' Unblock); `danger` is red, for one that takes climbs away. */
 function RowAction({ children, danger = false, disabled, onTap }: { children: string; danger?: boolean; disabled?: boolean; onTap: () => void }) {
   return (
-    <GlassButton shape="capsule" radius={17} disabled={disabled} onClick={onTap} className="h-[34px] shrink-0 px-4 text-[14px] font-semibold disabled:opacity-50">
+    <GlassButton shape="capsule" radius={20} disabled={disabled} onClick={onTap} className="h-10 shrink-0 px-4 text-[14px] font-semibold disabled:opacity-50">
       {/* On the label: glass.css sets the button's own colour. */}
       <span className={danger ? 'text-[#FF6961]' : undefined}>{children}</span>
     </GlassButton>

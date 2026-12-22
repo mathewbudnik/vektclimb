@@ -28,14 +28,16 @@ export function GlassLink({ to, children }: { to: string; children: ReactNode })
 }
 
 export function PlainPage({ title, back = true, children, wide = false }: { title: ReactNode; back?: boolean; children?: ReactNode; wide?: boolean }) {
+  // On a laptop the header and the content are one column in the middle of the window (D33); a phone is unchanged.
+  const column = `lg:mx-auto ${wide ? 'lg:max-w-[880px]' : 'lg:max-w-[720px]'}`;
   return (
     <section data-plain-page className="relative flex min-h-0 flex-1 flex-col bg-bg">
       <div className="relative min-h-0 flex-1 overflow-y-auto">
-        <header className="sticky top-0 z-10 box-content flex min-h-14 items-center gap-3 bg-[linear-gradient(var(--bg)_60%,transparent)] px-3 pt-[env(safe-area-inset-top)] lg:px-6">
+        <header className={`sticky top-0 z-10 box-content flex min-h-14 items-center gap-3 bg-[linear-gradient(var(--bg)_60%,transparent)] px-3 pt-[env(safe-area-inset-top)] lg:box-border lg:px-6 ${column}`}>
           {back && <GlassBack />}
           <h1 className={`type-title min-w-0 flex-1 truncate ${back ? '' : 'px-2'}`}>{title}</h1>
         </header>
-        <div className={`flex flex-col gap-5 px-5 pb-12 lg:px-8 ${wide ? 'lg:max-w-[880px]' : 'lg:max-w-[720px]'}`}>
+        <div className={`flex flex-col gap-5 px-5 pb-12 lg:px-8 ${column}`}>
           {children}
         </div>
       </div>

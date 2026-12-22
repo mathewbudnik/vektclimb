@@ -224,3 +224,29 @@ describe('sync', () => {
     expect(JSON.parse(rows[1]!.summary_json)).toEqual({ frozen: true, reason: 'malformed snapshot' });
   });
 });
+
+describe('a gym adopted while the sync reads Plastic', () => {
+  const adopt = () => f.db.exec("insert into setter_gyms (gym_id, run_by_vekt, adopted_at) select id, 1, 0 from gyms where slug = 'sst'");
+  /** A source whose read is slow enough for a head setter to adopt the gym in the middle of it. */
+  const adoptedDuring = (s: Snapshot) => ({ name: 'plastic-fixture', load: async () => (adopt(), s) });
+  const untouched = () => {
+    expect(all('select id from climbs where removed_at is not null')).toEqual([]);
+    expect(n('climbs')).toBe(6);
+    expect(f.db.prepare("select status from sets where id = 's1'").get()).toEqual({ status: 'turf' });
+  };
+
+  it('writes no adds, removes or reset', async () => {
+    const sum = await runSync(f.env, adoptedDuring(snap(['a', 'x', 'y', 'z'], ['e', 'f', 'g'])), NOW);
+    expect(sum).toEqual({ frozen: true, reason: 'run in VEKT' });
+    untouched();
+    expect(runs()).toEqual([]);
+  });
+
+  it('an adopt that lands just before a wall’s batch rolls the batch back and answers run in VEKT', async () => {
+    const batch = f.env.DB.batch.bind(f.env.DB);
+    f.env.DB.batch = (async (list: D1PreparedStatement[]) => (adopt(), batch(list))) as typeof f.env.DB.batch;
+    expect(await runSync(f.env, fixtureSource(snap(['a', 'b', 'c'], ['e', 'f'])), NOW)).toEqual({ frozen: true, reason: 'run in VEKT' });
+    untouched();
+    expect(runs()).toEqual([]);
+  });
+});

@@ -1,11 +1,12 @@
 // The setting day's work, shared by every phone on the crew. A change shows at once and is sent in order behind it; the
 // answer replaces what is shown. With no connection it waits and is sent again (each change is safe to send twice, see
 // packages/shared/src/setterJobs.ts). Others' changes arrive every 3 seconds.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { editJob, JobsReadSchema, sectionsIn, swapDocs, swapStands, type DownClimb, type GymPayload, type JobEdit, type JobsRead, type NewJob, type SetClimb, type SetterJob, type Swap } from '@vekt/shared';
 import { KEYS, SetterError, call } from '../api';
 import { isNoConnection } from '../live/offlineQueue';
+import { BehindContext } from '../frame';
 
 export type Change =
   | { do: 'new'; job: string; body: NewJob; climbs: DownClimb[] }
@@ -86,6 +87,22 @@ async function readJobs(qc: QueryClient, slug: string): Promise<JobsRead> {
 }
 
 const RETRY_MS = 2500;
+const GIVE_UP_MS = 5 * 60_000;
+/** A change that didn't go: send it again after `wait` ms, stop until the setter signs in again, or drop it. `tries`: the server's answers to it so far;
+ *  `failingMs`: how long the server has been failing it. `stuck`: it has failed a few times, so the board says it is waiting. */
+export function afterFail(e: unknown, tries: number, failingMs = 0): { wait: number; stuck?: true } | 'signin' | 'drop' {
+  if (isNoConnection(e)) return { wait: RETRY_MS };
+  if (!(e instanceof SetterError)) return 'drop';
+  if (e.status === 401) return 'signin';
+  // A busy or stumbling server: a deploy or a database blip loses nothing; the wait doubles up to 30 s. A change it has failed for 5 minutes is
+  // dropped (and said so), so one the server can't take doesn't hold up every change behind it.
+  if (e.status === 429 || e.status >= 500) {
+    if (failingMs >= GIVE_UP_MS) return 'drop';
+    const wait = Math.min(RETRY_MS * 2 ** Math.max(0, tries - 1), 30_000);
+    return tries >= 3 ? { wait, stuck: true } : { wait };
+  }
+  return 'drop';
+}
 /** What has not been sent yet, kept on the phone so a reload with no signal loses nothing. A day-old leftover is dropped. */
 const keptKey = (slug: string) => `vekt:setting-day:${slug}`;
 const keep = (slug: string, me: string | undefined, list: Change[]) => {
@@ -105,17 +122,20 @@ const kept = (slug: string, me: string): Change[] => {
   }
 };
 
-export function useJobs(slug: string, onRefused: (c: Change, code: string, holder: string | undefined) => void) {
+/** `poll`: off, the jobs are read once and not every 3 seconds. */
+export function useJobs(slug: string, onRefused: (c: Change, code: string, holder: string | undefined) => void, poll = true) {
   const qc = useQueryClient();
   const key = KEYS.jobs(slug);
   const [waiting, setWaiting] = useState<Change[]>([]);
   const [offline, setOffline] = useState(false);
+  const [stuck, setStuck] = useState(false);
   const queue = useRef<Change[]>([]);
   const running = useRef(false);
   const me = useRef<string | undefined>(undefined);
   const refused = useRef(onRefused);
   refused.current = onRefused;
-  const query = useQuery({ queryKey: key, queryFn: () => readJobs(qc, slug), retry: false, refetchInterval: waiting.length ? false : 3000, refetchIntervalInBackground: false });
+  const behind = useContext(BehindContext);
+  const query = useQuery({ queryKey: key, queryFn: () => readJobs(qc, slug), retry: false, refetchInterval: waiting.length || behind || !poll ? false : 3000, refetchIntervalInBackground: false });
 
   const drop = (f: (c: Change) => boolean) => {
     queue.current = queue.current.filter((c) => !f(c));
@@ -129,11 +149,25 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
     if (running.current) return;
     running.current = true;
     let tries = 0;
+    let failingSince = 0;
     while (queue.current.length) {
       const c = queue.current[0]!;
       try {
         await qc.cancelQueries({ queryKey: key }); // a read already out would put the old state back
-        const fresh = JobsReadSchema.parse(await send(slug, c));
+        const answer = JobsReadSchema.safeParse(await send(slug, c));
+        if (!answer.success) {
+          // The server took it, but its answer can't be read (an app older or newer than the server): it went, so it is not
+          // reported as refused, and the jobs are read again.
+          console.error(answer.error);
+          drop((x) => x === c);
+          await qc.refetchQueries({ queryKey: key }).catch(() => {});
+          if (c.do === 'climb' || c.do === 'swap') readGym();
+          setOffline(false);
+          setStuck(false);
+          tries = 0;
+          continue;
+        }
+        const fresh = answer.data;
         await qc.cancelQueries({ queryKey: key });
         qc.setQueryData(key, fresh);
         const onMap = c.do === 'climb' || (c.do === 'swap' && !!(c.live.a ?? c.live.b));
@@ -145,15 +179,28 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
         drop((x) => x === c);
         if (onMap) readGym();
         setOffline(false);
+        setStuck(false);
         tries = 0;
       } catch (e) {
-        // No signal, or the server stumbled: the change stays first in line and goes again.
-        if (isNoConnection(e) || (e instanceof SetterError && e.status >= 500 && ++tries < 4)) {
+        if (e instanceof SetterError) {
+          if (tries === 0) failingSince = Date.now();
+          tries += 1;
+        } else if (isNoConnection(e)) tries = 0; // a dead spot breaks the run of server errors, so it doesn't count toward giving up
+        const next = afterFail(e, tries, tries ? Date.now() - failingSince : 0);
+        // The sign-in ran out: the changes stay on the phone (sent again once signed back in), and reading who is signed in sends the shell to sign-in.
+        if (next === 'signin') {
+          void qc.invalidateQueries({ queryKey: KEYS.me });
+          break;
+        }
+        // No signal, or the server stumbled or asked to slow down: the change stays first in line and goes again.
+        if (next !== 'drop') {
           if (isNoConnection(e)) setOffline(true);
-          await new Promise((r) => setTimeout(r, RETRY_MS));
+          if (next.stuck) setStuck(true);
+          await new Promise((r) => setTimeout(r, next.wait));
           continue;
         }
         tries = 0;
+        setStuck(false);
         if (!(e instanceof SetterError)) console.error(e);
         // What was built on a refused start goes with it.
         drop((x) => x === c || (c.do === 'new' && (x.do === 'swap' ? x.swap.a.job === c.job || x.swap.b.job === c.job : x.do !== 'climb' && x.job === c.job)));
@@ -186,5 +233,5 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
     if (was.current !== undefined && was.current !== moved) readGym();
     was.current = moved;
   }, [moved, qc, slug]); // eslint-disable-line react-hooks/exhaustive-deps -- readGym is made of these
-  return { data, waiting, failed: query.isError && !query.data, change, saving: waiting.length > 0, offline };
+  return { data, waiting, failed: query.isError && !query.data, change, saving: waiting.length > 0, offline, stuck };
 }

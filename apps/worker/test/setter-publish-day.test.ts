@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 let f: SetterFixture;
 
@@ -78,6 +78,7 @@ describe('publishing the day', () => {
     green = list.find((c: { name: string }) => c.name === 'Green').id;
     const d = await (
       await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, {
+        rev: await dayRev(f, 'sst', DATE, o.cookie),
         walls: [
           { wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 1, '5': 1, none: 1 } }] },
           { wallId: 'w2', distribution: [{ colorId: green, counts: { '4': 2 } }] },
@@ -122,6 +123,20 @@ describe('publishing the day', () => {
     expect(notices(ana)).toEqual([{ kind: 'live', text: 'owner published the day: The Arch, Cave. It’s live on the map.', link: `/setter/sst/day/${DATE}` }]);
     expect(notices(ben)).toHaveLength(1);
     expect(notices(boss)).toEqual([]);
+  });
+
+  it('a wall that fails to go up does not stop the others, and the answer names it', async () => {
+    finish(w1.v3, ana);
+    for (const id of w2.ids) finish(id, ana);
+    f.db.exec("create trigger cut before insert on sets when new.wall_id = 'w1' begin select raise(abort, 'cut off'); end");
+    const res = await publishDay();
+    f.db.exec('drop trigger cut');
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ error: 'publish_failed', failed: ['w1'], published: [{ wallId: 'w2', climbs: 2 }] });
+    expect([setStatus(w1.set), setStatus(w2.set)]).toEqual(['pending', 'current']);
+    expect(notices(ana).filter((n) => n.kind === 'live')).toHaveLength(1); // told by the wall that went up
+    expect((await publishDay()).status).toBe(200);
+    expect([setStatus(w1.set), setStatus(w2.set)]).toEqual(['current', 'current']);
   });
 
   it('publish day ignores climbs that are not Complete and bumps the versions it publishes', async () => {
@@ -178,11 +193,20 @@ describe('publishing the day', () => {
     expect(f.db.prepare('select hold_color from climbs where source_id = ?').get(w1.v3)).toEqual({ hold_color: '#22aa44' });
   });
 
-  it('setter gets 403 on publish day', async () => {
+  it('any setter on the crew can publish the day', async () => {
     finish(w1.v3, ana);
     const res = await publishDay(ana);
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'admin_only' });
+    expect(res.status).toBe(200);
+    expect((await res.json()).published).toEqual([{ wallId: 'w1', climbs: 1 }]);
+    expect(setStatus(w1.set)).toBe('current');
+  });
+
+  it('publish day is refused at a gym Plastic runs', async () => {
+    finish(w1.v3, ana);
+    f.db.exec("update setter_gyms set run_by_vekt = 0 where gym_id = 'sst'");
+    const res = await publishDay(ana);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'not_run_by_vekt' });
     expect(setStatus(w1.set)).toBe('pending');
   });
 
@@ -233,12 +257,10 @@ describe('publishing the day', () => {
       expect(row(w1.blank).live).toBe(0);
     });
 
-    it('someone who doesn’t hold it gets 403', async () => {
+    it('any setter on the crew can publish it, not only its holder', async () => {
       await edit(w1.blank, ben, { grade: 4, status: 5 });
-      const res = await publishOne(w1.blank, ana);
-      expect(res.status).toBe(403);
-      expect(await res.json()).toEqual({ error: 'not_yours', holder: 'ben' });
-      expect((await publishOne(w1.blank, boss)).status).toBe(200); // an admin may
+      expect((await publishOne(w1.blank, ana)).status).toBe(200);
+      expect(row(w1.blank).live).toBe(1);
     });
 
     it('refuses a climb that is already live, and one whose set is not up', async () => {

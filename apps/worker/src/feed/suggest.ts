@@ -14,7 +14,8 @@ const REAL = 'JOIN players p ON p.id = a.user_id AND p.is_character = 0 AND p.de
 /**
  * At most five climbers, best first. Ranked by how many walls their scored sends in the last 28 days share with the
  * viewer's; with no shared walls (or no sends of the viewer's own), by scored sends at the home gym this league week.
- * Never the viewer, someone they follow, their crew, a block either way, a hidden or held name, a character or a deleted account.
+ * Never the viewer, someone they follow, their crew, a block either way, a hidden or held name, a private account, a character or a
+ * deleted account.
  */
 export async function suggestions(db: D1Database, viewerId: string, homeGymId: string, now: number): Promise<FeedPerson[]> {
   const rel = await relationsOf(db, viewerId);
@@ -46,13 +47,13 @@ export async function suggestions(db: D1Database, viewerId: string, homeGymId: s
   return pick(db, rel, busy.map((r) => r.user_id).filter((id) => !skip(id)));
 }
 
-/** The first five, in order, who are neither hidden nor gone. */
+/** The first five, in order, who are neither hidden, private nor gone. */
 async function pick(db: D1Database, rel: Relations, ranked: string[]): Promise<FeedPerson[]> {
   const out: FeedPerson[] = [];
   for (let i = 0; i < ranked.length && out.length < MAX; i += MAX * 4) {
     const batch = ranked.slice(i, i + MAX * 4);
-    const { people, hidden, gone } = await feedPeople(db, rel, batch);
-    for (const id of batch) if (!hidden.has(id) && !gone.has(id) && out.length < MAX) out.push(people.get(id)!);
+    const { people, hidden, closed, gone } = await feedPeople(db, rel, batch);
+    for (const id of batch) if (!hidden.has(id) && !closed.has(id) && !gone.has(id) && out.length < MAX) out.push(people.get(id)!);
   }
   return out;
 }

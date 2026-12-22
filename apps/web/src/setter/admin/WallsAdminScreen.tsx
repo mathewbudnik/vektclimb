@@ -16,6 +16,7 @@ import { AddButton } from '../frame';
 import { Note, SetterShell } from '../SetterShell';
 import { Sheet } from '../Sheet';
 import { ChangeLiveSetSheet, canChangeLiveSet } from './ChangeLiveSetSheet';
+import { ask } from '../../design/confirm';
 
 /** The wall sheet's Edit line row, a link, in the kit's row look (SheetRow draws buttons only). */
 
@@ -131,13 +132,13 @@ export function WallsAdminScreen() {
     }
   };
   const move = (i: number, by: -1 | 1) => run(() => reorderWalls(slug, moved(list, i, by).map((w) => w.id)));
-  const retire = (w: AdminWall) => {
+  const retire = async (w: AdminWall) => {
     const what = w.climbsUp > 0 ? `Its ${nClimbs(w.climbsUp)} come off the climber map and the set is banked. ` : '';
-    if (!window.confirm(`Retire ${w.shown}? ${what}It leaves Targets, the calendar and the task wall list. Home and the plan still list it for now. You can bring it back.`)) return;
+    if (!(await ask(`Retire ${w.shown}? ${what}It leaves Targets, the calendar and the task wall list. Home and the plan still list it for now. You can bring it back.`, { yes: 'Retire', no: 'Cancel', destructive: true }))) return;
     void run(() => retireWall(w.id, w.climbsUp));
   };
-  const remove = (w: AdminWall) => {
-    if (!window.confirm(`Delete ${w.shown}? It has never been set, so nothing else goes with it.`)) return;
+  const remove = async (w: AdminWall) => {
+    if (!(await ask(`Delete ${w.shown}? It has never been set, so nothing else goes with it.`, { yes: 'Delete', no: 'Cancel', destructive: true }))) return;
     void run(() => deleteWall(w.id));
   };
 
@@ -151,7 +152,7 @@ export function WallsAdminScreen() {
       {error && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
       <div className="mx-4 mt-3 lg:mx-8"><Rows name="Walls in order">
         {list.map((w, i) => (
-          <div key={w.id} className="flex min-h-[64px] items-center gap-2 py-2 pr-2 pl-3">
+          <div key={w.id} className="flex min-h-[64px] items-center gap-3 px-4 py-2">
             <div className="flex shrink-0 gap-1">
               <GlassButton lens={false} className="size-9 disabled:pointer-events-none disabled:opacity-30" aria-label={`Move ${w.shown} up`} disabled={busy || i === 0} onClick={() => void move(i, -1)}>
                 <RemixIcon name="arrowUp" className="size-[18px]" />

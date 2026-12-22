@@ -96,7 +96,7 @@ test.describe('Notifications inbox', () => {
       const cta = await rows.nth(0).locator('[data-inbox-cta]').boundingBox();
       expect(cta!.height).toBeGreaterThanOrEqual(40);
       expect(cta!.x + cta!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-      await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/lost-report-${scheme}-${info.project.name}.png` });
+      if (process.env.SHOTS) await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/lost-report-${scheme}-${info.project.name}.png` });
     }
     await expect(page.locator('[data-inbox-item="wall_taken"]').nth(0).getByRole('link')).toHaveAttribute('href', '/?gym=sst&wall=w-arch');
     // That the tap opens the piece's sheet is checked against the real gym in log-anywhere.spec.ts.

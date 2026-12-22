@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import { routePath } from 'hono/route';
 import pkg from '../package.json';
 import { appleCode, authHandler, enabled, isServedAuthRoute, nativeCors, originCheck, previewLogin, devSignIn } from './auth';
 import { GymRoom } from './gym-room';
@@ -32,11 +34,12 @@ import { meRoutes } from './routes/me';
 import { privacyRoutes } from './routes/privacy';
 import { sweepBeta } from './beta';
 import { purgeDeleted } from './purge';
-import { pushSweep } from './push/sweep';
+import { PUSH_CRON, pushSweep } from './push/sweep';
 import { pushRoutes } from './routes/push';
 import { reactionRoutes } from './routes/reactions';
 import { adminReportRoutes, reportRoutes } from './routes/reports';
 import { missingClimbRoutes } from './routes/missingClimb';
+import { clientErrorRoutes } from './routes/clientError';
 import { recapRoutes } from './routes/recap';
 import { replayRoutes } from './routes/replay';
 import { scoutRoutes } from './routes/scout';
@@ -113,6 +116,8 @@ export type Env = {
   APNS_ENV?: string;
   /** The Plastic login the set sync reads with. A server secret, never in the repo. Unset turns the sync off. */
   PLASTIC_REFRESH_TOKEN?: string;
+  /** The commit this deploy was built from (`--var GIT_SHA:<sha>` at deploy), shown by /api/health. Unset: null. */
+  GIT_SHA?: string;
 };
 
 export { GymRoom };
@@ -125,9 +130,50 @@ app.use('/api/spray/photos/:id/hold-check', async (c, next) => {
   c.header('Vary', 'Cookie');
   await next();
 });
+const SECURITY_HEADERS: Array<[string, string]> = [
+  ['X-Content-Type-Options', 'nosniff'],
+  ['X-Frame-Options', 'DENY'],
+  ['Content-Security-Policy', "frame-ancestors 'none'"],
+  ['Strict-Transport-Security', 'max-age=31536000'],
+  ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+];
+// Every /api answer: no sniffing, no framing, HTTPS only, and no full URL leaked as a referrer.
+// Outermost, so its headers land after nativeCors has made the response's headers writable.
+app.use('/api/*', async (c, next) => {
+  await next();
+  // The WebSocket handshake's 101 (and a Durable Object's refusal of one) has immutable headers.
+  if (c.req.header('upgrade')?.toLowerCase() === 'websocket' || c.res.status === 101) return;
+  // A route's own policy (the media routes' sandbox CSP) is kept.
+  for (const [k, v] of SECURITY_HEADERS) if (!c.res.headers.has(k)) c.res.headers.set(k, v);
+});
+// D39: live answers /api only on its own address (AUTH_URL). The workers.dev and preview addresses skip the zone's
+// rules, so they get a 404; index.html still forwards their pages. Staging and local runs (other ENVIRONMENTs) are untouched.
+// So is a local host: wrangler.jsonc says production, and `wrangler dev` without --var ENVIRONMENT keeps it. A deployed
+// Worker is never reached on these names.
+const isLocalHost = (h: string) => h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h.endsWith('.localhost');
+app.use('/api/*', async (c, next) => {
+  const url = new URL(c.req.url);
+  if (c.env.ENVIRONMENT === 'production' && c.env.AUTH_URL && !isLocalHost(url.hostname) && url.host !== new URL(c.env.AUTH_URL).host) {
+    return c.json({ error: 'not_found' }, 404);
+  }
+  return next();
+});
 app.use('/api/*', nativeCors, originCheck);
 
-app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
+// A deploy check: D1 must answer, and the live commit and newest applied migration are named.
+app.get('/api/health', async (c) => {
+  try {
+    await c.env.DB.prepare('SELECT 1').first();
+  } catch (e) {
+    console.error('health: D1 unreachable', e);
+    return c.json({ ok: false }, 503);
+  }
+  // wrangler's own migrations table; absent where migrations were applied another way (tests).
+  const migration = await c.env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1')
+    .first<string>('name')
+    .catch(() => null);
+  return c.json({ ok: true, version: pkg.version, commit: c.env.GIT_SHA ?? null, migration });
+});
 app.route('/api/gyms', gymRoutes);
 app.route('/api/gyms', leagueRoutes);
 app.route('/api/gyms', gymPageRoutes);
@@ -169,6 +215,7 @@ app.route('/api/blocks', blockRoutes);
 app.route('/api/push', pushRoutes);
 app.route('/api/reports', reportRoutes);
 app.route('/api/missing-climbs', missingClimbRoutes);
+app.route('/api/client-error', clientErrorRoutes);
 app.route('/api/admin/reports', adminReportRoutes);
 app.route('/api/admin/sync', adminSyncRoutes);
 app.route('/api/replay', replayRoutes);
@@ -198,15 +245,33 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
   isServedAuthRoute(c.req.method, c.req.path) ? authHandler(c) : c.json({ error: 'not_found' }, 404),
 );
 
-// Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily), lock scouted climbs
+// Unknown paths and uncaught throws answer JSON like every other refusal, never the cause.
+app.notFound((c) => c.json({ error: 'not_found' }, 404));
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return err.getResponse();
+  // The pattern of the route that threw, not the path: no climber or session ids, no query, no headers.
+  console.error(`unhandled error on ${c.req.method} ${routePath(c)}`, err);
+  return c.json({ error: 'server_error' }, 500);
+});
+
+// Every 10 minutes: roll each gym's league week (idempotent; signed-in league reads also roll it lazily), lock scouted climbs
 // that timed out, then purge accounts deleted more than 30 days ago.
 // A second trigger (SYNC_CRON) reads Plastic for set changes, apart from the rest so neither can hold the other up.
+// A third (PUSH_CRON) sweeps pushes, so a slow sweep can't hold up automated reports or the export prune.
 const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) => {
   if (controller.cron === SYNC_CRON) {
     try {
       await syncTurn(env, controller.scheduledTime);
     } catch (err) {
       console.error('plastic sync turn failed', err); // the gym's next turn retries
+    }
+    return;
+  }
+  if (controller.cron === PUSH_CRON) {
+    try {
+      await pushSweep(env, controller.scheduledTime);
+    } catch (err) {
+      console.error('push sweep failed', err);
     }
     return;
   }
@@ -245,11 +310,6 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     await sweepBeta(env, controller.scheduledTime);
   } catch (err) {
     console.error('beta clip sweep failed', err); // the next tick retries
-  }
-  try {
-    await pushSweep(env, controller.scheduledTime);
-  } catch (err) {
-    console.error('push sweep failed', err);
   }
   try {
     await makeDueRuns(env, controller.scheduledTime);

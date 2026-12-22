@@ -4,7 +4,10 @@
 // and pop, so a long page never opens half way down.
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { SHEET_PAGE_SPRING, SheetHeadButton } from '../design/sheetKit';
+import { fieldKeepsEscape } from '../design/escape';
+import { keptPages, useBackLayers } from '../map/backLayers';
 
 /** The pages open in a sheet, root first. Pure, so the push and pop rules can be tested. */
 export const pushPage = <P,>(stack: readonly P[], page: P): P[] => [...stack, page];
@@ -12,9 +15,19 @@ export const popPage = <P,>(stack: readonly P[]): P[] => (stack.length > 1 ? sta
 
 export type PageStack<P> = { page: P; depth: number; dir: 1 | -1; push: (p: P) => void; pop: () => void };
 
-/** `start`: a page already pushed when the sheet opens (an address that names it), so Back goes to the root. */
+/**
+ * `start`: a page already pushed when the sheet opens (an address that names it), so the sheet's Back goes to the root;
+ * the address is its entry, so the phone's or browser's Back closes the sheet from it. Each page pushed after has its
+ * own history entry (map/backLayers.ts), so that Back goes one page back before the sheet closes, and a sheet opened
+ * again on one of those entries opens on the pages it had.
+ */
 export function usePageStack<P>(root: P, start?: P): PageStack<P> {
-  const [pages, setPages] = useState<P[]>(() => (start === undefined || start === root ? [root] : [root, start]));
+  const router = useRouter();
+  const [pages, setPages] = useState<P[]>(() => {
+    const kept = keptPages<P>(router.history.location.state, router.history.location.pathname);
+    if (kept) return [root, ...kept];
+    return start === undefined || start === root ? [root] : [root, start];
+  });
   const [dir, setDir] = useState<1 | -1>(1);
   const push = useCallback((p: P) => {
     setDir(1);
@@ -24,6 +37,11 @@ export function usePageStack<P>(root: P, start?: P): PageStack<P> {
     setDir(-1);
     setPages((s) => popPage(s));
   }, []);
+  const pushed = pages.slice(1);
+  useBackLayers(pushed.length, (n) => {
+    setDir(-1);
+    setPages((s) => s.slice(0, Math.max(1, s.length - n)));
+  }, pushed, start === undefined || start === root ? 0 : 1);
   return { page: pages[pages.length - 1]!, depth: pages.length - 1, dir, push, pop };
 }
 
@@ -37,7 +55,7 @@ export function useSheetEscape(depth: number, pop: () => void) {
   useEffect(() => {
     if (depth === 0) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim], [data-zone-card]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim], [data-zone-card]') || fieldKeepsEscape(e)) return;
       e.preventDefault();
       pop();
     };

@@ -186,7 +186,7 @@ test('a signed-out section sheet shows the scores and the bar, and no sentence a
   await expect(sheet).not.toContainText(/send/i);
 });
 
-test('picking a crew ink in Crew recolours that crew\'s sections for other viewers', async ({ browser, page }, info) => {
+test('picking a crew ink in Crew recolours that crew\'s sections for other viewers', async ({ browser, page, baseURL }, info) => {
   const picked = INKS.find((i) => i.id !== defaultInk('crew1') && i.id !== defaultInk('cA'))!;
   const server = { ink: null as string | null }; // what the "server" has stored for Low Tide
   const state = () => crewMapState({ crew1: server.ink });
@@ -203,8 +203,8 @@ test('picking a crew ink in Crew recolours that crew\'s sections for other viewe
   // Viewer B: another climber in a different crew, in their own context.
   const other = await browser.newContext({
     ...info.project.use,
-    baseURL: 'http://localhost:4173',
-    storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }, { name: 'vekt:mapView', value: 'crew' }] }] },
+    baseURL,
+    storageState: { cookies: [], origins: [{ origin: new URL(baseURL!).origin, localStorage: [{ name: 'vekt.gym', value: 'sst' }, { name: 'vekt:mapView', value: 'crew' }] }] },
   });
   const b = await other.newPage();
   await mockCrew(b, { ...ME, id: 'u9', crewId: 'cB' }, { ...CREW, id: 'cB', name: 'Driftwood' });
@@ -229,7 +229,7 @@ test('picking a crew ink in Crew recolours that crew\'s sections for other viewe
 });
 
 test('the TV still shows the crew view', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'the TV page is built for 1920×1080');
+  test.skip(info.project.name.replace('old-', '') !== 'desktop', 'the TV page is built for 1920×1080');
   await mockCrew(page, null);
   await serve(page);
   await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json(TvCrewsSchema.parse({ crews: [{ id: 'crew1', name: 'Low Tide', points: 7, walls: 3 }, { id: 'cA', name: 'Granite', points: 5, walls: 2 }] }))));

@@ -15,10 +15,13 @@ export const PRIVACY: LegalDoc = {
       head: 'What VEKT stores',
       body: [
         'Your sign-in: your email address, the sign-in provider you used, and a record of each signed-in session. That record includes your IP address and browser.',
-        'Your profile: the display name you pick and your birth year. We keep the year only, to check you are 18 or older.',
+        'Your profile: the display name you pick and your birth year. We keep the year only, to check you are 18 or older. Your height and reach, if you add them.',
         'Your play: the climbs you log, flashes, grade and style votes, the walls and banners you win, your league weeks, XP, crews and reactions.',
+        'What you make: comments, lists, spray wall problems, photos and videos you add, and any logbook you import.',
+        'Your location, if you allow it: when you check in, mark a climb or log a send, VEKT asks your phone where it is, to confirm you are at the gym. That position (latitude, longitude and how accurate it was) is saved with the send. It is removed when you delete the send or your account.',
         'Your safety choices: who you blocked, what you reported, and your privacy setting.',
-        'Notifications: if you turn push on, the address your browser gives us to send pushes, plus your push settings.',
+        'Notifications: if you turn push on, the address your browser or phone gives us to send pushes, plus your push settings.',
+        'Error reports: if the app breaks, it sends us the error message, where in our code it happened, the screen you were on and whether you were on the website or the phone app, so we can fix it. No climbs, names or anything you typed.',
         'Your agreement to these terms: which version you agreed to and when.',
       ],
     },
@@ -26,6 +29,7 @@ export const PRIVACY: LegalDoc = {
       head: 'Why',
       body: [
         'To run the game: show walls, score sends, run the weekly league and crews, and send the notifications you turned on.',
+        'To keep territory fair: a send only takes a wall when VEKT can tell you were at the gym. That is the only thing your location is used for.',
         'To keep VEKT safe: enforce the 18+ rule, handle reports and blocks, and stop abuse such as spam sign-ins.',
         'We do not show ads, sell your data, or track you across other sites or apps.',
       ],
@@ -34,18 +38,18 @@ export const PRIVACY: LegalDoc = {
       head: 'Who can see what',
       body: [
         'Other players see your display name, the walls you hold and where you rank. Turn off “Show my name to everyone” in Settings, and strangers see “A climber” instead. Your crew still sees your name.',
-        'Other climbers can see which climbs you sent, when, and whether you flashed them, along with your climbing stats, who you follow and who follows you. Turn on “Private account” in Settings, and they see only your name. Mark a session private, and that day’s sends stay hidden.',
+        'Other climbers can see which climbs you sent, when, and whether you flashed them, along with your climbing stats, who you follow and who follows you. Turn on “Private account” in Settings, and only your crew and the people who already follow you see these. Everyone else sees only your name, and new followers can come only from your crew. Mark a session private, and that day’s sends stay hidden.',
         'People you block don’t see you on the social side of VEKT, and you don’t see them.',
-        'Nobody sees your email, birth year or reports, except the VEKT operator when handling safety.',
+        'Nobody sees your email, birth year, location or reports, except the VEKT operator when handling safety.',
       ],
     },
     {
       head: 'Who else handles it',
       body: [
         'Cloudflare hosts VEKT and its database.',
-        'Google handles sign-in if you choose “Continue with Google”. Google then knows you used VEKT.',
+        'Google or Apple handles sign-in if you choose “Continue with Google” or “Sign in with Apple”. That company then knows you used VEKT.',
         'If you sign in by email, the sign-in email is sent through our email provider.',
-        'Push notifications pass through your browser’s push service, run by Apple, Google or Mozilla, which delivers them to your device.',
+        'Push notifications pass through your browser’s or phone’s push service, run by Apple, Google or Mozilla, which delivers them to your device.',
         'Wall and climb data comes from the gym’s setting tools. It is about the walls, not about you.',
       ],
     },
@@ -67,7 +71,7 @@ export const PRIVACY: LegalDoc = {
     {
       head: 'Your choices',
       body: [
-        'Download: Settings → Your data → Download my data gives you everything VEKT stores about you as a file.',
+        'Download: Settings → Your data → Download my data gives you your profile, your play and what you made as a file, including any saved locations. For the rest, such as your sign-in records, write to us.',
         'Delete: Settings → Your data → Delete account hides you at once. After 30 days your account and play history are deleted for good. Sign back in within the 30 days to restore it. Finished league results stay, shown as “A climber”.',
         'Notifications: switch each one off in Settings, or turn push off in your browser.',
         `Anything else, including a question or a request about your data: write to ${CONTACT}.`,

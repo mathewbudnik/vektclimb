@@ -16,6 +16,7 @@ import { perGrade, pourColour, pourInto, projectReset, targetLines } from './res
 import { BottomAction } from '../design/foot';
 import { Note, SetterShell } from './SetterShell';
 import { expectedOf, targetsFor } from './targets';
+import { ask } from '../design/confirm';
 
 /** An empty chart still shows its grades: V0 to V10 on boulders (a route chart has no fixed range). */
 const EMPTY: Record<WallKind, GradeBar[]> = { boulder: Array.from({ length: 11 }, (_, grade) => ({ grade, total: 0, parts: [] })), rope: [] };
@@ -74,15 +75,15 @@ export function ResetScreen() {
 
   const back = { to: `/setter/${slug}/wall/${wallId}`, label: 'Back to the wall' };
   const title = fill ? 'Fill-in' : 'Reset';
-  if (gym.isPending || wall.isPending) return <SetterShell title={title} back={back}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data || !wall.data) return <SetterShell title={title} back={back}><Note>This wall couldn’t be loaded.</Note></SetterShell>;
+  if (gym.isPending || wall.isPending) return <SetterShell column="lg:max-w-[980px]" title={title} back={back}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data || !wall.data) return <SetterShell column="lg:max-w-[980px]" title={title} back={back}><Note>This wall couldn’t be loaded.</Note></SetterShell>;
   const g = gym.data;
   const w = wall.data;
   const target = w.pending ?? w.current;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the Home page.</Note></SetterShell>;
-  if (!fill && w.pending) return <SetterShell gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} already has a planned set ({w.pending.name}). Publish or fill in that one first.</Note></SetterShell>;
-  if (fill && !target) return <SetterShell gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} has no set to fill in. Plan a reset instead.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell column="lg:max-w-[980px]" gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. The owner can move it to VEKT in Gym settings.</Note></SetterShell>;
+  if (!fill && w.pending) return <SetterShell column="lg:max-w-[980px]" gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} already has a planned set ({w.pending.name}). Publish or fill in that one first.</Note></SetterShell>;
+  if (fill && !target) return <SetterShell column="lg:max-w-[980px]" gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} has no set to fill in. Plan a reset instead.</Note></SetterShell>;
 
   const grand = totalOf(counts);
   const distribution = toDistribution(counts);
@@ -94,7 +95,7 @@ export function ResetScreen() {
   const oldLabel = fill ? (target === w.pending ? 'Show the planned set' : 'Show the set that’s up') : 'Show previous set';
 
   const submit = async (setNow: boolean) => {
-    if (setNow && w.current && !window.confirm(`Set ${wallLabel(slug, w.name)} now? The ${nClimbs(w.current.climbs.filter((c) => !c.stripped).length)} up now come off the climber map.`)) return;
+    if (setNow && w.current && !(await ask(`Set ${wallLabel(slug, w.name)} now? The ${nClimbs(w.current.climbs.filter((c) => !c.stripped).length)} up now come off the climber map.`, { yes: 'Set it now', no: 'Cancel', destructive: true }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -121,7 +122,7 @@ export function ResetScreen() {
   };
 
   return (
-    <SetterShell gym={shell} title={`${title}: ${wallLabel(slug, w.name)}`} back={back}>
+    <SetterShell column="lg:max-w-[980px]" gym={shell} title={`${title}: ${wallLabel(slug, w.name)}`} back={back}>
       <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
         {fill ? (
           <p className="text-[15px]">
@@ -138,7 +139,7 @@ export function ResetScreen() {
             </Field>
             <div className="sm:col-span-2">
               <Field label="Notes">
-                <textarea className={`${input} min-h-20 py-2`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                <textarea className={`${input} h-auto min-h-20 py-2`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
               </Field>
             </div>
           </div>

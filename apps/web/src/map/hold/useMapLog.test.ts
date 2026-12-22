@@ -178,6 +178,29 @@ describe('createMapLog: sends', () => {
     expect(send(deps)).toHaveLength(2);
   });
 
+  it('hands a synced send to the server list once it has it, so a send deleted later reads unsent again', async () => {
+    const { ml } = make();
+    ml.logSend(climb, false);
+    ml.confirm(new Set());
+    expect(state.localSent.has('c1')).toBe(true); // held for Undo
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    await resolveNext();
+    ml.confirm(new Set());
+    expect(state.localSent.has('c1')).toBe(true); // the server list has not caught up yet
+    ml.confirm(new Set(['c1']));
+    expect(state.localSent.has('c1')).toBe(false); // the server list now says sent, and is the truth from here
+  });
+
+  it('forgets the ticks made on this phone when another player (or nobody) is signed in', async () => {
+    const { ml } = make();
+    ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    await resolveNext();
+    expect(state.localSent.has('c1')).toBe(true);
+    ml.forgetLocal();
+    expect(state.localSent.size).toBe(0);
+  });
+
   it('a failed post puts the chip back and shows failed', async () => {
     const { deps, ml } = make();
     ml.logSend(climb, false);
@@ -221,6 +244,7 @@ describe('createMapLog: sends', () => {
     await vi.advanceTimersByTimeAsync(UNDO_MS);
     await resolveNext({ status: 'synced', accepted: [{ clientId: 'x', xp: 5, reason: 'unverified' }] as never, rejected: [] });
     expect(state.bar).toMatchObject({ phase: 'saved', notice: expect.stringContaining('Unverified location') });
+    expect(state.bar).toMatchObject({ short: 'No territory · location not confirmed' });
     await vi.advanceTimersByTimeAsync(RESULT_MS);
     expect(state.bar).not.toBeNull();
     await vi.advanceTimersByTimeAsync(NOTICE_MS - RESULT_MS - 1);

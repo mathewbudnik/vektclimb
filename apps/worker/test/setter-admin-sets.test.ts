@@ -70,10 +70,28 @@ describe('delete a set', () => {
 
 describe('gym settings', () => {
   it('reads and saves name, timezone, address and rotation', async () => {
-    expect(await (await f.call('GET', '/api/setter/gyms/sst/admin/settings', undefined, cookie)).json()).toEqual({ name: 'SST', timezone: 'America/Chicago', address: null, staleWeeks: 8 });
+    expect(await (await f.call('GET', '/api/setter/gyms/sst/admin/settings', undefined, cookie)).json()).toEqual({ name: 'SST', timezone: 'America/Chicago', address: null, staleWeeks: 8, owner: true });
     const next = { name: 'Silver Street', timezone: 'America/New_York', address: '2416 Brunner', staleWeeks: 6 };
-    expect(await (await f.call('PUT', '/api/setter/gyms/sst/admin/settings', next, cookie)).json()).toEqual(next);
+    expect(await (await f.call('PUT', '/api/setter/gyms/sst/admin/settings', next, cookie)).json()).toEqual({ ...next, owner: true });
     expect((await (await f.call('GET', '/api/setter/gyms/sst', undefined, cookie)).json()).staleWeeks).toBe(6);
+  });
+
+  it('a head setter saves address and rotation, but only an owner renames the gym or moves its time zone', async () => {
+    const h = await f.signIn('hana');
+    f.addStaff(h.email, 'admin');
+    const put = (b: unknown) => f.call('PUT', '/api/setter/gyms/sst/admin/settings', b, h.cookie);
+    const base = { name: 'SST', timezone: 'America/Chicago', address: null, staleWeeks: 8 };
+    expect(await (await f.call('GET', '/api/setter/gyms/sst/admin/settings', undefined, h.cookie)).json()).toEqual({ ...base, owner: false });
+    const ok = await put({ ...base, address: '2416 Brunner', staleWeeks: 6 });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ ...base, address: '2416 Brunner', staleWeeks: 6, owner: false });
+    for (const change of [{ timezone: 'America/New_York' }, { name: 'Silver Street' }]) {
+      const res = await put({ ...base, staleWeeks: 4, ...change });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: 'owner_only' });
+    }
+    expect(f.db.prepare("select g.name, g.timezone, sg.stale_weeks from gyms g join setter_gyms sg on sg.gym_id = g.id where g.id = 'sst'").get())
+      .toEqual({ name: 'SST', timezone: 'America/Chicago', stale_weeks: 6 });
   });
 
   it('refuses a timezone that isn’t one', async () => {

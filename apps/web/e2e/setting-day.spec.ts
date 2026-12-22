@@ -109,7 +109,7 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   expect(jobs[0]!.down).toHaveLength(6);
   await page.locator('[data-tap^="n_"]').first().click();
   await expect.poll(() => jobs[0]!.who[0]).toBe('me');
-  if (process.env.DAY_SHOTS && test.info().project.name === 'desktop') {
+  if (process.env.DAY_SHOTS && test.info().project.name.replace('old-', '') === 'desktop') {
     await page.waitForTimeout(1600);
     await page.screenshot({ path: `${process.env.DAY_SHOTS}/5-desktop-grades.png` });
   }
@@ -228,7 +228,7 @@ test('Publish waits for Kai: grey and says Kai has 2 left, then goes up once Kai
 });
 
 test('Back on an open wall goes out to the whole gym: the tab bar comes back and no work changes', async ({ page }, info) => {
-  test.skip(info.project.name !== 'mobile', 'the tab bar hides only on a phone');
+  test.skip(info.project.name.replace('old-', '') !== 'mobile', 'the tab bar hides only on a phone');
   const jobs = await serve(page);
   await strip(page);
   await page.locator('[data-tap^="n_"]').first().click();
@@ -277,6 +277,8 @@ test('old plans are reset on the map, without leaving the setting day', async ({
   await expect(page.locator('[data-note]')).toHaveText('2 walls reset');
   expect(sent).toEqual([{ walls: [{ wallId: W, setId: `p-${W}`, boulders: 2, sections: 0, restoreId: null }, { wallId: 'sst-w4493', setId: 'p-sst-w4493', boulders: 0, sections: 0, restoreId: 's7' }] }]);
   expect(dialogs).toEqual([]);
+  // Nor the app's own confirm: the board's question bar asked (D16).
+  await expect(page.locator('[data-confirm]')).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/day/${DATE}$`));
   await page.waitForTimeout(800);
   await page.screenshot({ path: info.outputPath('after.png') });
@@ -290,7 +292,7 @@ test('old plans are reset on the map, without leaving the setting day', async ({
 test.describe('on a touch phone', () => {
   test.use({ hasTouch: true });
   test('every tap target on a phone is at least 44 px, and overlapping names open the one tapped', async ({ page }, info) => {
-    test.skip(info.project.name !== 'mobile', 'a phone at 390 px');
+    test.skip(info.project.name.replace('old-', '') !== 'mobile', 'a phone at 390 px');
     // Silver Street's eight colors, so the color row is as wide as the gym's.
     const eight = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink', 'Black'].map((name, sort) => ({ ...COLORS[0]!, id: `co-${sort}`, name, hex: ['#f5001d', '#ff8a00', '#ffe500', '#16b24b', '#376bfb', '#8a3ffc', '#ff5fb0', '#1a1a1a'][sort]!, sort }));
     const jobs = await serve(page, { colors: eight });
@@ -477,7 +479,7 @@ async function pointer(page: Page) {
 
 test.describe('any climb', () => {
   // A finger on the phone, the mouse on the computer.
-  test.use({ hasTouch: async ({}, use, info) => use(info.project.name === 'mobile') }); // eslint-disable-line no-empty-pattern
+  test.use({ hasTouch: async ({}, use, info) => use(info.project.name.replace('old-', '') === 'mobile') }); // eslint-disable-line no-empty-pattern
 
   test('one that is already up: a tap opens its grade, then its color; undo brings both back; bare map puts it down', async ({ page }) => {
     const climbs = mine(gym.climbs);
@@ -599,7 +601,7 @@ test.describe('any climb', () => {
   });
 
   test('while a climb is held the other walls show theirs, and it trades with one of them', async ({ page }, info) => {
-    test.skip(info.project.name !== 'mobile', 'a wide screen opens this wall too close to see another');
+    test.skip(info.project.name.replace('old-', '') !== 'mobile', 'a wide screen opens this wall too close to see another');
     const climbs = mine(gym.climbs);
     await serve(page, { climbs });
     await openWall(page);
@@ -683,7 +685,7 @@ test.describe('any climb', () => {
     const now = await middle(page, id);
     await page.mouse.click(now[0], now[1] + 90);
     await expect(line(page)).toHaveText('Tap a climb to change or strip');
-    if (info.project.name === 'mobile') {
+    if (info.project.name.replace('old-', '') === 'mobile') {
       const at = await middle(page, id);
       await p.send('touchStart', [at]);
       await page.waitForTimeout(350);

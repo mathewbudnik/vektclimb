@@ -234,6 +234,8 @@ export function GymPageView({ slug, go, back }: { slug: string; go: (href: strin
   const known = isGymSlug(slug);
   const q = useGymPage(slug, ok && known);
 
+  // Who is signed in could not be read (API down): the page query never runs, so it would load for good.
+  const meFailed = me.isError && !me.data;
   let body: ReactNode;
   if ((!me.isPending && !me.isError && !ok) || signedOut(q.error))
     body = (
@@ -249,13 +251,13 @@ export function GymPageView({ slug, go, back }: { slug: string; go: (href: strin
         <A href="/" go={go} className={sprayTextButton(TEXT_BUTTON)}>Back to the map</A>
       </Quiet>
     );
-  else if (me.isPending || q.isPending)
+  else if (me.isPending || (q.isPending && !meFailed))
     body = <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the gym page</p></Quiet>;
   else if (q.isError || me.isError || q.data === undefined)
     body = (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load the gym page.</p>
-        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
+        <button type="button" onClick={() => void (meFailed ? me.refetch() : q.refetch())} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     );
   else body = <Loaded page={q.data} slug={slug} go={go} />;

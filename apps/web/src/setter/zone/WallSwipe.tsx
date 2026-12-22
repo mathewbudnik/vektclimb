@@ -103,12 +103,12 @@ export function WallSwipe({ climbs, at, onAt, onOpen, onComplete, onStatus, busy
               {picking ? (
                 <span
                   data-picked={picked || undefined}
-                  className={`absolute top-3 right-3 grid size-5 place-items-center rounded-full ${picked ? 'bg-[var(--setter-accent)] text-[#121214]' : 'border-2 border-white/30'}`}
+                  className={`absolute top-3 right-3 grid size-5 place-items-center rounded-full ${picked ? 'bg-[var(--setter-accent)] text-bg' : 'border-2 border-white/30'}`}
                 >
                   {picked && <RemixIcon name="check" className="size-[15px]" />}
                 </span>
               ) : c.done && (
-                <span data-done className="absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-white text-[#121214]">
+                <span data-done className="absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-white text-bg">
                   <RemixIcon name="check" className="size-[15px]" />
                 </span>
               )}

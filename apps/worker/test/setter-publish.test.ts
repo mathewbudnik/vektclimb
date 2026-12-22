@@ -82,6 +82,15 @@ describe('reset', () => {
     expect(f.db.prepare(`select count(*) as n from setter_climbs where set_id not in (select id from setter_sets)`).get()).toEqual({ n: 0 });
   });
 
+  it('a plain setter on the crew can publish a set', async () => {
+    const pending = await (await reset(false, { '3': 1 })).json();
+    const s = await f.signIn('sam');
+    f.addStaff(s.email, 'setter');
+    const res = await f.call('POST', `/api/setter/sets/${pending.id}/publish`, {}, s.cookie);
+    expect(res.status).toBe(200);
+    expect((await res.json()).status).toBe('current');
+  });
+
   it('publishes: the old set is banked, the map shows the new climbs with spots', async () => {
     const pending = await (await reset(false, { '3': 2, '5': 1 })).json();
     const res = await f.call('POST', `/api/setter/sets/${pending.id}/publish`, {}, cookie);
@@ -98,6 +107,36 @@ describe('reset', () => {
     expect(w.past).toHaveLength(1);
   });
 
+  it('a publish cut off after the new set went up is finished by the next press, not ended and opened again', async () => {
+    const pending = await (await reset(false, { '3': 2 })).json();
+    f.db.exec("create trigger cut before update of status on setter_sets when new.status = 'current' begin select raise(abort, 'cut off'); end");
+    await expect(publishSet(f.env, pending.id, NOW + 1000)).rejects.toThrow();
+    f.db.exec('drop trigger cut');
+    const live = () => f.db.prepare("select id, started_at from sets where wall_id = 'w1' and ended_at is null and status != 'archived'").all();
+    expect(live()).toEqual([{ id: expect.any(String), started_at: NOW + 1000 }]);
+    // the set is still planned until the next press: a grade changed and a climb added meanwhile go up with it
+    f.db.prepare('update setter_climbs set grade = 6 where id = ?').run(pending.climbs[0].id);
+    f.db.prepare(`insert into setter_climbs (id, set_id, wall_id, color_id, grade, status, created_at, updated_at) values ('late', ?, 'w1', ?, 7, 1, ${NOW + 2000}, ${NOW + 2000})`).run(pending.id, purple);
+    expect((await publishSet(f.env, pending.id, NOW + 120_000)).published).toBe(3);
+    expect(live()).toEqual([{ id: expect.any(String), started_at: NOW + 1000 }]);
+    expect(f.db.prepare("select count(*) as n from sets where wall_id = 'w1'").get()).toEqual({ n: 2 });
+    expect(f.db.prepare('select status, published_at from setter_sets where id = ?').get(pending.id)).toEqual({ status: 'current', published_at: NOW + 120_000 });
+    expect((await mapClimbs()).map((c) => c.grade).sort()).toEqual(['V3', 'V6', 'V7']);
+    const w = await (await f.call('GET', '/api/setter/walls/w1', undefined, cookie)).json();
+    expect(w.current.climbs.every((c: { live: boolean }) => c.live)).toBe(true);
+  });
+
+  it('a publish whose new set fails to start puts the old set back up', async () => {
+    const pending = await (await reset(false, { '3': 2 })).json();
+    f.db.exec("create trigger cut before insert on sets when new.wall_id = 'w1' begin select raise(abort, 'cut off'); end");
+    await expect(publishSet(f.env, pending.id, NOW + 1000)).rejects.toThrow();
+    f.db.exec('drop trigger cut');
+    expect(f.db.prepare("select status, ended_at from sets where id = 's1'").get()).toEqual({ status: 'turf', ended_at: null });
+    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4']);
+    expect((await publishSet(f.env, pending.id, NOW + 2000)).published).toBe(2);
+    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V3', 'V3']);
+  });
+
   it('sets the wall straight away with setNow', async () => {
     const s = await (await reset(true, { '5': 1 })).json();
     expect(s.status).toBe('current');
@@ -105,6 +144,20 @@ describe('reset', () => {
     // Climbs carry the set's date, not the moment someone pressed the button.
     expect(f.db.prepare("select set_at from climbs where source_id != 'p1'").all()).toEqual([{ set_at: NOW }]);
     expect(f.db.prepare('select date_set from setter_climbs where set_id = ?').all(s.id)).toEqual([{ date_set: NOW }]);
+  });
+
+  it('setNow leaves nothing behind when its climbs fail to save, or when another publish of the wall is going up', async () => {
+    const sets = () => f.db.prepare("select status from setter_sets where wall_id = 'w1' order by status").all();
+    f.db.exec("create trigger cut before insert on setter_climbs begin select raise(abort, 'cut off'); end");
+    expect((await reset(true, { '3': 2 })).status).toBe(500);
+    f.db.exec('drop trigger cut');
+    expect(sets()).toEqual([{ status: 'current' }]);
+    // a set of this wall stamped as going up a moment ago (a publish still running)
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at, published_at) values ('busy', 'sst', 'w1', 'B', ${NOW}, 'past', ${NOW}, ${Date.now()})`);
+    const res = await reset(true, { '3': 2 });
+    expect([res.status, await res.json()]).toEqual([409, { error: 'not_pending' }]);
+    expect(sets()).toEqual([{ status: 'current' }, { status: 'past' }]);
+    expect(f.db.prepare("select count(*) as n from setter_climbs where set_id not in (select id from setter_sets)").get()).toEqual({ n: 0 });
   });
 
   it('setNow refuses an empty set and climbs with no grade, and leaves nothing behind', async () => {
@@ -168,10 +221,10 @@ describe('fill-in and one more climb', () => {
     // Another edit moves the same one, and never adds a second.
     expect((await edit([whole], { grade: 7 })).status).toBe(200);
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4', 'V7']);
-    // Not while Plastic runs the gym.
+    // Not while Plastic runs the gym: the edit is refused.
     const other = await add(purple, null);
     f.db.exec('update setter_gyms set run_by_vekt = 0');
-    expect((await (await edit([other], { grade: 2 })).json()).climbs[0].live).toBe(false);
+    expect(await (await edit([other], { grade: 2 })).json()).toEqual({ error: 'not_run_by_vekt' });
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4', 'V7']);
   });
 
@@ -190,14 +243,6 @@ describe('the publish check (round 4)', () => {
     expect(await res.json()).toEqual({ error: 'not_ready', climbs: [{ climbId: pending.climbs[2].id, text: 'purple V?', problems: ['no_grade'] }] });
     expect(f.db.prepare('select status from setter_sets where id = ?').get(pending.id)).toEqual({ status: 'pending' });
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4']);
-  });
-
-  it('per-wall publish of the finished only checks the climbs that would go up', async () => {
-    const pending = await (await reset(false)).json();
-    f.db.prepare('update setter_climbs set status = 5 where id = ?').run(pending.climbs[0].id);
-    const res = await f.call('POST', `/api/setter/sets/${pending.id}/publish`, { finishedOnly: true }, cookie);
-    expect(res.status).toBe(200);
-    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V3']);
   });
 });
 
@@ -232,15 +277,6 @@ describe('keepUnready (round 4, publish day)', () => {
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4']);
   });
 
-  it('finished-only mode still deletes, as before', async () => {
-    const p = await planned();
-    finish(p.ids.slice(0, 1));
-    expect((await f.call('POST', `/api/setter/sets/${p.id}/publish`, { finishedOnly: true }, cookie)).status).toBe(200);
-    expect(row(p.ids[0]!).live).toBe(1);
-    expect(row(p.ids[1]!).deleted_at).not.toBeNull();
-    expect(row(p.ids[2]!).deleted_at).not.toBeNull();
-  });
-
   describe('allFinished', () => {
     const publish = (id: string, body: unknown) => f.call('POST', `/api/setter/sets/${id}/publish`, body, cookie);
     const setStatus = (id: string) => f.db.prepare('select status from setter_sets where id = ?').get(id);
@@ -262,9 +298,16 @@ describe('keepUnready (round 4, publish day)', () => {
       expect((await publish(pending.id, {})).status).toBe(200);
       expect(setStatus(pending.id)).toEqual({ status: 'current' });
     });
-    it('answers 400 when sent with finishedOnly', async () => {
+    it('answers 400 whole_sets_only when sent with finishedOnly, and the set stays planned', async () => {
       const pending = await (await reset(false, { '3': 2 })).json();
-      expect((await publish(pending.id, { allFinished: true, finishedOnly: true })).status).toBe(400);
+      f.db.prepare('update setter_climbs set status = 5 where id = ?').run(pending.climbs[0].id);
+      for (const body of [{ finishedOnly: true }, { allFinished: true, finishedOnly: true }]) {
+        const res = await publish(pending.id, body);
+        expect(res.status).toBe(400);
+        expect(await res.json()).toEqual({ error: 'whole_sets_only' });
+      }
+      expect(setStatus(pending.id)).toEqual({ status: 'pending' });
+      expect(f.db.prepare('select count(*) as n from setter_climbs where set_id = ? and deleted_at is not null').get(pending.id)).toEqual({ n: 0 });
     });
   });
 });

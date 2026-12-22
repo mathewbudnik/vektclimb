@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { weekOf } from '@vekt/engine';
 import { LeagueBoardSchema } from '@vekt/shared';
 import { app } from '../src/index';
+import { ensureWeek } from '../src/league';
 import { purgeDeleted } from '../src/purge';
 import { DAY, HOUR, addPlayer, fixture, type Fixture } from './sets-fixture';
 
@@ -73,6 +74,14 @@ function seedEverything(id: string) {
     ('r2-${id}', 'mate', 'ascent', 'a-${id}', 'SEND', ${t}),
     ('r3-${id}', 'mate', 'banner', 'bn-${id}', 'SEND', ${t}),
     ('r4-${id}', 'mate', 'fa', 'c1', 'SEND', ${t})`);
+  // Mate's Respect on their session and a milestone (target ids start with the author's id).
+  f.db.exec(`insert into reactions (id, user_id, target_type, target_id, kind, created_at) values
+    ('r5-${id}', 'mate', 'session', '${id}:sst:2026-11-24', 'RESPECT', ${t}),
+    ('r6-${id}', 'mate', 'milestone', '${id}:grade:5', 'RESPECT', ${t})`);
+  // A setter who also climbs: staff row linked to them, push devices and prefs.
+  f.db.exec(`insert into setter_staff (id, gym_id, email, user_id, name, role, added_at) values ('ss-${id}', 'sst', '${id}@example.invalid', '${id}', '${id}', 'setter', ${t})`);
+  f.db.exec(`insert into setter_push_subs (id, user_id, apns_token, created_at) values ('sps-${id}', '${id}', 'tok${id}', ${t})`);
+  f.db.exec(`insert into setter_push_prefs (user_id, off_json) values ('${id}', '[]')`);
   f.db.exec(`insert into follows (follower_id, followee_id, created_at) values ('${id}', 'mate', ${t}), ('mate', '${id}', ${t})`);
   f.db.exec(`insert into session_privacy (user_id, gym_slug, day, private, updated_at) values ('${id}', 'sst', '2026-11-24', 1, ${t}), ('mate', 'sst', '2026-11-24', 1, ${t})`);
   f.db.exec(`insert into climb_comments (id, climb_id, author_id, parent_id, body, created_at) values
@@ -134,6 +143,10 @@ const ROWS_OF: Record<string, string> = {
   holds_on_lists: "select count(*) n from moderation_holds where target_type = 'list' and target_id = 'l-' || ?",
   kaya_links: 'select count(*) n from kaya_links where user_id = ?',
   reactions_made: 'select count(*) n from reactions where user_id = ?',
+  reactions_on_sessions: "select count(*) n from reactions where target_type in ('session', 'milestone') and target_id like ?1 || ':%'",
+  setter_push_subs: 'select count(*) n from setter_push_subs where user_id = ?',
+  setter_push_prefs: 'select count(*) n from setter_push_prefs where user_id = ?',
+  setter_staff_link: 'select count(*) n from setter_staff where user_id = ?',
   reactions_on_them: "select count(*) n from reactions where target_id in (?1 || '', 'a-' || ?1, 'bn-' || ?1, 'c1')",
   league_members: 'select count(*) n from league_members where user_id = ?',
   blocks: 'select count(*) n from blocks where blocker_id = ?1 or blocked_id = ?1',
@@ -368,8 +381,8 @@ describe('purgeDeleted', () => {
     const board = async (q = '') =>
       LeagueBoardSchema.parse(await (await app.request(`${ORIGIN}/api/gyms/sst/league${q}`, { headers: { origin: ORIGIN } }, f.env)).json());
     expect((await board('?week=last')).rows.map((r) => r.displayName)).toEqual(['A climber', 'Mate']);
-    // Opening this week from last week's rows doesn't bring them back.
-    await board();
+    // Opening this week from last week's rows (the cron's roll) doesn't bring them back.
+    await ensureWeek(f.env.DB, 'sst', NOW);
     expect(f.db.prepare('select user_id from league_members where week_start = ?').all(THIS_WEEK)).toEqual([{ user_id: 'mate' }]);
   });
 

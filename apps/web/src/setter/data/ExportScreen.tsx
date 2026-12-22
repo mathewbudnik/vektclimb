@@ -10,7 +10,7 @@ import { RemixIcon } from '../../design/remixIcons';
 import { BottomAction } from '../../design/foot';
 import { Note, SetterShell } from '../SetterShell';
 
-const link = 'vekt-glass-row flex min-h-14 items-center justify-between gap-3 px-4 text-[16px]';
+const link = 'vekt-glass-row flex min-h-[60px] items-center justify-between gap-3 px-4 text-[16px]';
 const MAX_DAYS = 366;
 const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
 
@@ -79,10 +79,10 @@ export function ExportScreen() {
   const gym = useSetterGym(slug);
   const due = useSetterDue(slug);
   const title = 'Export';
-  if (gym.isPending || due.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data || !due.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  if (gym.isPending || due.isPending) return <SetterShell column="lg:max-w-2xl" title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data || !due.data) return <SetterShell column="lg:max-w-2xl" title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   return (
-    <SetterShell gym={{ slug: gym.data.slug, name: gym.data.name, role: gym.data.role }} title={title}>
+    <SetterShell column="lg:max-w-2xl" gym={{ slug: gym.data.slug, name: gym.data.name, role: gym.data.role }} title={title}>
       <Body slug={slug} today={due.data.today} />
     </SetterShell>
   );

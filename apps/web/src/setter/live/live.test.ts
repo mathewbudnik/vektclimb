@@ -9,11 +9,25 @@ vi.mock('../api', async (orig) => {
   return { ...real, call: vi.fn(async (method: string, path: string, body?: unknown) => (calls.push({ method, path, body }), answer(method, path, body))) };
 });
 
+// The iOS push plugin: registering answers with a token, and the test sees which listeners are still on.
+const listening = new Set<string>();
+let apnsFails = false;
+vi.mock('@capacitor/push-notifications', () => {
+  const handlers = new Map<string, (x: unknown) => void>();
+  return {
+    PushNotifications: {
+      requestPermissions: async () => ({ receive: 'granted' }),
+      addListener: async (name: string, fn: (x: unknown) => void) => (handlers.set(name, fn), listening.add(name), { remove: async () => void listening.delete(name) }),
+      register: async () => (apnsFails ? handlers.get('registrationError')?.({ error: 'not allowed' }) : handlers.get('registration')?.({ value: 'abc123' })),
+    },
+  };
+});
+
 const { SetterError } = await import('../api');
-const { dismiss, isNoConnection, memoryStore, replay, sendOrQueue, setStore, withWaiting } = await import('./offlineQueue');
+const { dismiss, isNoConnection, memoryStore, replay, sendOrQueue, setOwner, setStore, withWaiting } = await import('./offlineQueue');
 const { badgeText } = await import('./Bell');
 const { ago } = await import('./NoticesSheet');
-const { deviceLine } = await import('./PushSettings');
+const { deviceLine, turnOffNative, turnOnNative } = await import('./PushSettings');
 const { failedLine, waitingLine } = await import('./OfflineBar');
 const { keeps, NO_FILTER } = await import('../board/filter');
 const { latestUnread, LIVE_KEYS } = await import('../apiLive');
@@ -37,6 +51,7 @@ beforeEach(async () => {
   calls.length = 0;
   for (const x of await store.all()) await store.delete(x.id);
   await setStore(store);
+  await setOwner(null);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -84,6 +99,34 @@ describe('offline queue', () => {
       ['/climbs/c2', 9],
     ]);
     expect(await store.all()).toEqual([]);
+  });
+
+  it('a later save on the same climb keeps the version an earlier one left, even when the replay stops between them', async () => {
+    offline();
+    await sendOrQueue(done('c1', 4, 5));
+    await sendOrQueue({ ...done('c1', 4, 6), what: 'Status: Checked off' });
+    online();
+    answer = async () => {
+      if (calls.length === 1) return { version: 5 };
+      throw new TypeError('Failed to fetch');
+    };
+    expect(await replay()).toBe(1);
+    const [left] = await store.all();
+    expect(left!.body).toEqual({ version: 5, status: 6, pin: [1, 2] });
+  });
+
+  it('a save waits for the setter who made it: another sign-in on the phone neither sends nor sees it', async () => {
+    await setOwner('a@gym.test');
+    offline();
+    await sendOrQueue(done('c1', 1));
+    await setOwner('b@gym.test');
+    online();
+    answer = async () => ({ version: 2 });
+    expect(await replay()).toBe(0);
+    expect(calls).toEqual([]);
+    expect((await store.all()).map((x) => x.state)).toEqual(['waiting']);
+    await setOwner('a@gym.test');
+    expect(await replay()).toBe(1);
   });
 
   it('a save someone else got to first is kept as failed, not forced; a dismissed one is gone', async () => {
@@ -243,5 +286,33 @@ describe('small helpers', () => {
     expect(keeps(f({ unfinished: true }), c('a', 'red', 4))).toBe(true);
     expect(keeps(f({ unfinished: true }), c('a', 'red', 5))).toBe(false);
     expect(keeps(f({ unfinished: true, setter: 'a' }), c('b', 'red', 1))).toBe(false);
+  });
+});
+
+describe('setter push in the iOS app', () => {
+  it('turning off sends the token it was turned on with, and no listener is left behind', async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    answer = async () => ({ off: [], devices: 1, webKey: null });
+    await turnOnNative();
+    expect(calls.at(-1)).toEqual({ method: 'POST', path: '/push/native', body: { token: 'abc123' } });
+    await Promise.resolve();
+    expect(listening.size).toBe(0);
+    answer = async () => ({ off: [], devices: 0, webKey: null });
+    await turnOffNative();
+    expect(calls.at(-1)).toEqual({ method: 'POST', path: '/push/unsubscribe', body: { token: 'abc123' } });
+    vi.unstubAllGlobals();
+    answer = async () => ({});
+  });
+
+  it('with no token kept and iOS refusing to register, turning off still asks the server to drop this account’s phones', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    apnsFails = true;
+    answer = async () => ({ off: [], devices: 0, webKey: null });
+    await expect(turnOffNative()).resolves.toEqual({ off: [], devices: 0, webKey: null });
+    expect(calls.at(-1)).toEqual({ method: 'POST', path: '/push/unsubscribe', body: { allNative: true } });
+    apnsFails = false;
+    vi.unstubAllGlobals();
+    answer = async () => ({});
   });
 });

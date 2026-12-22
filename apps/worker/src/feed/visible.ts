@@ -1,25 +1,27 @@
 // Every audience and name rule of the Feed, in one place. Each card type adds its own case to visibleTo.
 import type { FeedCard, FeedView } from '@vekt/shared';
-import { relationsOf, type Relations } from './person';
+import { crewOrFollower, relationsOf, type Relations } from './person';
 
 /**
  * Relations plus what is known about the authors read so far: their private session ids,
- * hidden names (name off or held) and gone accounts (deleted, missing or game characters).
+ * hidden names (name off or held), private accounts (closed) and gone accounts (deleted, missing or game characters).
  */
-export type FeedCtx = Relations & { view: FeedView; private: Set<string>; hidden: Set<string>; gone: Set<string> };
+export type FeedCtx = Relations & { view: FeedView; private: Set<string>; hidden: Set<string>; closed: Set<string>; gone: Set<string> };
 
 export async function feedContext(db: D1Database, viewerId: string, view: FeedView): Promise<FeedCtx> {
-  return { ...(await relationsOf(db, viewerId)), view, private: new Set(), hidden: new Set(), gone: new Set() };
+  return { ...(await relationsOf(db, viewerId)), view, private: new Set(), hidden: new Set(), closed: new Set(), gone: new Set() };
 }
 
 /**
  * Whether a climber's posts reach the viewer at all: never across a block or from a gone account;
- * a hidden name only to its crew and to people who followed before (they see "A climber").
+ * a hidden name only to its crew and to people who followed before (they see "A climber");
+ * a private account likewise only to its crew and to people who followed before it went private.
  */
 export function personVisible(viewerId: string, authorId: string, ctx: FeedCtx): boolean {
   if (authorId === viewerId) return true;
   if (ctx.gone.has(authorId) || ctx.blocked.has(authorId)) return false;
-  if (ctx.hidden.has(authorId)) return ctx.crew.has(authorId) || ctx.follows.has(authorId);
+  if (ctx.hidden.has(authorId) && !crewOrFollower(ctx, authorId)) return false;
+  if (ctx.closed.has(authorId)) return crewOrFollower(ctx, authorId);
   return true;
 }
 

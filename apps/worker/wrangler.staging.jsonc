@@ -23,6 +23,8 @@
   "durable_objects": { "bindings": [{ "name": "GYM_ROOM", "class_name": "GymRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GymRoom"] }],
   "routes": [],
+  // Workers Logs: server errors (app.onError) and the app's own crash reports (/api/client-error) are kept there.
+  "observability": { "enabled": true },
   "workers_dev": true,
   "preview_urls": false,
   "triggers": { "crons": [] },

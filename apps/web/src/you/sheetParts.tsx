@@ -5,6 +5,7 @@ import { accentFor } from '@vekt/shared';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { GlassTile, SheetHeadButton } from '../design/sheetKit';
+import { TryAgain } from '../design/TryAgain';
 import { onboardingHref } from '../screens/Onboarding';
 
 /** The gym-level turquoise (owner 2026-12-14): the one accent on You. */
@@ -13,7 +14,6 @@ export const ACCENT = accentFor('turquoise', 'medium');
 export const ACCENT_DEEP = accentFor('turquoise', 'top');
 
 export const MUTED = '#9A99A2';
-export const QUIET = '#77767E';
 
 /**
  * A sheet page's header: the title and one quiet line, Close at the end; an optional lead (the avatar) before the title.
@@ -125,9 +125,7 @@ export function Retry({ what, onRetry, name }: { what: string; onRetry: () => vo
   return (
     <div role="alert" data-sheet-retry={name} className="flex flex-col items-start gap-3 px-5 pt-4">
       <p className="type-body">{what}</p>
-      <GlassTile name={`retry-${name}`} onTap={onRetry} className="type-label flex h-[40px] items-center rounded-full px-5">
-        Try again
-      </GlassTile>
+      <TryAgain name={`retry-${name}`} onTap={onRetry} />
     </div>
   );
 }
@@ -142,7 +140,7 @@ export function SignInPrompt({ text, cta }: { text: string; cta: string }) {
   return (
     <div data-profile-signed-out className="flex flex-col items-start gap-4 px-5 pt-4">
       <p className="type-body max-w-[34ch]">{text}</p>
-      <GlassTile name="sign-in" fill onTap={() => void router?.navigate({ href: onboardingHref(`${router.state.location.pathname}${router.state.location.searchStr}`) })} className="flex h-[50px] items-center justify-center rounded-full px-7 text-[16px] font-semibold">
+      <GlassTile name="sign-in" fill onTap={() => void router?.navigate({ href: onboardingHref(`${router.state.location.pathname}${router.state.location.searchStr}`) })} className="flex h-12 items-center justify-center rounded-full px-7 text-[16px] font-semibold">
         {cta}
       </GlassTile>
     </div>

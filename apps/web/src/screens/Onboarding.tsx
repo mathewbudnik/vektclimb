@@ -1,7 +1,7 @@
 import { PLAYABLE_GYMS, isGymSlug, type GymSlug } from '@vekt/shared';
 import { Link, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { gymFromUrl, useGym } from '../gym/GymContext';
@@ -13,6 +13,7 @@ import { GlassLink, PlainPage } from '../settings/PlainPage';
 import { TestSignIn, type TestAccount } from '../TestSignIn';
 import { isNative } from '../native/platform';
 import { NATIVE_GOOGLE_READY, visibleProviders } from '../native/social';
+import { SignOutText } from '../settings/signOut';
 import {
   ApiError,
   googleSignIn,
@@ -495,11 +496,14 @@ function ProfileStep({
   initialYear,
   lede,
   askTerms = false,
+  signOut = false,
   onDone,
 }: {
   initialName: string;
   initialYear?: number | null;
   lede?: string;
+  /** A quiet Sign out under Save: the name-reset step has no Close, so this is its way out. */
+  signOut?: boolean;
   /** Show the required agree checkbox: the player hasn't agreed to the current terms yet. */
   askTerms?: boolean;
   onDone: () => void;
@@ -600,6 +604,7 @@ function ProfileStep({
           <PosterButton type="submit" disabled={busy} className="w-full lg:w-auto lg:px-10">
             Save
           </PosterButton>
+          {signOut && <SignOutText className="mt-1 lg:items-start" />}
         </ActionBar>
       </form>
     </Panel>
@@ -688,6 +693,7 @@ export function OnboardingScreen() {
         initialName=""
         initialYear={me.data.birthYear}
         lede="Pick a new name."
+        signOut
         onDone={() => void navigate({ to: '/', replace: true })}
       />
     );
@@ -751,30 +757,37 @@ function GoTo({ href }: { href: string }) {
   return null;
 }
 
+/**
+ * Close: back to the entry behind onboarding when the app has one, so Back is not left on a copy of it. Opened directly,
+ * or from the welcome poster (`fromWelcome`: Close lands on the map, not the poster again), `back` in place of
+ * onboarding's entry.
+ */
+export function closeOnboarding(history: { canGoBack: () => boolean; back: () => void }, replace: (href: string) => void, back: string, fromWelcome = false): void {
+  if (history.canGoBack() && !fromWelcome) history.back();
+  else replace(back);
+}
+
 /** A round glass Close: 44 px, top right over the photo, as in the mock-up's send moment. It goes to `back`. */
 function CloseButton({ back }: { back: string }) {
   const router = useRouter();
+  const close = (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    const fromWelcome = (router.state.location.state as { fromWelcome?: boolean } | undefined)?.fromWelcome === true;
+    closeOnboarding(router.history, (href) => void router.navigate({ href, replace: true }), back, fromWelcome);
+  };
   const look = '-m-px grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-white';
   const icon = <RemixIcon name="close" className="size-[22px]" />;
   return (
     <div className="absolute top-[max(env(safe-area-inset-top),10px)] right-4">
       <PosterGlassLink className="size-11">
         {back === '/' ? (
-          <Link to="/" aria-label="Close" className={look}>
+          <Link to="/" replace aria-label="Close" className={look} onClick={close}>
             {icon}
           </Link>
         ) : (
-          // Back to the sheet that sent the climber here, in place of onboarding's entry.
-          <a
-            href={back}
-            aria-label="Close"
-            className={look}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-              e.preventDefault();
-              void router.navigate({ href: back, replace: true });
-            }}
-          >
+          // Back to the sheet that sent the climber here.
+          <a href={back} aria-label="Close" className={look} onClick={close}>
             {icon}
           </a>
         )}

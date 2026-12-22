@@ -139,6 +139,17 @@ describe('friends-tonight route', () => {
     expect(await tonight(me.cookie)).toEqual(EMPTY);
   });
 
+  it('keeps a followed private account (a follow from before it went private), but never a stranger', async () => {
+    const me = await player('Mat');
+    const bo = await player('Bo');
+    const out = await player('Outsider');
+    follow(me, bo);
+    climb('c1');
+    f.db.exec(`update players set private_account = 1 where id in ('${bo.id}', '${out.id}')`);
+    send(bo.id, 'c1'); send(out.id, 'c1');
+    expect(await tonight(me.cookie)).toEqual({ climbs: { c1: 1 }, sends: 1, climbers: 1 });
+  });
+
   it('carries only counts: no ids or names of climbers', async () => {
     const me = await player('Mat');
     const bo = await player('Bo');

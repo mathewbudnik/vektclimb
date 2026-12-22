@@ -28,8 +28,9 @@ vi.mock('./useBrowse', () => ({ useBrowse: () => b, useBrowseCount: () => null, 
 vi.mock('./useHolds', () => ({ useHolds: () => ({ data: { holds: [] } }) }));
 vi.mock('./useSprayLists', () => ({ useWallLists: () => ({ data: { gym: [], mine: [] } }) }));
 
-const { SprayFrame, SprayPill, GlassBack, GlassConfirm, GLASS_TAP, CHOICE_GLASS, onGlassTap, sprayTextButton } = await import('./glass');
+const { SprayFrame, SprayPill, GlassBack, GLASS_TAP, CHOICE_GLASS, onGlassTap, sprayTextButton } = await import('./glass');
 const { haptics } = await import('../design/haptics');
+const { GlassConfirm } = await import('../design/confirm');
 const { SprayBack } = await import('./SprayBack');
 const { MoreButton } = await import('./OverflowMenu');
 const { ProblemBrowser } = await import('./ProblemBrowser');
@@ -190,7 +191,7 @@ describe('a glass confirm', () => {
   it('is two glass capsules, the destructive one first and red', () => {
     const h = wrap(<GlassConfirm yes="Delete" no="Cancel" yesLabel="Delete comment" onYes={noop} onNo={noop} />);
     expect(h).toMatch(/data-glass-confirm/);
-    expect(h).toMatch(/<button[^>]*data-control="confirm-yes"[^>]*aria-label="Delete comment"[^>]*style="color:var\(--red\)"[^>]*>Delete<\/button>/);
+    expect(h).toMatch(/<button[^>]*data-control="confirm-yes"[^>]*aria-label="Delete comment"[^>]*style="color:var\(--ink-vermilion-text\)"[^>]*>Delete<\/button>/);
     expect(h).toMatch(/<button[^>]*data-control="confirm-no"[^>]*aria-label="Cancel"[^>]*>Cancel<\/button>/);
     expect(h).not.toContain('opacity-40');
   });

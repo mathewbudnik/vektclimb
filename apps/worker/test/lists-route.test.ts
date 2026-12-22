@@ -262,12 +262,20 @@ describe('Review focus 3: owners and visibility', () => {
     expect((await getList(L, a.cookie)).status).toBe(200);
   });
 
-  it('a private account still has public lists', async () => {
-    const a = await player('Ann');
-    const b = await player('Bea');
+  it("a private account's public lists open to its crew and earlier followers only, never across a block", async () => {
+    const [a, b, c, d] = [await player('Ann'), await player('Bea'), await player('Cy'), await player('Di')];
     const L = await make(b, 'Mine', true);
-    f.db.exec(`update players set private_account = 1 where id = '${b.id}'`);
-    expect((await getList(L, a.cookie)).status).toBe(200);
+    f.db.exec(`insert into follows (follower_id, followee_id, created_at) values ('${c.id}', '${b.id}', 0);
+      update players set private_account = 1 where id = '${b.id}';
+      insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Crew', 'ABC', '${d.id}', 0);
+      insert into crew_members (crew_id, user_id, joined_at) values ('cr1', '${d.id}', 0), ('cr1', '${b.id}', 0)`);
+    const unknown = await shape(await getList('nope', a.cookie));
+    expect(await shape(await getList(L, a.cookie))).toEqual(unknown);
+    expect((await getList(L, b.cookie)).status).toBe(200);
+    expect((await getList(L, c.cookie)).status).toBe(200);
+    expect((await getList(L, d.cookie)).status).toBe(200);
+    block(b.id, c.id);
+    expect((await getList(L, c.cookie)).status).toBe(404);
   });
 
   it('a hold on the list is a 404 for strangers and 200 for the owner; your own report hides it from you', async () => {

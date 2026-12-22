@@ -54,6 +54,22 @@ describe('try queue', () => {
     expect(fetch.mock.calls.slice(1).map(([u]) => u)).toEqual(['/api/climbs/c1/tries', '/api/climbs/c2/tries']);
   });
 
+  // A POST whose answer was lost is replayed; its id lets the server count it once (api-contract-4).
+  it('sends a try with its own client id, the same one on every retry; a row saved before ids had none', async () => {
+    const q = fresh();
+    const fetch = stub(offline);
+    await q.add(row({ climbId: 'c1', clientId: 'tap-1' }));
+    await q.add(row({ climbId: 'c2' }));
+    await q.flush(A);
+    fetch.mockImplementation(async () => answer(200, { tries: 1 }));
+    await q.flush(A);
+    expect(bodies(fetch)).toEqual([
+      ['/api/climbs/c1/tries', { delta: 1, at: T, clientId: 'tap-1' }],
+      ['/api/climbs/c1/tries', { delta: 1, at: T, clientId: 'tap-1' }],
+      ['/api/climbs/c2/tries', { delta: 1, at: T }],
+    ]);
+  });
+
   it('keeps the try on a 5xx', async () => {
     const q = fresh();
     const fetch = stub(async () => answer(503));
@@ -175,5 +191,20 @@ describe('withPending', () => {
   it('nothing pending gives the server answer back', () => {
     const server = { climbs: { c1: { tries: 2, project: false } } };
     expect(withPending(server, {})).toBe(server);
+  });
+});
+
+describe('try queue on a stalled connection', () => {
+  it('gives up on a POST that never answers and keeps the try', async () => {
+    const stall = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(stall.signal);
+    stub((_u, init) => new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal!.reason))));
+    const q = fresh();
+    await q.add(row());
+    const flushed = q.flush(A);
+    await vi.waitFor(() => expect(timeout).toHaveBeenCalledWith(15_000));
+    stall.abort(new DOMException('timed out', 'TimeoutError'));
+    expect(await flushed).toEqual({ answered: 0, left: 1, blocked: false, sent: [] });
+    timeout.mockRestore();
   });
 });

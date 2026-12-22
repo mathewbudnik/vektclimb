@@ -92,7 +92,7 @@ export function CaptureMoment({
           ))}
         </div>
         {glass ? (
-          <GlassButton ref={button} shape="capsule" lens={false} onClick={onContinue} className="vekt-glass-fill h-[50px] w-full shrink-0 justify-center text-[16px] font-semibold">
+          <GlassButton ref={button} shape="capsule" lens={false} onClick={onContinue} className="vekt-glass-fill h-12 w-full shrink-0 justify-center text-[16px] font-semibold">
             Continue
           </GlassButton>
         ) : (

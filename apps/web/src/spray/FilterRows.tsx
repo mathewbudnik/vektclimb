@@ -112,10 +112,10 @@ export function FilterRows({ draft, change, presets, canPickHold, onPickHold, li
       {/* At the foot of the screen while the rows scroll under it: -2.5rem undoes the sheet's own 2.5rem foot padding (the
           kit's scroller), which sticky keeps clear; the fade is the sheet's own fill (84% opaque), so rows passing under it are dimmed. */}
       <div className="sticky -bottom-10 z-10 mt-6 grid grid-cols-2 gap-2 bg-linear-to-t from-[var(--gk-sheet-fill)] from-70% to-transparent px-4 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <GlassButton shape="capsule" lens={false} onClick={() => change({ ...clearedBrowse(draft), q: draft.q })} className="h-[50px] justify-center rounded-full px-3 text-[16px] font-semibold whitespace-nowrap">
+        <GlassButton shape="capsule" lens={false} onClick={() => change({ ...clearedBrowse(draft), q: draft.q })} className="h-12 justify-center rounded-full px-3 text-[16px] font-semibold whitespace-nowrap">
           {clearFilters}
         </GlassButton>
-        <GlassButton shape="capsule" lens={false} data-apply="" disabled={count === 0} onClick={() => onApply(draft)} className="vekt-glass-fill h-[50px] justify-center rounded-full px-3 text-[16px] font-semibold whitespace-nowrap disabled:opacity-40">
+        <GlassButton shape="capsule" lens={false} data-apply="" disabled={count === 0} onClick={() => onApply(draft)} className="vekt-glass-fill h-12 justify-center rounded-full px-3 text-[16px] font-semibold whitespace-nowrap disabled:opacity-40">
           {showCount(count)}
         </GlassButton>
       </div>

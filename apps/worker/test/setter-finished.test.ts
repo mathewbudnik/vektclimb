@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pieceName, SETTER_STATUS } from '@vekt/shared';
 import { NOW } from './sets-fixture';
-import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { dayRev, owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 const DATE = '2026-11-18';
 const API = '/api/setter';
@@ -36,7 +36,7 @@ beforeEach(async () => {
   f.db.exec(`update setter_sets set set_date = ${NOW - 30 * 86_400_000}`);
   const list = await (await f.call('POST', `${API}/gyms/sst/colors`, { name: 'Green', hex: '#22aa44' }, o.cookie)).json();
   green = list.find((c: { name: string }) => c.name === 'Green').id as string;
-  const d = await (await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 2 } }] }] }, o.cookie)).json();
+  const d = await (await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: await dayRev(f, 'sst', DATE, o.cookie), walls: [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 2 } }] }] }, o.cookie)).json();
   setId = d.walls[0].set.id;
   ana = await staffAs('ana');
   ben = await staffAs('ben');

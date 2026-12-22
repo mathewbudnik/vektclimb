@@ -8,6 +8,7 @@ import {
   standInTier,
   tierForGrade,
   tierIndex,
+  weekOf,
   type Ascent,
   type GymConfig,
   type Tier,
@@ -28,12 +29,13 @@ import { requirePlayer } from '../auth';
 import { claimClimbBounties } from '../bounties';
 import { takesFrom } from '../takes';
 import type { Env } from '../index';
-import { sentOnTry, triesBefore } from '../projects';
+import { sentOnTry } from '../projects';
 import { pushSweepFor } from '../push/sweep';
 import { applyFreshProgress } from '../sets/fresh';
 import { gameOn } from '../game';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
 import { backdatedAt, hasVisit, isOpenAt, localDay, visitStatement, type OpenHours } from '../visits';
+import { NOT_VOID } from '../voids';
 
 export { isOpenAt, type OpenHours } from '../visits';
 
@@ -67,6 +69,13 @@ type StoredRow = {
   tries_before: number | null;
   /** The XP this send was paid, 0 when none (a repeat, or its climb was paid before). */
   xp: number;
+  gym_id: string;
+  climb_id: string;
+  logged_at: number;
+  effective_at: number;
+  hold_until: number | null;
+  /** 1 while the send is not deleted. */
+  live: number;
 };
 
 /** What GymRoom.applyAscents receives: the engine's ascent plus its hold. */
@@ -211,7 +220,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const { results: stored } = await db
     .prepare(
       `SELECT a.id, a.set_id, a.client_id, a.user_id, a.is_flash, a.is_repeat, a.tier_at_send, a.counts_for_territory,
-              a.reason, a.tries_before, c.grade_numeric,
+              a.reason, a.tries_before, c.grade_numeric, a.gym_id, a.climb_id, a.logged_at, a.effective_at, a.hold_until, ${NOT_VOID} AS live,
               COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind IN ('send', 'capture', 'capture_wall') AND x.ref_id = a.id), 0) AS xp
        FROM ascents a JOIN climbs c ON c.id = a.climb_id WHERE a.client_id IN (${placeholders(sends.length)})`,
     )
@@ -227,8 +236,27 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     else rejected.push({ clientId: s.clientId, reason: 'duplicate_client_id' });
   }
 
+  // A replay can't redo what ran after its first commit, but a climb bounty can be claimed again safely (once per ledger
+  // id): one missed when the first request was cut off after the save is paid now, stamped as it would have been then,
+  // unless that league week has already ended: then at now, as a released hold is (claimReleasedBounties).
+  const repaired: NonNullable<LogResponse['bounties']> = [];
+  if (game) {
+    for (const r of stored) {
+      if (r.user_id !== userId || r.gym_id !== gym.id || r.live !== 1 || r.counts_for_territory !== 1 || r.is_repeat !== 0 || r.hold_until !== null) continue;
+      try {
+        const send = { ascentId: r.id, clientId: r.client_id, userId, climbId: r.climb_id, tierAtSend: r.tier_at_send, effectiveAt: r.effective_at };
+        const at = weekOf(r.logged_at, gym.timezone).start === weekOf(now, gym.timezone).start ? r.logged_at : now;
+        repaired.push(...(await claimClimbBounties(db, gym.id, [send], at, cfg)));
+      } catch (e) {
+        console.error('claimClimbBounties on replay failed', e);
+      }
+    }
+  }
+
   const before = await currentPlacement(db, userId, gym.id);
-  if (fresh.length === 0) return { accepted, rejected, tier: { tier: before.tier, provisional: before.provisional } };
+  if (fresh.length === 0) {
+    return { accepted, rejected, tier: { tier: before.tier, provisional: before.provisional }, ...(repaired.length > 0 && { bounties: repaired }) };
+  }
 
   // 2. The climbs, scoped to this gym.
   const climbIds = [...new Set(fresh.map((s) => s.climbId))];
@@ -259,6 +287,19 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const scored = new Set(priorRows.filter((r) => r.counted === 1).map((r) => r.climb_id));
   const sentBefore = new Set(priorRows.map((r) => r.climb_id));
   const xpGiven = new Set(priorRows.filter((r) => r.payable === 1).map((r) => r.climb_id));
+  // Tries counted on the climbs not sent before, read once for the whole batch (the climb's first send freezes them).
+  const unsent = climbRows.map((c) => c.id).filter((id) => !sentBefore.has(id));
+  const triesOn = new Map<string, number>();
+  if (unsent.length > 0) {
+    const { results: triedRows } = await db
+      .prepare(
+        `SELECT climb_id, COALESCE(SUM(tries), 0) AS n FROM climb_tries WHERE user_id = ? AND climb_id IN (${placeholders(unsent.length)})
+         GROUP BY climb_id`,
+      )
+      .bind(userId, ...unsent)
+      .all<{ climb_id: string; n: number }>();
+    for (const r of triedRows) triesOn.set(r.climb_id, r.n);
+  }
   const window = await placementSends(db, userId, gym.id, now, cfg);
 
   // 3. Hourly cap on new sends (replays above don't count against it).
@@ -270,10 +311,15 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
 
   const statements: D1PreparedStatement[] = [];
   const ledger: LedgerAscent[] = [];
+  // is_repeat is settled again in the INSERT: a parallel request (another device, or the offline queue beside a live tap)
+  // may have saved this climb's counting first send since the read above, and then this one is a repeat (no flash, no tries).
   const insertAscent = db.prepare(
     `INSERT INTO ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat,
        tier_at_send, logged_at, effective_at, geo_status, geo_json, hold_until, counts_for_territory, reason, tries_before)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'vekt', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'vekt', CASE WHEN r = 1 THEN 0 ELSE ?8 END, r,
+       ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, CASE WHEN r = 1 THEN NULL ELSE ?18 END
+     FROM (SELECT CASE WHEN ?9 = 1 OR EXISTS (
+       SELECT 1 FROM ascents p WHERE p.user_id = ?3 AND p.climb_id = ?4 AND p.is_repeat = 0 AND p.counts_for_territory = 1) THEN 1 ELSE 0 END AS r)`,
   );
   const insertXp = db.prepare(SEND_XP_SQL);
   // Gym-local days this player has a visit for: read once per day, and added to when a send proves one.
@@ -284,8 +330,9 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   };
   const today = localDay(now, gym.timezone);
   // A send that names an earlier gym day (`day`) is back-dated: filed at that day's gym noon, never proven by a position.
+  // A live tap is never later than now, nor earlier than its climb's set started (a phone clock far behind, or tappedAt 0).
   const timeOf = (s: LogSend, climb: ClimbRow): { effectiveAt: number; backDated: boolean } | null => {
-    if (s.day === undefined || s.day === today) return { effectiveAt: Math.min(s.tappedAt, now), backDated: false };
+    if (s.day === undefined || s.day === today) return { effectiveAt: Math.max(Math.min(s.tappedAt, now), climb.set_started_at), backDated: false };
     const effectiveAt = backdatedAt(s.day, gym.timezone, climb, today);
     return effectiveAt === null ? null : { effectiveAt, backDated: true };
   };
@@ -361,7 +408,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     // Tries are frozen on the climb's first send (counting or not, the same "sent" the tries routes use): the larger
     // of what the client counted and the server's sum. Any try makes it no flash. Later sends carry no count.
     const firstSend = !isRepeat && !sentBefore.has(climb.id);
-    const tries = firstSend ? Math.max(s.tries ?? 0, await triesBefore(db, userId, climb.id)) : null;
+    const tries = firstSend ? Math.max(s.tries ?? 0, triesOn.get(climb.id) ?? 0) : null;
     // A repeat is never a flash, so a deleted unique send can't leave a live "flash" behind it.
     const isFlash = s.isFlash && !tries && !isRepeat;
 
@@ -419,7 +466,9 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     );
   }
 
-  if (statements.length === 0) return { accepted, rejected, tier: { tier: before.tier, provisional: before.provisional } };
+  if (statements.length === 0) {
+    return { accepted, rejected, tier: { tier: before.tier, provisional: before.provisional }, ...(repaired.length > 0 && { bounties: repaired }) };
+  }
 
   // 4. One D1 batch: the ascents, their XP and the new placement land together or not at all.
   const next = nextPlacement(window, before, now, cfg);
@@ -433,9 +482,74 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
         )
         .bind(userId, gym.id, next.tier, next.provisional ? 1 : 0, next.promotedAt),
     );
+    // 6. Fresh-set bar (spec §5.5: every send on the wall from anyone fills it), saved with the sends so it is never
+    // lost or counted twice. New, non-repeat sends that count for territory (verified, in hours; held ones count)
+    // advance it, read back from the rows just written (by id, not the set's every send): one the INSERT filed as a
+    // repeat after all doesn't.
+    if (ledger.length > 0) {
+      statements.push(
+        db
+          .prepare(
+            `UPDATE sets SET fresh_progress = fresh_progress + (
+               SELECT count(*) FROM json_each(?1) j CROSS JOIN ascents a ON a.id = j.value
+               WHERE a.set_id = sets.id AND a.is_repeat = 0 AND a.counts_for_territory = 1)
+             WHERE status = 'fresh' AND ended_at IS NULL AND id IN (SELECT set_id FROM ascents WHERE id IN (SELECT value FROM json_each(?1)))`,
+          )
+          .bind(JSON.stringify(ledger.map((l) => l.id))),
+      );
+    }
   }
-  await db.batch(statements);
+  // The hourly cap, settled again in the batch: a parallel request may have saved sends since the count above. Over it,
+  // the guard's CHECK rolls the whole batch back (no ascent, XP or placement), and this request's sends are rate_limited.
+  if (ledger.length > 0) {
+    statements.unshift(
+      db
+        .prepare('INSERT INTO setter_guard (n) SELECT (SELECT count(*) FROM ascents WHERE user_id = ? AND logged_at > ?) + ? > ?')
+        .bind(userId, now - HOUR_MS, ledger.length, cfg.limits.sendsPerHour),
+      db.prepare('DELETE FROM setter_guard'),
+    );
+  }
+  try {
+    await db.batch(statements);
+  } catch (e) {
+    if (!(e instanceof Error && /CHECK constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`))) throw e;
+    // If the hour still has room for these sends, some other CHECK failed: a real error, not rate_limited.
+    if (ledger.length === 0) throw e;
+    const { n: since } = (await db
+      .prepare('SELECT count(*) AS n FROM ascents WHERE user_id = ? AND logged_at > ?')
+      .bind(userId, now - HOUR_MS)
+      .first<{ n: number }>())!;
+    if (since + ledger.length <= cfg.limits.sendsPerHour) throw e;
+    const dropped = new Set(ledger.map((l) => l.id));
+    for (const a of accepted) if (dropped.has(a.ascentId)) rejected.push({ clientId: a.clientId, reason: 'rate_limited' });
+    return {
+      accepted: accepted.filter((a) => !dropped.has(a.ascentId)),
+      rejected,
+      tier: { tier: before.tier, provisional: before.provisional },
+      ...(repaired.length > 0 && { bounties: repaired }),
+    };
+  }
   const tier = { tier: next.tier, provisional: next.provisional };
+
+  // The first sends the INSERT filed as repeats after all: what follows (live state, fresh bar, bounties) and the answer agree.
+  const firsts = ledger.filter((l) => !l.isRepeat);
+  if (firsts.length > 0) {
+    const { results: flipped } = await db
+      .prepare(
+        `SELECT a.id, COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind = 'send' AND x.ref_id = a.id), 0) AS xp
+         FROM ascents a WHERE a.is_repeat = 1 AND a.id IN (${placeholders(firsts.length)})`,
+      )
+      .bind(...firsts.map((l) => l.id))
+      .all<{ id: string; xp: number }>();
+    for (const f of flipped) {
+      const l = ledger.find((l) => l.id === f.id)!;
+      l.isRepeat = true;
+      l.isFlash = false;
+      const i = accepted.findIndex((a) => a.ascentId === f.id);
+      const a = accepted[i]!;
+      accepted[i] = { ...a, points: 0, kind: a.kind === 'ungraded' ? 'ungraded' : 'repeat', xp: f.xp, sentOnTry: sentOnTry(null, false, true) };
+    }
+  }
 
   // Game off: the send is saved; no live state, takes, capture XP, fresh-set progress or bounties.
   if (!game) return { accepted, rejected, tier };
@@ -474,36 +588,39 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   }
 
   // 5b. Whoever just lost a wall to this player hears now, not at the next cron sweep. The push sweep claims
-  // each item, so the cron can't send it again. Never holds up or fails the log.
-  try {
-    const { results: losers } = await db
-      .prepare(`SELECT DISTINCT user_id FROM layer_events WHERE gym_id = ? AND type = 'lost' AND prev_user_id = ? AND at >= ?`)
-      .bind(gym.id, userId, now - MINUTE_MS)
-      .all<{ user_id: string }>();
-    if (losers.length > 0) {
-      x.waitUntil(pushSweepFor(x.env, losers.map((r) => r.user_id), Date.now()).catch((e) => console.error('take nudge failed', e)));
-    }
-  } catch (e) {
-    console.error('take nudge failed', e);
-  }
+  // each item, so the cron can't send it again. Runs after the answer, so it never holds up or fails the log.
+  x.waitUntil(
+    (async () => {
+      const { results: losers } = await db
+        .prepare(`SELECT DISTINCT user_id FROM layer_events WHERE gym_id = ? AND type = 'lost' AND prev_user_id = ? AND at >= ?`)
+        .bind(gym.id, userId, now - MINUTE_MS)
+        .all<{ user_id: string }>();
+      if (losers.length > 0) await pushSweepFor(x.env, losers.map((r) => r.user_id), Date.now());
+    })().catch((e) => console.error('take nudge failed', e)),
+  );
 
-  // 6. Fresh-set bar (spec §5.5: every send on the wall from anyone fills it). New, non-repeat sends that
-  // count for territory (verified, in hours; held ones count) advance it; replays never reach here.
-  const byWall = new Map<string, number>();
-  for (const l of ledger) if (l.countsForTerritory && !l.isRepeat) byWall.set(l.wallId, (byWall.get(l.wallId) ?? 0) + 1);
-  for (const [wallId, delta] of byWall) {
-    try {
-      await applyFreshProgress(x.env, wallId, delta, now);
-    } catch (e) {
-      console.error('applyFreshProgress failed', e);
-    }
+  // 6b. A fresh set whose bar the batch filled flips to turf, after the answer. Checking again changes nothing, and a
+  // check that never runs is made by the wall's next send; replays never reach here.
+  const filled = [...new Set(ledger.filter((l) => l.countsForTerritory && !l.isRepeat).map((l) => l.wallId))];
+  if (filled.length > 0) {
+    x.waitUntil(
+      (async () => {
+        for (const wallId of filled) {
+          try {
+            await applyFreshProgress(x.env, wallId, 0, now);
+          } catch (e) {
+            console.error('applyFreshProgress failed', e);
+          }
+        }
+      })(),
+    );
   }
 
   // 7. Climb bounties: counting first sends that aren't held (a held send claims when its hold clears).
   // The send is already saved, so a failure here is logged, not returned.
   const clientIds = new Map(accepted.map((a) => [a.ascentId, a.clientId]));
   const claimable = ledger.filter((l) => l.countsForTerritory && !l.isRepeat && l.holdUntil === null);
-  let bounties: LogResponse['bounties'];
+  let bounties: LogResponse['bounties'] = repaired.length > 0 ? repaired : undefined;
   try {
     const paid = await claimClimbBounties(
       db,
@@ -512,7 +629,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
       now,
       cfg,
     );
-    if (paid.length) bounties = paid;
+    if (paid.length) bounties = [...(bounties ?? []), ...paid];
   } catch (e) {
     console.error('claimClimbBounties failed', e);
   }

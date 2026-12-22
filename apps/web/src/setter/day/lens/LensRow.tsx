@@ -70,6 +70,7 @@ const SINK = [70, 16.5] as const;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
+// The default accent is the pink as a hex, not var(--indigo): paintDom draws it on the lens's canvas, which can't read a CSS variable.
 export function LensRow({ kind, items, itemW, selected, onPick, carry, over, height: H = 54, pad = 7, accent = '#FF4FA3', ink = '#F2F2F3', barClass = 'g6-float', scroll }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const base = useRef<HTMLDivElement>(null);

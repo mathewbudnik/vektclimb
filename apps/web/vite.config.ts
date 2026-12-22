@@ -3,14 +3,11 @@ import type { Plugin, ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-// `vite build --mode ios` (or `android`) bundles the app for Capacitor: Bricolage Grotesque comes from @fontsource-variable (native/fonts.ts),
-// and the web-only head scripts (www redirect, early /api preloads) would misfire on the app's local origin.
+// `vite build --mode ios` (or `android`) bundles the app for Capacitor: the web-only head scripts (www redirect, early /api preloads) would misfire on the app's local origin.
 const nativeHtml = (): Plugin => ({
   name: 'vekt-native-html',
   transformIndexHtml: (html) =>
     html
-      .replace(/\s*<link rel="preconnect" href="https:\/\/fonts\.(googleapis|gstatic)\.com"[^>]*>/g, '')
-      .replace(/\s*<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*>/g, '')
       .replace(/\s*<!-- vektclimb\.com is the one address[\s\S]*?<\/script>/, '')
       .replace(/\s*<!-- Start the map's API calls now[\s\S]*?<script data-early-fetch>[\s\S]*?<\/script>/, ''),
 });

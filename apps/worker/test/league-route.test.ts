@@ -169,6 +169,19 @@ describe('league route', () => {
     expect(b.rows.map((r) => r.grade)).toEqual([{ consistent: 2, hardest: 9 }, { consistent: null, hardest: 5 }]);
   });
 
+  it('a hidden name shows an empty grade badge to others, but its owner still sees their own', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'p2', 'Bo');
+    f.db.exec(`update players set show_name = 0 where id in ('p2', '${me.id}')`);
+    row(me.id, THIS_MON, 0); row('p2', THIS_MON, 0);
+    xp('p2', 20); xp(me.id, 10);
+    sendGrade('p2', 5); sendGrade(me.id, 6);
+    const empty = { consistent: null, hardest: null };
+    const seen = await board('', me.cookie);
+    expect(seen.rows.map((r) => [r.userId, r.displayName, r.grade])).toEqual([['p2', 'A climber', empty], [me.id, 'A climber', { consistent: null, hardest: 6 }]]);
+    expect((await board('?floor=0')).rows.map((r) => r.grade)).toEqual([empty, empty]);
+  });
+
   it('GET /api/me includes grade', async () => {
     const me = await player('Mat');
     for (const g of [2, 4, 5, 6, 7]) sendGrade(me.id, g);
@@ -176,24 +189,21 @@ describe('league route', () => {
     expect(MeSchema.parse(await res.json()).grade).toEqual({ consistent: 4, hardest: 7 });
   });
 
-  it('gradeSeen is null until seen, then holds the values from when it was seen', async () => {
-    const me = await player('Mat');
-    for (const g of [2, 4, 5, 6]) sendGrade(me.id, g);
-    const get = async () => MeSchema.parse(await (await call('GET', '/api/me', me.cookie)).json());
-    expect((await get()).gradeSeen).toBeNull();
-    expect((await call('POST', '/api/me/grade/seen', me.cookie)).status).toBe(200);
-    expect((await get()).gradeSeen).toEqual({ consistent: 2, hardest: 6 });
-    sendGrade(me.id, 7); // a new hardest: grade moves, the seen value waits for the moment
-    const after = await get();
-    expect(after.grade).toEqual({ consistent: 4, hardest: 7 });
-    expect(after.gradeSeen).toEqual({ consistent: 2, hardest: 6 });
-    expect((await call('POST', '/api/me/grade/seen')).status).toBe(401);
-  });
-
   it("the cron rolls every gym's week", async () => {
     addPlayer(f.db, 'p1');
     xp('p1', 10);
     await worker.scheduled!({ cron: '*/10 * * * *', scheduledTime: NOW } as ScheduledController, f.env, {} as ExecutionContext);
+    expect(f.db.prepare('select count(*) as n from league_members where week_start = ?').get(THIS_MON)).toEqual({ n: 1 });
+  });
+  it('a signed-out read serves what is stored and leaves the week roll to the cron; a signed-in read still rolls it', async () => {
+    const u = await player('Ada');
+    row(u.id, LAST_MON, 0);
+    xp(u.id, 10, LAST_MON + DAY);
+    (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => ({ layers: [] }), podiumAt: async () => [], heldAt: async () => [], holdBountiesAt: async () => [] });
+    expect((await call('GET', '/api/gyms/sst/league')).status).toBe(200);
+    expect(f.db.prepare('select count(*) as n from league_members where week_start = ?').get(THIS_MON)).toEqual({ n: 0 });
+    expect(f.db.prepare('select result from league_members where week_start = ?').get(LAST_MON)).toEqual({ result: null });
+    expect((await call('GET', '/api/gyms/sst/league', u.cookie)).status).toBe(200);
     expect(f.db.prepare('select count(*) as n from league_members where week_start = ?').get(THIS_MON)).toEqual({ n: 1 });
   });
   it('a failing bounty step (layers throws) does not stop the cron or the board from rolling the league week', async () => {
@@ -206,7 +216,7 @@ describe('league route', () => {
     expect(err).toHaveBeenCalled();
     expect(f.db.prepare('select count(*) as n from league_members where week_start = ?').get(THIS_MON)).toEqual({ n: 1 });
     f.db.exec(`delete from league_members where week_start = ${THIS_MON}`);
-    expect((await call('GET', '/api/gyms/sst/league')).status).toBe(200);
+    expect((await call('GET', '/api/gyms/sst/league', u.cookie)).status).toBe(200);
     expect(f.db.prepare('select count(*) as n from league_members where week_start = ?').get(THIS_MON)).toEqual({ n: 1 });
     err.mockRestore();
   });
@@ -274,7 +284,7 @@ describe('league route', () => {
     xp(u.id, 5);
     (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => ({ layers: [] }), podiumAt: async () => { throw new Error('room down'); } });
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const res = await call('GET', '/api/gyms/sst/league');
+    const res = await call('GET', '/api/gyms/sst/league', u.cookie);
     expect(res.status).toBe(200);
     expect(err).toHaveBeenCalled();
     expect(f.db.prepare('select result from league_members where week_start = ?').get(LAST_MON)).toEqual({ result: null });

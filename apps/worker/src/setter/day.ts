@@ -14,6 +14,7 @@ import { listStaff } from './staff';
 import { unreadOf } from './notices';
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { placeHeld, shortDay } from './claims';
+import { dropOrphanedMedia } from './media';
 import { afterResponse, boardLink, holderDrafts, noticeInserts, pushNotices, type NoticeDraft } from './notify';
 import { gymTargets, stampOf } from './targets';
 
@@ -48,41 +49,41 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
 /** The day and the input its warnings were checked with (without `me`), so a caller can check a changed copy (track B's notices). */
 export async function loadDayChecked(db: D1Database, gym: GymRef, date: string, me: string): Promise<{ day: SetterDay; check: Omit<CheckInput, 'me'> }> {
   const slug = gym.slug as GymSlug;
-  const { results: walls } = await db
-    .prepare(`SELECT w.id, w.name, ${WALL_NAME_SQL} AS shown FROM walls w WHERE w.gym_id = ? AND ${NOT_RETIRED_SQL} ORDER BY w.display_order, w.name`)
-    .bind(gym.id)
-    .all<WallRow>();
-  const { results: sets } = await db
-    .prepare("SELECT id, wall_id, set_date, status, name, notes FROM setter_sets WHERE gym_id = ? AND status IN ('pending', 'current') ORDER BY created_at")
-    .bind(gym.id)
-    .all<SetRow>();
-  const { results: climbs } = await db
-    .prepare(
-      `SELECT ${CLIMB_COLS}, updated_at FROM setter_climbs WHERE deleted_at IS NULL
-         AND set_id IN (SELECT id FROM setter_sets WHERE gym_id = ? AND status IN ('pending', 'current')) ORDER BY created_at, id`,
-    )
-    .bind(gym.id)
-    .all<ClimbOfSet>();
-  const { results: stretchRows } = await db
-    .prepare(`SELECT set_id, n, staff_id, claimed_at FROM setter_stretches WHERE set_id IN (SELECT id FROM setter_sets WHERE gym_id = ? AND status IN ('pending', 'current'))`)
-    .bind(gym.id)
-    .all<StretchRow>();
-  const [colors, clashes, staff] = await Promise.all([listColors(db, gym.id), listClashes(db, gym.id), listStaff(db, gym.id)]);
-  const { settings, ropes } = await gymWallSettingsAndRopes(db, gym.id);
+  // Every read the day needs, sent at once (D37c). Only the rope checks (they need the walls' kinds) and the names of
+  // holders who left the team wait, side by side.
+  const [{ results: walls }, { results: sets }, { results: climbs }, { results: stretchRows }, live, colors, clashes, staff, { settings, ropes }, staleWeeks, ropeTurnover, targets] = await Promise.all([
+    db.prepare(`SELECT w.id, w.name, ${WALL_NAME_SQL} AS shown FROM walls w WHERE w.gym_id = ? AND ${NOT_RETIRED_SQL} ORDER BY w.display_order, w.name`).bind(gym.id).all<WallRow>(),
+    db.prepare("SELECT id, wall_id, set_date, status, name, notes FROM setter_sets WHERE gym_id = ? AND status IN ('pending', 'current') ORDER BY created_at").bind(gym.id).all<SetRow>(),
+    db
+      .prepare(
+        `SELECT ${CLIMB_COLS}, updated_at FROM setter_climbs WHERE deleted_at IS NULL
+           AND set_id IN (SELECT id FROM setter_sets WHERE gym_id = ? AND status IN ('pending', 'current')) ORDER BY created_at, id`,
+      )
+      .bind(gym.id)
+      .all<ClimbOfSet>(),
+    db
+      .prepare(`SELECT set_id, n, staff_id, claimed_at FROM setter_stretches WHERE set_id IN (SELECT id FROM setter_sets WHERE gym_id = ? AND status IN ('pending', 'current'))`)
+      .bind(gym.id)
+      .all<StretchRow>(),
+    db
+      .prepare(
+        `SELECT max(c.grade_numeric) AS g FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+         WHERE w.gym_id = ? AND s.status != 'archived' AND s.ended_at IS NULL AND c.removed_at IS NULL`,
+      )
+      .bind(gym.id)
+      .first<{ g: number | null }>(),
+    listColors(db, gym.id),
+    listClashes(db, gym.id),
+    listStaff(db, gym.id),
+    gymWallSettingsAndRopes(db, gym.id),
+    gymStaleWeeks(db, gym.id),
+    gymRopeTurnover(db, gym.id),
+    gymTargets(db, gym.id),
+  ]);
   const isRopeWall = (wallId: string) => ropes.get(wallId)?.kind === 'rope';
-  const staleWeeks = await gymStaleWeeks(db, gym.id);
-  const ropeTurnover = await gymRopeTurnover(db, gym.id);
   const today = localDay(Date.now(), gym.timezone);
   const wallSets = walls.map((w) => settings.get(w.id)!);
   const stretchSizes = wallSets.map((s) => s.stretchSize);
-  const targets = await gymTargets(db, gym.id);
-  const live = await db
-    .prepare(
-      `SELECT max(c.grade_numeric) AS g FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
-       WHERE w.gym_id = ? AND s.status != 'archived' AND s.ended_at IS NULL AND c.removed_at IS NULL`,
-    )
-    .bind(gym.id)
-    .first<{ g: number | null }>();
   // The count grid's last column: V10, or past it when a colour, a planned or a live climb goes higher (never past V17).
   // Boulder walls only: a rope wall's grid always runs the whole route scale (published routes have no grade_numeric).
   const maxGrade = Math.min(
@@ -153,14 +154,18 @@ export async function loadDayChecked(db: D1Database, gym: GymRef, date: string, 
 
   const names = Object.fromEntries(staff.map((p) => [p.id, p.name]));
   const away = [...heldBy].filter((id) => !(id in names));
-  if (away.length) {
-    const { results } = await db
-      .prepare(`SELECT id, name FROM setter_staff WHERE gym_id = ? AND id IN (${away.map(() => '?').join(',')}) ORDER BY id`)
-      .bind(gym.id, ...away)
-      .all<{ id: string; name: string }>();
-    for (const r of results) names[r.id] = r.name;
-  }
-  const rope = await ropeChecks(db, gym.id, ropes); // kinds, anchors and blend groups change the warnings without a climb write
+  const [rope] = await Promise.all([
+    ropeChecks(db, gym.id, ropes), // kinds, anchors and blend groups change the warnings without a climb write
+    away.length
+      ? db
+          .prepare(`SELECT id, name FROM setter_staff WHERE gym_id = ? AND id IN (${away.map(() => '?').join(',')}) ORDER BY id`)
+          .bind(gym.id, ...away)
+          .all<{ id: string; name: string }>()
+          .then(({ results }) => {
+            for (const r of results) names[r.id] = r.name;
+          })
+      : null,
+  ]);
   const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names, maxGrade, liveSeen, setFacts, ages, rope])].join('-'), me, targets, maxGrade, walls: day, colors, clashes, staff, names, warnings: [] };
   const check: Omit<CheckInput, 'me'> = {
     slots: daySlots(out),
@@ -187,8 +192,8 @@ export function daySlots(day: SetterDay): CheckSlot[] {
  * The day as the caller reads it: their unread notice count rides on it (the setter bell), and in its rev too, so a new
  * notice isn't answered with a 204. A plan save compares revs without it: a notice changes nothing on the plan.
  */
-async function withUnread(db: D1Database, day: SetterDay, staffId: string): Promise<SetterDay> {
-  const unread = await unreadOf(db, staffId);
+async function withUnread(db: D1Database, loading: Promise<SetterDay>, staffId: string): Promise<SetterDay> {
+  const [day, unread] = await Promise.all([loading, unreadOf(db, staffId)]);
   return { ...day, rev: `${day.rev}~u${unread}`, unread };
 }
 const planRev = (rev: string) => rev.replace(/~u\d+$/, '');
@@ -199,7 +204,7 @@ dayRoutes.get('/gyms/:slug/day/:date', async (c) => {
   const me = await requireStaff(c, gym.id);
   const date = c.req.param('date');
   if (!isDay(date)) return fail(c, 400, 'invalid');
-  const day = await withUnread(c.env.DB, await loadDay(c.env.DB, gym, date, me.staffId), me.staffId);
+  const day = await withUnread(c.env.DB, loadDay(c.env.DB, gym, date, me.staffId), me.staffId);
   if (c.req.query('rev') === day.rev) return c.body(null, 204);
   return c.json(day);
 });
@@ -227,7 +232,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   const wallById = new Map(gymWalls.map((w) => [w.id, w]));
   if (plan.walls.some((w) => !wallById.has(w.wallId))) return fail(c, 404, 'wall_not_found');
   // A plan made from an older read of the day would undo what happened since: refuse it whole.
-  if (plan.rev !== undefined && planRev(plan.rev) !== (await loadDay(db, gym, date, me.staffId)).rev) return fail(c, 409, 'stale');
+  if (planRev(plan.rev) !== (await loadDay(db, gym, date, me.staffId)).rev) return fail(c, 409, 'stale');
 
   const { results: pending } = await db
     .prepare("SELECT id, wall_id, set_date, name FROM setter_sets WHERE gym_id = ? AND status = 'pending'")
@@ -354,6 +359,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     try {
       await db.batch(statements);
       afterResponse(c, pushNotices(c.env, pushIds));
+      await dropOrphanedMedia(c.env, gym.id, at); // the slots and sets this save deleted take their media
     } catch (e) {
       if (isSecondPending(e)) {
         // a pending set landed on a wall since the read; the batch rolled back. Say which of the new walls it was.
@@ -372,5 +378,5 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     const set = pending.find((p) => p.wall_id === w.wallId);
     if (set) await placeHeld(db, set.id, set.wall_id);
   }
-  return c.json(await withUnread(db, await loadDay(db, gym, date, me.staffId), me.staffId));
+  return c.json(await withUnread(db, loadDay(db, gym, date, me.staffId), me.staffId));
 });

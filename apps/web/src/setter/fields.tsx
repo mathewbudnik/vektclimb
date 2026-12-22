@@ -2,7 +2,7 @@
 // throughout of the app"). Copied from the halftone-map mock-up (lab/halftone-map/R7.tsx, R3.tsx's grade vote) and the
 // sheet kit (design/sheetKit.tsx): dark only, Bricolage, Remix icons, the kit's press on every button.
 //
-//   input, select        class strings: a dark inset well with a teal focus ring
+//   input, select        class strings: the app's one text field (design/field.ts)
 //   chip, chipTall       class strings: a small glass capsule; aria-pressed turns it pink (--select), the setter side's picked look
 //   caption              class string: a field's caption above its control
 //   switchInput          class string for <input type="checkbox" role="switch">: Apple's switch in the kit's teal
@@ -10,11 +10,12 @@
 //   Field, Scale, Choice, ViewSwitch, Segmented, Rows, CheckRow, CheckCircle, CheckBox, StepButton, Btn
 //
 // Rows and CheckRow draw the kit's own pieces (design/sheetKit.tsx SheetRows, SheetRow); rowLight is the kit's.
-import { motion, useReducedMotion } from 'motion/react';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { fieldInput } from '../design/field';
 import { GlassButton } from '../design/GlassButton';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
+import { SegmentFill, SegmentLabel, segOption, segTrack } from '../design/Segmented';
 import { SheetRow, SheetRows, rowLight, type RowAttrs } from '../design/sheetKit';
 import { holdFill } from './Swatch';
 import '../design/glass.css';
@@ -23,12 +24,11 @@ import './setter.css';
 
 /** A field's caption: the mock-up's stat keys, a step larger. Also the header above a group of rows. */
 export const caption = 'text-[13px] font-semibold text-fg-muted';
-/** A section's title inside a screen: 20 px at the type scale's 800 (sheet titles use .type-title). */
-export const sectionTitle = 'text-[20px] leading-[1.2] font-[800] tracking-[-0.01em]';
-const well =
-  'min-h-11 w-full rounded-[12px] bg-white/[0.06] text-[16px] font-normal text-fg ring-1 ring-white/[0.1] ring-inset outline-none placeholder:text-fg-muted focus:ring-2 focus:ring-[color:var(--setter-accent)]/70 disabled:opacity-50';
-export const select = `${well} px-3`;
-export const input = `${well} px-3.5`;
+/** A section's title inside a screen: the app's one section head, 17/600 (sheet titles use .type-title). */
+export const sectionTitle = 'text-[17px] leading-[1.3] font-semibold';
+/** The app's one text field (design/field.ts), for selects, inputs and note boxes (a note box adds h-auto). */
+export const select = fieldInput;
+export const input = fieldInput;
 /** A small glass capsule. `.vekt-glass` is unlayered, so the picked and pressed fills need the important form. */
 export const chip =
   'vekt-glass setter-flat inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full px-3.5 text-[14px] font-semibold active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-[var(--select)] aria-pressed:!text-[var(--on-select)]';
@@ -112,11 +112,9 @@ export function StepButton({ dir, label, onClick, disabled = false, small = fals
   );
 }
 
-const HOUSE_SPRING = { type: 'spring', stiffness: 350, damping: 34, mass: 1 } as const;
-
 /**
- * Two to four short options on one glass track (R3's grade vote): the picked one is pink and slides there on the
- * house spring. Each option is a button with aria-pressed.
+ * Two to four short options on one glass track: the app's one segmented control (design/Segmented.tsx), the picked one
+ * pink and sliding there. Each option is a button with aria-pressed.
  */
 export function Segmented<T extends string | number>({ label, value, options, onChange, disabled = false, fit = false }: {
   label?: string;
@@ -128,23 +126,14 @@ export function Segmented<T extends string | number>({ label, value, options, on
   fit?: boolean;
 }) {
   const id = useId();
-  const reduced = useReducedMotion() ?? false;
   return (
-    <div role="group" aria-label={label} className={`vekt-glass flex rounded-full p-[3px] ${fit ? 'w-fit shrink-0' : 'w-full'}`}>
+    <div role="group" aria-label={label} className={`${segTrack} ${fit ? 'w-fit shrink-0' : 'w-full'}`}>
       {options.map((o) => {
         const on = value === o.value;
         return (
-          <button
-            key={String(o.value)}
-            type="button"
-            aria-pressed={on}
-            aria-label={o.aria}
-            disabled={disabled}
-            onClick={() => onChange(o.value)}
-            className="min-h-11 min-w-fit flex-1 cursor-pointer rounded-full px-2.5 text-[15px] font-semibold text-fg-muted transition-colors aria-pressed:text-[var(--on-select)] disabled:cursor-default disabled:opacity-40"
-          >
-            {on && <motion.span layoutId={`seg-${id}`} aria-hidden="true" className="absolute inset-0 rounded-full bg-[var(--select)]" transition={reduced ? { duration: 0 } : HOUSE_SPRING} />}
-            <span className="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap">{o.label}</span>
+          <button key={String(o.value)} type="button" aria-pressed={on} aria-label={o.aria} disabled={disabled} onClick={() => onChange(o.value)} className={segOption}>
+            <SegmentLabel>{o.label}</SegmentLabel>
+            {on && <SegmentFill group={id} />}
           </button>
         );
       })}
@@ -174,7 +163,7 @@ export function Rows({ children, className = '', name }: { children: ReactNode; 
 /** The kit's check circle (SheetRow `checked`), which the kit doesn't export: for a tick that isn't a whole row (a task's tick). */
 export function CheckCircle({ on }: { on: boolean }) {
   return (
-    <span aria-hidden="true" className={`grid size-[22px] shrink-0 place-items-center rounded-full ${on ? 'bg-fg text-[#121214]' : 'border border-white/25'}`}>
+    <span aria-hidden="true" className={`grid size-[22px] shrink-0 place-items-center rounded-full ${on ? 'bg-fg text-bg' : 'border border-white/25'}`}>
       {on && <RemixIcon name="check" className="size-4" />}
     </span>
   );
@@ -208,7 +197,7 @@ export function CheckBox({ className = '', ...props }: Omit<ComponentProps<'inpu
         {...props}
         className="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-full border border-white/25 checked:border-transparent checked:bg-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--setter-accent)] disabled:cursor-default disabled:opacity-40"
       />
-      <RemixIcon name="check" className="pointer-events-none relative size-4 text-[#121214] opacity-0 peer-checked:opacity-100" />
+      <RemixIcon name="check" className="pointer-events-none relative size-4 text-bg opacity-0 peer-checked:opacity-100" />
     </span>
   );
 }

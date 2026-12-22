@@ -14,7 +14,8 @@ import { SpraySheet } from './SpraySheet';
 import { ReportSheet } from '../safety/ReportSheet';
 import { showMore, tryAgain } from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
-import { GLASS_TAP, GlassConfirm, useSprayGlass } from './glass';
+import { GLASS_TAP, useSprayGlass } from './glass';
+import { GlassConfirm } from '../design/confirm';
 import { GlassReport } from './GlassReport';
 import { FillButton, fieldInput, fieldLabel } from '../settings/rows';
 import { rowsOf, type CommentPages } from './socialState';
@@ -29,10 +30,18 @@ const MUTED = 'shrink-0 text-[13px] text-fg-muted';
 
 type Actions = ReturnType<typeof useCommentActions>;
 
+/** The id a new comment goes with: the same as the last failed try when the words are the same (a post whose answer was lost isn't stored
+ *  twice), a new one when they changed (the server refuses one id with two bodies). */
+export function sendAs(tried: { id: string; body: string } | null, body: string, mint: () => string = () => crypto.randomUUID()) {
+  return tried?.body === body ? tried : { id: mint(), body };
+}
+
 function Composer({ actions }: { actions: Actions }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // The last try that failed, kept so the same words go again with the same id; cleared after each success.
+  const tried = useRef<{ id: string; body: string } | null>(null);
   const id = useId();
   const body = text.trim();
   const counter = counterText(text.length);
@@ -43,7 +52,9 @@ function Composer({ actions }: { actions: Actions }) {
     setBusy(true);
     setError('');
     try {
-      await actions.post(body);
+      const sent = (tried.current = sendAs(tried.current, body));
+      await actions.post(body, sent.id);
+      tried.current = null;
       setText('');
     } catch (err) {
       setError(commentError(err)); // the text stays in the box

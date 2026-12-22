@@ -5,6 +5,7 @@
 // Parked in the sheet (kept on the old page, switch off): making a list public and sharing its link.
 import { gymInfo, isGymSlug, type ListPage as ListData } from '@vekt/shared';
 import { useState, type FormEvent } from 'react';
+import { fieldInput } from '../../design/field';
 import type { GlassMenuItem } from '../../design/GlassMenu';
 import { haptic } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
@@ -41,7 +42,7 @@ export function NameField({ label, initial, action, busy, error, onSubmit, onCan
           value={name}
           maxLength={40}
           onChange={(e) => setName(e.target.value)}
-          className="h-11 min-w-0 flex-1 rounded-full bg-white/[0.08] px-4 text-[16px] text-fg outline-none placeholder:text-[#8E8D95] focus-visible:ring-2 focus-visible:ring-white/30"
+          className={`${fieldInput} min-w-0 flex-1`}
         />
         <GlassTile name="list-name-save" onTap={() => submit()} className={`type-label h-11 shrink-0 rounded-full px-4 ${busy || !name.trim() ? 'opacity-40' : ''}`}>
           {action}
@@ -143,7 +144,7 @@ export function ListBody({ id, mode, setMode, onClimb, onDeleted }: { id: string
         <div role="group" aria-label="Delete this list" data-list-delete className="mx-4 mt-4 flex flex-col gap-3 rounded-[14px] bg-white/[0.06] px-4 py-3.5">
           <p className="text-[16px] font-semibold">Delete this list? This can't be undone.</p>
           <div className="flex items-center gap-2">
-            <GlassTile name="list-delete" label="Delete the list" onTap={() => void run(() => actions.remove(list.id), onDeleted)} className="type-label flex h-8 items-center rounded-full px-4" style={{ color: 'var(--red)' }}>
+            <GlassTile name="list-delete" label="Delete the list" onTap={() => void run(() => actions.remove(list.id), onDeleted)} className="type-label flex h-10 items-center rounded-full px-4" style={{ color: 'var(--ink-vermilion-text)' }}>
               Delete
             </GlassTile>
             <SmallTile name="list-delete-cancel" icon="close" onTap={() => setMode('idle')}>

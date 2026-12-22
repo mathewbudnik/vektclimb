@@ -1,11 +1,13 @@
 // GET /api/climbers/:id (K10): the climber page. Who may open it, then the climber's pyramid, hardest sends and recent sessions.
 // A page opens for a viewer who sees the climber's real name; every refusal is the same 404. The sends are the real, undeleted ones
 // (as the session page counts them) minus every send on a day the climber marked private, so the page can't show what a session page hides.
+// A private account shows its climbing and follows to itself, its crew and people who followed it before it went private; anyone
+// else gets the name only.
 import { gradeLabelOf, isCharacterId, isGymSlug, pieceName, sessionId, type ClimberClimbing, type ClimberProfile, type ClimberSend, type ClimberSession, type FollowList } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import { privateSessions } from '../feed/audience';
-import { feedPeople, fillGrades, relationsOf, type Relations } from '../feed/person';
+import { crewOrFollower, feedPeople, fillGrades, relationsOf, type Relations } from '../feed/person';
 import { SEND_COLUMNS, SEND_FROM } from '../feed/sessions';
 import type { Env } from '../index';
 import { HIDDEN_NAME, inChunks, marks } from '../names';
@@ -24,7 +26,7 @@ const MAX_SESSIONS = 10;
 
 const notFound = () => Response.json({ error: 'not_found' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
 
-type Opened = Pick<ClimberProfile, 'name' | 'own' | 'privateAccount' | 'followable' | 'following'>;
+type Opened = Pick<ClimberProfile, 'name' | 'own' | 'privateAccount' | 'followable' | 'following'> & { shut: boolean };
 
 /** Who the viewer sees on this page, or null for the 404. */
 export async function openClimber(db: D1Database, viewerId: string, targetId: string, now: number, known?: Relations): Promise<Opened | null> {
@@ -40,7 +42,10 @@ export async function openClimber(db: D1Database, viewerId: string, targetId: st
   const { people, gone } = await feedPeople(db, rel, [targetId]);
   const person = people.get(targetId)!;
   if (!own && (gone.has(targetId) || rel.blocked.has(targetId) || person.name === HIDDEN_NAME)) return null;
-  return { name: person.name, own, privateAccount: row.private_account === 1, followable: person.followable, following: person.following };
+  const privateAccount = row.private_account === 1;
+  // `shut`: a private account the viewer is not let into (not theirs, not crew, no follow from before).
+  const shut = privateAccount && !own && !crewOrFollower(rel, targetId);
+  return { name: person.name, own, privateAccount, followable: person.followable, following: person.following, shut };
 }
 
 type ClimbingRow = SendRow & { climbId: string };
@@ -138,8 +143,8 @@ async function followLists(db: D1Database, rel: Relations, targetId: string, sid
   const wanted = results.filter((r) => sides.includes(r.side));
   const { people, hidden } = await feedPeople(db, rel, wanted.map((r) => r.id));
   const shown = wanted.filter((r) => r.id === rel.viewerId || (!rel.blocked.has(r.id) && people.get(r.id)!.name !== HIDDEN_NAME));
-  // A private account is listed by name only, as its own page shows it.
-  const quiet = new Set([...hidden, ...shown.filter((r) => r.priv === 1 && r.id !== rel.viewerId).map((r) => r.id)]);
+  // A private account is listed by name only, as its own page shows it, but to its crew and followers.
+  const quiet = new Set([...hidden, ...shown.filter((r) => r.priv === 1 && r.id !== rel.viewerId && !crewOrFollower(rel, r.id)).map((r) => r.id)]);
   const on = (side: Side) => shown.filter((r) => r.side === side).map((r) => people.get(r.id)!);
   return { followers: on('followers'), following: on('following'), quiet };
 }
@@ -153,9 +158,10 @@ climberRoutes.get('/:id', async (c) => {
   const now = Date.now();
   const db = c.env.DB;
   const rel = await relationsOf(db, player.id);
-  const open = await openClimber(db, player.id, id, now, rel);
-  if (!open) return notFound();
-  if (open.privateAccount && !open.own) return c.json({ userId: id, ...open, climbing: null, up: [], follows: null } satisfies ClimberProfile);
+  const opened = await openClimber(db, player.id, id, now, rel);
+  if (!opened) return notFound();
+  const { shut, ...open } = opened;
+  if (shut) return c.json({ userId: id, ...open, climbing: null, up: [], follows: null } satisfies ClimberProfile);
   const kept = await shownSends(db, id, now);
   const [up, lists] = await Promise.all([upNow(db, player.id, kept, now), followLists(db, rel, id, ['followers', 'following'], now)]);
   const follows = { followers: lists.followers.length, following: lists.following.length };
@@ -171,7 +177,7 @@ for (const side of ['followers', 'following'] as const)
     const db = c.env.DB;
     const rel = await relationsOf(db, player.id);
     const open = await openClimber(db, player.id, id, now, rel);
-    if (!open || (open.privateAccount && !open.own)) return notFound();
+    if (!open || open.shut) return notFound();
     const { [side]: people, quiet } = await followLists(db, rel, id, [side], now);
     await fillGrades(db, player.id, people, quiet, now);
     return c.json({ people: people.map((p) => ({ userId: p.userId, name: p.name, own: p.userId === player.id, grade: p.grade })) } satisfies FollowList);

@@ -56,9 +56,8 @@ function Loaded({ wallId, photo, go }: { wallId: string; photo: Entry; go: Go })
       ) : (
         <div className="grid w-full place-items-center bg-tile text-[15px] text-fg-muted" style={ratio} aria-busy="true">Loading the photo</div>
       )}
-      {page && (
-        <ProblemBrowser wall={page.wall} photo={photo} url={url} go={go} userId={me.data?.id} remember={false} holdRequest={holdRequest} />
-      )}
+      {/* Only the wall's id is needed, so the list doesn't wait on (or vanish with) the wall's own read. */}
+      <ProblemBrowser wall={{ id: wallId }} photo={photo} url={url} go={go} userId={me.data?.id} remember={false} holdRequest={holdRequest} />
     </article>
   );
 }
@@ -81,7 +80,7 @@ export function PastPhotoView({ wallId, photoId, go, back }: { wallId: string; p
     body = (
       <PastQuiet>
         <p className="text-[17px] leading-[1.4]">Sign in to see this spray wall.</p>
-        <PastLink href="/onboarding" go={go} className="vekt-cta text-[15px]">{user ? 'Finish profile' : 'Sign in'}</PastLink>
+        <PastLink href="/onboarding" go={go} className={sprayTextButton('vekt-cta text-[15px]')}>{user ? 'Finish profile' : 'Sign in'}</PastLink>
       </PastQuiet>
     );
   else if (state?.kind === 'photo') body = <Loaded wallId={wallId} photo={state.photo} go={go} />;

@@ -23,13 +23,13 @@ export function NewWallScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const back = { to: `/setter/${slug}/walls`, label: 'Back to walls' };
-  if (gym.isPending) return <SetterShell title="Add a wall" back={back}><Note>Loading…</Note></SetterShell>;
-  if (gym.isError || !gym.data) return <SetterShell title="Add a wall"><Note>You don’t have access to this gym.</Note></SetterShell>;
+  if (gym.isPending) return <SetterShell column="lg:max-w-3xl" title="Add a wall" back={back}><Note>Loading…</Note></SetterShell>;
+  if (gym.isError || !gym.data) return <SetterShell column="lg:max-w-3xl" title="Add a wall"><Note>You don’t have access to this gym.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!isAdmin) return <SetterShell gym={shell} title="Add a wall" back={back}><Note>Only admins can add walls.</Note></SetterShell>;
-  if (!g.runByVekt) return <SetterShell gym={shell} title="Add a wall" back={back}><Note>This gym is still run in Plastic. Walls can be added once VEKT runs it.</Note></SetterShell>;
-  if (!drawing.data) return <SetterShell gym={shell} title="Add a wall" back={back}><Note>{drawing.isError ? 'The gym floor didn’t load. Try again.' : 'Loading…'}</Note></SetterShell>;
+  if (!isAdmin) return <SetterShell column="lg:max-w-3xl" gym={shell} title="Add a wall" back={back}><Note>Only admins can add walls.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell column="lg:max-w-3xl" gym={shell} title="Add a wall" back={back}><Note>This gym is still run in Plastic. Walls can be added once VEKT runs it.</Note></SetterShell>;
+  if (!drawing.data) return <SetterShell column="lg:max-w-3xl" gym={shell} title="Add a wall" back={back}><Note>{drawing.isError ? 'The gym floor didn’t load. Try again.' : 'Loading…'}</Note></SetterShell>;
 
   const save = async () => {
     setBusy(true);
@@ -51,7 +51,7 @@ export function NewWallScreen() {
   const hint = line.length === 0 ? 'Tap where the wall starts.' : line.length === 1 ? 'Tap where it ends, or where it turns.' : `${line.length} points. Tap again to add a turn.`;
 
   return (
-    <SetterShell gym={shell} title="Add a wall" back={back}>
+    <SetterShell column="lg:max-w-3xl" gym={shell} title="Add a wall" back={back}>
       <div className="flex flex-col gap-4 px-4 py-4 lg:max-w-3xl lg:px-8">
         <Field label="Name">
           <input className={input} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Training wall" />

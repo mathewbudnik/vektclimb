@@ -15,5 +15,5 @@
   background: var(--gk-edge-fill);
 }
 .vekt-glass.vekt-glass-fill[data-pressed] {
-  background-color: color-mix(in oklch, var(--select) 88%, white);
+  background-color: var(--select-press);
 }

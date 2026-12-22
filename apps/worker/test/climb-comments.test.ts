@@ -96,6 +96,25 @@ describe('POST /api/climbs/:id/comments', () => {
     expect(rows()).toEqual([]);
   });
 
+  it.each([
+    ['250 lines', 'a\n'.repeat(250)],
+    ['three line breaks in a row', 'top\n\n\nout'],
+    ['stacked marks', 'a' + '\u0301'.repeat(40)],
+    ['a link', 'beta at https://example.com'],
+    ['a direction mark', 'nice\u200e'],
+  ])('%s is 400 invalid', async (_n, body) => {
+    const me = await player('Mat');
+    const res = await post('c1', { body }, me.cookie);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'invalid' });
+    expect(rows()).toEqual([]);
+  });
+
+  it('a few lines with one blank line still post', async () => {
+    const me = await player('Mat');
+    expect((await post('c1', { body: 'Start low\n\nmatch the jug\nthen big move' }, me.cookie)).status).toBe(201);
+  });
+
   it('500 characters is fine', async () => {
     const me = await player('Mat');
     expect((await post('c1', { body: 'x'.repeat(COMMENT_MAX) }, me.cookie)).status).toBe(201);
@@ -165,6 +184,41 @@ describe('POST /api/climbs/:id/comments', () => {
     const [a, b] = await Promise.all([post('c1', { body: 'one' }, me.cookie), post('c1', { body: 'two' }, me.cookie)]);
     expect([a.status, b.status].sort()).toEqual([201, 429]);
     expect(rows()).toHaveLength(20);
+  });
+
+  it('a retry with the same id gives back the stored comment, once; a different body or author is 409 duplicate_id', async () => {
+    const me = await player('Mat');
+    const other = await player('Oli');
+    const id = '6F1C1C0E-3A52-4F3E-9C55-2A1A5B0F8C11';
+    const first = await post('c1', { id, body: 'Heel hook' }, me.cookie);
+    expect(first.status).toBe(201);
+    const made = ClimbCommentSchema.parse(await first.json());
+    expect(made.id).toBe(id.toLowerCase());
+    const again = await post('c1', { id, body: 'Heel hook' }, me.cookie);
+    expect(again.status).toBe(200);
+    expect(ClimbCommentSchema.parse(await again.json())).toEqual(made);
+    expect(rows()).toHaveLength(1);
+    expect(await (await post('c1', { id, body: 'Toe hook' }, me.cookie)).json()).toEqual({ error: 'duplicate_id' });
+    expect((await post('c1', { id, body: 'Heel hook' }, other.cookie)).status).toBe(409);
+    expect((await post('c2', { id, body: 'Heel hook' }, me.cookie)).status).toBe(409);
+    expect(rows()).toHaveLength(1);
+    expect((await post('c1', { id: 'not-a-uuid', body: 'x' }, me.cookie)).status).toBe(400);
+  });
+
+  it('two retries at once with one id make one comment', async () => {
+    const me = await player('Mat');
+    const id = '9d1c1c0e-3a52-4f3e-9c55-2a1a5b0f8c11';
+    const [a, b] = await Promise.all([post('c1', { id, body: 'same' }, me.cookie), post('c1', { id, body: 'same' }, me.cookie)]);
+    expect([a.status, b.status].sort()).toEqual([200, 201]);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('a retry at the hourly limit still gets its stored comment back', async () => {
+    const me = await player('Mat');
+    const id = '7d1c1c0e-3a52-4f3e-9c55-2a1a5b0f8c11';
+    expect((await post('c1', { id, body: 'first' }, me.cookie)).status).toBe(201);
+    for (let i = 0; i < 19; i++) put(me.id, 'old', NOW - 1000);
+    expect((await post('c1', { id, body: 'first' }, me.cookie)).status).toBe(200);
   });
 
   it('a body carrying parentId makes a top-level comment', async () => {
