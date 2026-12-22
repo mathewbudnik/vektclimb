@@ -33,6 +33,8 @@ function Composer({ actions }: { actions: Actions }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Kept across a failed try, so a post whose answer was lost isn't stored twice; a new one after each success.
+  const commentId = useRef<string>(crypto.randomUUID());
   const id = useId();
   const body = text.trim();
   const counter = counterText(text.length);
@@ -43,7 +45,8 @@ function Composer({ actions }: { actions: Actions }) {
     setBusy(true);
     setError('');
     try {
-      await actions.post(body);
+      await actions.post(body, commentId.current);
+      commentId.current = crypto.randomUUID();
       setText('');
     } catch (err) {
       setError(commentError(err)); // the text stays in the box
