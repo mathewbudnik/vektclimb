@@ -43,7 +43,7 @@ describe('BlockForm', () => {
     const h = wrap(<BlockForm userId="u2" onBlocked={noop} onCancel={noop} />);
     expect(h).toContain('data-block-step');
     expect(h).toContain("They won't be able to see your posts or reach you. They won't be told.");
-    expect(h).toMatch(/data-control="block" aria-label="Block" class="vekt-glass [^"]*" style="color:var\(--red\)"/);
+    expect(h).toMatch(/data-control="block" aria-label="Block" class="vekt-glass [^"]*" style="color:var\(--ink-vermilion-text\)"/);
     expect(h).toContain('data-control="block-cancel"');
     expect(h).not.toContain('underline');
   });

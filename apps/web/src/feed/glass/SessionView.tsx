@@ -263,7 +263,7 @@ function DeletePanel({ c, busy, error, onDelete, onCancel }: { c: Climb; busy: b
         </p>
       )}
       <div className="flex items-center gap-2">
-        <GlassTile name="send-delete" label="Delete the send" onTap={() => !busy && onDelete()} className={`type-label flex h-8 items-center rounded-full px-4 ${busy ? 'opacity-40' : ''}`} style={{ color: 'var(--red)' }}>
+        <GlassTile name="send-delete" label="Delete the send" onTap={() => !busy && onDelete()} className={`type-label flex h-8 items-center rounded-full px-4 ${busy ? 'opacity-40' : ''}`} style={{ color: 'var(--ink-vermilion-text)' }}>
           Delete
         </GlassTile>
         <SmallTile name="send-delete-cancel" icon="close" onTap={onCancel}>
