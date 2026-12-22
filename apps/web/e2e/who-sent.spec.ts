@@ -55,12 +55,12 @@ async function serve(page: Page, senders = SENDERS) {
   return { sheet, back: () => sheet.last().locator('[data-control="back"]').click() };
 }
 
-/** The row's place on screen, once the page has come to rest. */
+/** The row's place on screen, once the page has come to rest. The newest sheet's: the one before may still be leaving. */
 async function restingTop(page: Page, row: string) {
-  await expect(page.locator(row)).toBeInViewport();
+  await expect(page.locator(row).last()).toBeInViewport();
   let last = NaN;
   await expect.poll(async () => {
-    const y = (await page.locator(row).boundingBox())!.y;
+    const y = (await page.locator(row).last().boundingBox())!.y;
     const still = y === last;
     last = y;
     return still;
@@ -90,6 +90,18 @@ test('senders, a sender, their climb, and Back to the same place each time', asy
   expect(Math.abs((await restingTop(page, sender)) - senderTop)).toBeLessThanOrEqual(2);
   await back();
   await expect(page.locator(`[data-climb-sheet="${climb.id}"]`)).toBeVisible();
+});
+
+test('Back tapped while the sheet before is still leaving returns to that person, not a page further', async ({ page }) => {
+  const { sheet } = await serve(page);
+  await page.locator('[data-row="sender-u29"]').click();
+  await sheet.locator('[data-row="sends-all"]').click();
+  const send = `[data-row="climb-${other.id}"]`;
+  await page.locator(send).click();
+  // At once, before the first climb's sheet has finished sliding away.
+  await page.locator(`[data-sheet="climb"]:has([data-climb-sheet="${other.id}"]) [data-control="back"]`).dispatchEvent('click');
+  await expect(page.locator('[data-sheet="climb"]')).toHaveCount(1);
+  await expect(page.locator(send)).toBeVisible();
 });
 
 test('a private follower opens on their name only', async ({ page }) => {

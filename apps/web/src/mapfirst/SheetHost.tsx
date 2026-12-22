@@ -6,7 +6,7 @@
 // `onWall` is the map's glide to a wall: the zone card's "Show its climbs" and the gym sheet's wall rows use it.
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
-import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fieldKeepsEscape } from '../design/escape';
 import { reportError } from '../errorReport';
 import { GlassSheet, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
@@ -158,11 +158,17 @@ export function SheetHost({ onWall, ask = null, sentHere }: { onWall?: (wallId: 
     return () => window.removeEventListener('keydown', onKey);
   }, [open, zone, close]);
 
+  // Each time the sheet changes it is a new one, even back to a sheet that is still sliding away: brought back in
+  // place, that sheet would keep the pages it left with and miss the ones its Back returns to.
+  const shown = useRef<{ key: string | null; n: number }>({ key: null, n: 0 });
+  const key = route ? sheetKey(route) : null;
+  if (shown.current.key !== key) shown.current = { key, n: shown.current.n + 1 };
+
   return (
     <>
       <AnimatePresence>
         {route && (
-          <Suspense key={sheetKey(route)} fallback={null}>
+          <Suspense key={`${key}#${shown.current.n}`} fallback={null}>
             {/* No box of its own (the sheet is fixed to the screen): it marks the sheets the host may close on a drag. */}
             <div data-sheet-host={route.kind} className="contents">
               <SheetError onClose={close}>
