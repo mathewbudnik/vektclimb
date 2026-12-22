@@ -245,8 +245,8 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
 app.notFound((c) => c.json({ error: 'not_found' }, 404));
 app.onError((err, c) => {
   if (err instanceof HTTPException) return err.getResponse();
-  // The route's pattern (the last route matched), not the path: no climber or session ids, no query, no headers.
-  console.error(`unhandled error on ${c.req.method} ${routePath(c, -1)}`, err);
+  // The pattern of the route that threw, not the path: no climber or session ids, no query, no headers.
+  console.error(`unhandled error on ${c.req.method} ${routePath(c)}`, err);
   return c.json({ error: 'server_error' }, 500);
 });
 

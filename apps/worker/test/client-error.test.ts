@@ -62,10 +62,12 @@ describe('POST /api/client-error', () => {
   });
 
   it('caps each field', async () => {
-    await post(JSON.stringify({ message: 'm'.repeat(600), stack: 's'.repeat(3000) }));
+    await post(JSON.stringify({ message: 'word '.repeat(120), stack: 'at f '.repeat(500), route: '/a'.repeat(150), build: 'b '.repeat(30) }));
     const logged = JSON.parse(err.mock.calls[0][1] as string);
-    expect(logged.message.length).toBeLessThanOrEqual(500);
-    expect(logged.stack.length).toBeLessThanOrEqual(2048);
+    expect(logged.message).toHaveLength(500);
+    expect(logged.stack).toHaveLength(2048);
+    expect(logged.route).toHaveLength(200);
+    expect(logged.build).toHaveLength(40);
   });
 
   it('refuses a body over the size cap without logging it', async () => {
