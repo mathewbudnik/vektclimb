@@ -34,6 +34,17 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
+      # The smoke job below builds the e2e bundle; these build what ships: the web app as `npm run deploy` does, then the
+      # iOS bundle without cap sync. vite.config.ts's nativeHtml strips index.html's web-only head by matching its comments,
+      # and a missed match builds fine, so the step fails if that head is still in the iOS bundle.
+      - name: Production build
+        run: VITE_MAPFIRST_DEFAULT=1 VITE_BELT=1 npm run build -w apps/web
+      - name: iOS bundle (no cap sync)
+        run: |
+          VITE_MAPFIRST_DEFAULT=1 VITE_BELT=1 npm run build -w apps/web -- --mode ios
+          if grep -nE 'data-early-fetch|fonts\.googleapis|www\.vektclimb\.com' apps/web/dist/index.html; then
+            echo "::error::the iOS bundle still carries the web-only head (nativeHtml in apps/web/vite.config.ts)"; exit 1
+          fi
 
   e2e-smoke:
     runs-on: ubuntu-latest
