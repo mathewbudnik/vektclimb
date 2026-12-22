@@ -192,8 +192,9 @@ async function loadBounties(db: D1Database, gymId: string, viewerId: string | nu
       .all<BountyRow>(),
     db
       .prepare(
+        // `+gym_id`: look rows up by this week's bounty ids (xp_ledger_ref_idx), not by walking the gym's whole ledger.
         `SELECT id, ref_id, user_id FROM xp_ledger
-         WHERE gym_id = ?1 AND kind = 'bounty' AND (id = 'bounty:' || ref_id OR user_id = ?2)
+         WHERE +gym_id = ?1 AND kind = 'bounty' AND (id = 'bounty:' || ref_id OR user_id = ?2)
            AND ref_id IN (SELECT id FROM bounties WHERE gym_id = ?1 AND week_start = ?3)`,
       )
       .bind(gymId, viewerId, weekOf(now, g.tz).start)
