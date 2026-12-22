@@ -56,7 +56,8 @@ export function PastVersionsView({ wallId, go, back }: { wallId: string; go: (hr
     const rows = q.data.photos;
     body = (
       <div className="flex flex-col pb-6">
-        <h2 className={`px-4 pt-3 text-[22px] leading-tight ${sprayTitleWeight()}`}>{pastTitle}</h2>
+        {/* Map-first, the frame's title already says it. */}
+        <h2 className={glass ? 'sr-only' : `px-4 pt-3 text-[22px] leading-tight ${sprayTitleWeight()}`}>{pastTitle}</h2>
         {wall && <p className="px-4 pb-2 text-[15px] text-fg-muted">{wall.wall.name} · {wall.wall.angleDeg}°</p>}
         <ul aria-label="Photo versions" className={glass ? `${GLASS_GROUP} mt-3` : 'flex flex-col divide-y divide-hair border-y border-hair'}>
           {rows.map((r) => (
