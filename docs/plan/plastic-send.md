@@ -1,6 +1,6 @@
 # Copying a VEKT setting day into Plastic (row 1.31, gap G1)
 
-Status 2026-12-16: a **Send to Plastic** page on the setter day (owner only) sends one wall per press from the worker,
+Status 2026-12-16: a **Send to Plastic** page (owner only, opened from the map board's ⋮ menu) sends one wall per press from the worker,
 tested against a fake Plastic only. `createWallSet` (the new-set path) has never been sent to real Plastic: the first
 real press should be one small wall with the owner watching. Needs migration 0080 on the remote D1 and a deploy, both
 with the owner's yes. The command-line sender is gone (one write path); the dry run stays.
