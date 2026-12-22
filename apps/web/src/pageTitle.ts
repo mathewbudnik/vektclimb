@@ -1,5 +1,6 @@
 // The browser tab's name for each address, so tabs, history and a screen reader's page name tell screens apart. From the
 // path alone (a sheet's own words, like a climb's grade, load later): "Climb · VEKT", "Assignment · VEKT setter".
+// Setter words are the screens' own SetterShell titles.
 
 const CLIMBER: Record<string, string> = {
   stack: 'Divisions',
@@ -35,22 +36,22 @@ const SETTER: Record<string, string> = {
   walls: 'Walls',
   settings: 'Gym settings',
   export: 'Export',
-  'climber-view': 'Climber view',
-  'gym-menu': 'Gym menu',
+  'climber-view': 'What climbers see',
+  'gym-menu': 'Gym info menu',
   contacts: 'Contacts',
-  'auto-reports': 'Auto reports',
-  manage: 'Manage',
+  'auto-reports': 'Automated reports',
+  manage: 'Settings',
   wall: 'Wall',
   climb: 'Climb',
   setters: 'Setters',
-  plan: 'Plan',
-  day: 'Day',
+  plan: 'Plan a day',
+  day: 'Board',
   assignment: 'Assignment',
   calendar: 'Calendar',
   reports: 'Reports',
-  cards: 'Cards',
+  cards: 'Print tags',
   fix: 'Fix list',
-  plastic: 'Plastic',
+  plastic: 'Send to Plastic',
 };
 
 const wordIn = (table: Record<string, string>, key: string | undefined) => (key && Object.hasOwn(table, key) ? table[key] : undefined);
@@ -59,7 +60,7 @@ export function pageTitle(pathname: string): string {
   const p = pathname.split('/').filter(Boolean);
   if (p[0] === 'setter') {
     // /setter/$gym/<page>…; a few pages one step deeper have their own word.
-    const deeper = p[2] === 'walls' && p[3] === 'new' ? 'Add a wall' : p[2] === 'walls' && p[4] === 'line' ? 'Wall line' : p[2] === 'wall' && p[4] === 'reset' ? 'Reset' : undefined;
+    const deeper = p[2] === 'walls' && p[3] === 'new' ? 'Add a wall' : p[2] === 'walls' && p[4] === 'line' ? 'Edit wall line' : p[2] === 'wall' && p[4] === 'reset' ? 'Reset' : undefined;
     const word = deeper ?? wordIn(SETTER, p[2]);
     return word ? `${word} · VEKT setter` : 'VEKT setter';
   }
