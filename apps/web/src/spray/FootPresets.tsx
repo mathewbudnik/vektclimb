@@ -45,7 +45,7 @@ export function FootPresets({ wallId }: { wallId: string }) {
 
   const presets = q.data.presets;
   return (
-    <section data-foot-presets aria-labelledby="foot-presets-h" className="flex flex-col gap-2 border-t border-hair px-4 pt-4 pb-24">
+    <section data-foot-presets aria-labelledby="foot-presets-h" className="flex flex-col gap-2 border-t border-hair px-4 pt-4 pb-4">
       <h2 id="foot-presets-h" className={`text-[17px] ${sprayTitleWeight()}`}>{presetsHeading}</h2>
       <p className="text-[15px] text-fg-muted">{presetsBuiltIn}</p>
       {presets.length > 0 && (

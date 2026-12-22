@@ -49,8 +49,8 @@ describe('FootPresets', () => {
       expect(b).toContain('focus-visible:outline-offset-[-2px]');
     }
   });
-  it('leaves room under the list for the bottom nav', () => {
-    expect(html()).toMatch(/<section[^>]*class="[^"]*pb-24/);
+  it('leaves no blank band above the staff photo tools that follow it', () => {
+    expect(html()).not.toMatch(/<section[^>]*class="[^"]*pb-24/);
   });
   it('has no game words', () => {
     expect(text(html())).not.toMatch(/\b(xp|level|division|territory|ink|crown|scout|bounty|league|due|overdue)\b/i);
