@@ -328,7 +328,10 @@ export function GymScreen() {
   // The live and app builds set VITE_BELT (staging turns it on with ?belt=1): there Silver Street's Map tab is the setting map with the card belt. The
   // other gyms keep the map below until it has been tried on them (Katy has no climber map to draw).
   // Today is the gym's (its zone), not the phone's; the phone's only if that read fails.
-  if (BELT && slug === 'sst' && view !== 'list' && gym.data && !due.isPending) return <DayScreen slug={slug} date={due.data?.today ?? new Date().toLocaleDateString('en-CA')} shell={{ slug, name: gym.data.name, role: gym.data.role }} />;
+  // While either read is out on that path it says Loading, so the old map never draws for a moment before the swap.
+  const belt = BELT && slug === 'sst' && view !== 'list';
+  if (belt && (gym.isPending || due.isPending)) return <SetterShell title="Map"><Note>Loading…</Note></SetterShell>;
+  if (belt && gym.data) return <DayScreen slug={slug} date={due.data?.today ?? new Date().toLocaleDateString('en-CA')} shell={{ slug, name: gym.data.name, role: gym.data.role }} />;
   return <OldGymScreen />;
 }
 function OldGymScreen() {
