@@ -6,7 +6,7 @@
 import { defaultInk } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useAccent, ACCENTS } from '../../design/accent';
 import { GlassSheet, SheetRow, SheetRows, type Detent } from '../../design/sheetKit';
 import { useGym } from '../../gym/GymContext';
@@ -71,13 +71,25 @@ export function settingsStart(pathname: string): SettingsPageId | undefined {
   return pathname.split('/').filter(Boolean).join('/') === 'settings/delete' ? 'delete' : undefined;
 }
 
+/** Whether a gate in router.tsx holds this player (new terms to agree to, or a name the owner removed): every other
+ * address sends them there, /settings/delete does not (nobody is trapped). */
+export function heldByGate(d: { profileComplete?: boolean; termsAccepted?: boolean; nameReset?: boolean; deletedAt?: unknown } | null | undefined): boolean {
+  return Boolean(d && d.deletedAt == null && (d.nameReset || (d.profileComplete && !d.termsAccepted)));
+}
+
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [detent, setDetent] = useState<Detent>('full');
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const stack = usePageStack<SettingsPageId>('root', settingsStart(pathname));
   const router = useRouter();
   const me = useMe();
-  useSheetEscape(stack.depth, stack.pop);
+  // A held player came here from the gate's own page for Delete account alone: Settings under it is not theirs to
+  // open, so Close (and Escape) is the only way out, and the phone's Back past the page closes the sheet too.
+  const deleteOnly = settingsStart(pathname) === 'delete' && heldByGate(me.data);
+  useSheetEscape(deleteOnly ? 0 : stack.depth, stack.pop);
+  useEffect(() => {
+    if (deleteOnly && stack.page === 'root') onClose();
+  }, [deleteOnly, stack.page, onClose]);
 
   /** Another place in the app (sign-in, the setter tool). The host closes the sheet for a page; Back returns here. */
   const go = (href: string) => void router.navigate({ href });
@@ -116,7 +128,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       detent={detent}
       setDetent={setDetent}
       onClose={onClose}
-      header={<StackHeader title={SETTINGS_TITLE[stack.page]} onBack={stack.depth > 0 ? stack.pop : undefined} onClose={onClose} />}
+      header={<StackHeader title={SETTINGS_TITLE[stack.page]} onBack={stack.depth > 0 && !deleteOnly ? stack.pop : undefined} onClose={onClose} />}
     >
       <StackPage id={stack.page} dir={stack.dir}>
         {body}

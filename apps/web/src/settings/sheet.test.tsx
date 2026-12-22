@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SettingsSheet, settingsStart } from '../mapfirst/sheets/SettingsSheet';
+import { SettingsSheet, heldByGate, settingsStart } from '../mapfirst/sheets/SettingsSheet';
 import { signOutFlow } from './signOut';
 import { ME_KEY } from '../session';
 import { GOES, bodySummary, goesFor } from './AccountPages';
@@ -82,6 +82,22 @@ describe('settings sheet', () => {
     const root = await sheetAt('/settings');
     expect(root).toMatch(/data-sheet-title[^>]*>Settings</);
     expect(root).not.toContain('aria-label="Back"');
+  });
+
+  it('a player a gate holds (new terms, name removed) opened at /settings/delete has only Close: Back would land on Settings', async () => {
+    const player = { id: 'u1', displayName: 'Ann', birthYear: 1990, profileComplete: true, termsAccepted: true, nameReset: false, deletedAt: null };
+    expect(heldByGate(player)).toBe(false);
+    expect(heldByGate({ ...player, termsAccepted: false })).toBe(true);
+    expect(heldByGate({ ...player, nameReset: true })).toBe(true);
+    expect(heldByGate({ ...player, termsAccepted: false, deletedAt: 1 })).toBe(false);
+    expect(heldByGate(null)).toBe(false);
+    for (const held of [{ ...player, termsAccepted: false }, { ...player, nameReset: true }]) {
+      const del = await sheetAt('/settings/delete', held);
+      expect(del).toContain('data-sheet-page="delete"');
+      expect(del).not.toContain('aria-label="Back"');
+      expect(del).toContain('aria-label="Close"');
+    }
+    expect(await sheetAt('/settings/delete', player)).toContain('aria-label="Back"');
   });
 
   it('/settings/delete waits for the account; signed out or unfinished it offers sign-in back to that address, never the button', async () => {
