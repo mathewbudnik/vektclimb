@@ -14,6 +14,12 @@ describe('A climb is missing (D23)', () => {
     expect(h).toContain('A climb is missing');
     expect(h).toContain('data-missing-climb');
   });
+  it('comes after the climbs on a wall that has some', () => {
+    const climb = { id: 'c2', wallId: 'w1', setId: 's1', grade: 'V3', gradeNumeric: 3, holdColor: 'red', holdColor2: null, spatialIndex: 0, isFeature: false, faName: null, setAt: null, tags: [] };
+    const h = wrap(<OthersPage climbs={[climb]} sent={none} flashed={undefined} onOpen={noop} onMissing={noop} />);
+    expect(h.indexOf('data-climb-row="c2"')).toBeGreaterThan(-1);
+    expect(h.indexOf('data-missing-climb')).toBeGreaterThan(h.indexOf('data-climb-row="c2"'));
+  });
   it('is not there for a climber who may not send it', () => {
     expect(wrap(<OthersPage climbs={[]} sent={none} flashed={undefined} onOpen={noop} />)).not.toContain('data-missing-climb');
   });
