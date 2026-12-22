@@ -1774,7 +1774,8 @@ test.describe('individual view', () => {
   });
 });
 
-test('the view switch is one 44 px segmented control', async ({ page }) => {
+// The app's one segmented control (design/Segmented): 44 px segments on a glass track with a 3 px inset, 50 px in all.
+test('the view switch is one segmented control, 44 px segments on a 50 px track', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await serveGym(page);
   await page.goto('/');
@@ -1782,7 +1783,7 @@ test('the view switch is one 44 px segmented control', async ({ page }) => {
   const group = page.getByRole('radiogroup', { name: 'Map view' });
   await expect(group).not.toHaveCSS('box-shadow', 'none'); // one outlined track, not separate pills
   const box = (await group.boundingBox())!;
-  expect(Math.abs(box.height - 44)).toBeLessThanOrEqual(1);
+  expect(Math.abs(box.height - 50)).toBeLessThanOrEqual(1);
   for (const r of await group.getByRole('radio').all()) {
     const b = (await r.boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(box.x);
@@ -1850,7 +1851,7 @@ test.describe('the HUD and the corner tools on a phone', () => {
     const fit = await status.evaluate((el) => ({ w: el.scrollWidth <= el.clientWidth, h: el.scrollHeight <= el.clientHeight }));
     expect(fit).toEqual({ w: true, h: true });
     const row = (await status.locator('..').boundingBox())!;
-    expect(row.height).toBeLessThanOrEqual(44.5);
+    expect(row.height).toBeLessThanOrEqual(50.5); // the switch's 50 px track sets the row
   });
 
   test('no north arrow; Fit turns the map back', async ({ page }) => {
@@ -1946,7 +1947,7 @@ test.describe('the HUD with the check-in caption showing', () => {
     const fit = await status.evaluate((el) => ({ w: el.scrollWidth <= el.clientWidth, h: el.scrollHeight <= el.clientHeight }));
     expect(fit).toEqual({ w: true, h: true });
     const row = (await status.locator('..').boundingBox())!;
-    expect(row.height).toBeLessThanOrEqual(44.5);
+    expect(row.height).toBeLessThanOrEqual(50.5); // the switch's 50 px track sets the row
   });
 });
 
