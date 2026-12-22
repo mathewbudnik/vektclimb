@@ -48,7 +48,8 @@ colorRoutes.put('/gyms/:slug/colors/:id', async (c) => {
     // The climber map shows the new colour on the climbs already up, as a save of each would (mirrorStatement).
     db
       .prepare(
-        `UPDATE climbs SET hold_color = ?1, hold_color2 = ?2 WHERE removed_at IS NULL AND id IN (SELECT sc.live_climb_id FROM setter_climbs sc
+        `UPDATE climbs SET hold_color = ?1, hold_color2 = ?2 WHERE removed_at IS NULL AND set_id IN (SELECT id FROM sets WHERE ended_at IS NULL AND status != 'archived')
+           AND id IN (SELECT sc.live_climb_id FROM setter_climbs sc
            JOIN setter_colors k ON k.id = sc.color_id AND k.gym_id = ?4 WHERE sc.color_id = ?3 AND sc.deleted_at IS NULL AND sc.stripped_at IS NULL)`,
       )
       .bind(hex, hex2 ?? hex, id, gym.id),

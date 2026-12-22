@@ -64,8 +64,15 @@ describe('colours', () => {
     await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
     const purple = (await gym()).colors[0].id;
     f.db.exec("update climbs set removed_at = 1 where id = 'c2'");
+    // a climb of a set that came down keeps the colour it had
+    f.db.exec(`insert into sets (id, wall_id, status, started_at, ended_at) values ('s0', 'w2', 'archived', ${NOW - 200 * DAY}, ${NOW - 100 * DAY})`);
+    f.db.exec(`insert into climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, hold_color2, set_at, style_tags_json, is_feature) values
+      ('c0', 's0', 'p0', 0, 10, 20, 'V1', 1, '#7f0f7e', '#7f0f7e', ${NOW - 200 * DAY}, '[]', 0)`);
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('ss0', 'sst', 'w2', 'Old', ${NOW - 200 * DAY}, 'past', 0)`);
+    f.db.prepare("insert into setter_climbs (id, set_id, wall_id, color_id, live_climb_id, created_at, updated_at) values ('sc0', 'ss0', 'w2', ?, 'c0', 0, 0)").run(purple);
     expect((await f.call('PUT', `/api/setter/gyms/sst/colors/${purple}`, { name: 'Purple', hex: '#6a0dad', hex2: '#ffffff' }, cookie)).status).toBe(200);
     expect(f.db.prepare('select id, hold_color, hold_color2 from climbs order by id').all()).toEqual([
+      { id: 'c0', hold_color: '#7f0f7e', hold_color2: '#7f0f7e' },
       { id: 'c1', hold_color: '#6a0dad', hold_color2: '#ffffff' },
       { id: 'c2', hold_color: '#7f0f7e', hold_color2: '#7f0f7e' },
     ]);
