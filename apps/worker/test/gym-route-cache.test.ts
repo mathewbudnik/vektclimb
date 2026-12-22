@@ -170,6 +170,9 @@ describe('GET /api/gyms/:slug with the shared part cached 30 s', () => {
   it('every viewer still gets the golden body, whoever filled the cache: the namer first', async () => {
     expect(await read({ authorization: namer.authorization })).toBe(want().namerBearer);
     expect(store.size).toBe(1);
+    // What is stored is the signed-out view, none of the namer's own part (only the server-side held-name table names them).
+    const kept = [...store.values()][0]!.body;
+    for (const own of ['"youScouted":true', '"canScout":true', '"youClaimed"', 'bounties']) expect(kept).not.toContain(own);
     expect(await bodies()).toEqual(want());
   });
 

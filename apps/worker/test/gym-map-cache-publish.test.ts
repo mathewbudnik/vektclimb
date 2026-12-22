@@ -34,6 +34,13 @@ describe('publish and the cached map', () => {
     expect(await grades()).toEqual(['V3', 'V3']);
   });
 
+  it('a new set put up at once (setNow) shows at once too', async () => {
+    expect(await grades()).toEqual(['V4']);
+    const res = await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Zone reset', setDate: NOW, distribution: [{ colorId: purple, counts: { '5': 1 } }], setNow: true }, cookie);
+    expect(res.status).toBe(200);
+    expect(await grades()).toEqual(['V5']);
+  });
+
   it('a refused publish leaves the cached map alone', async () => {
     expect(await grades()).toEqual(['V4']);
     f.db.exec(`update climbs set grade_label = 'V6' where id = 'c1'`);
