@@ -84,7 +84,7 @@ export async function turnOnNative(): Promise<SetterPushSettings | null> {
  *  and iOS no longer giving one (notifications turned off in Settings), every phone of this setter's comes off the list instead. */
 export async function turnOffNative(): Promise<SetterPushSettings> {
   const token = savedToken() ?? (await registerToken().catch(() => null));
-  const next = await dropSubscription(token ? { token } : { all: true });
+  const next = await dropSubscription(token ? { token } : { allNative: true });
   saveToken(null);
   return next;
 }

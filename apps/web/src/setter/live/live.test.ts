@@ -310,7 +310,7 @@ describe('setter push in the iOS app', () => {
     apnsFails = true;
     answer = async () => ({ off: [], devices: 0, webKey: null });
     await expect(turnOffNative()).resolves.toEqual({ off: [], devices: 0, webKey: null });
-    expect(calls.at(-1)).toEqual({ method: 'POST', path: '/push/unsubscribe', body: { all: true } });
+    expect(calls.at(-1)).toEqual({ method: 'POST', path: '/push/unsubscribe', body: { allNative: true } });
     apnsFails = false;
     vi.unstubAllGlobals();
     answer = async () => ({});
