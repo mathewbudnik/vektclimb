@@ -78,8 +78,7 @@ export const PUBLISH_HOLD_MS = 60_000;
  * Put a pending (or fresh) setter set up on its wall: the wall's live set, if any, is banked; a new live set opens
  * with this set's climbs; the setter set that was current becomes past. Climbs without a spot are spread along the
  * wall's line, and the spot is saved on the setter climb too. Climbs go up in wall order (stretch, place, then slots never
- * placed by creation), which is also their order along the line. With `finishedOnly`, only climbs at status 5 and up go
- * up, and the rest are deleted from the set in the same batch that makes it current, so a publish that fails deletes nothing.
+ * placed by creation), which is also their order along the line.
  *
  * With `keepUnready` (publishing a day, round 4): only climbs that pass the publish check go up; the rest stay in the
  * set, not deleted and with no live climb, and are returned in `heldBack` so their holders can be told. The climbs that
@@ -94,7 +93,7 @@ export async function publishSet(
   env: Env,
   setId: string,
   at: number,
-  opts: { finishedOnly?: boolean; keepUnready?: boolean; wasLive?: boolean; extra?: D1PreparedStatement[] } = {},
+  opts: { keepUnready?: boolean; wasLive?: boolean; extra?: D1PreparedStatement[] } = {},
 ): Promise<PublishOutcome> {
   const db = env.DB;
   const set = await db
@@ -106,7 +105,7 @@ export async function publishSet(
   const wall = (await wallOf(db, set.wall_id))!;
   const { results: all } = await db
     .prepare(
-      `SELECT ${CLIMB_COLS} FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL${opts.finishedOnly ? ' AND status >= 5' : ''}${opts.wasLive ? ' AND live_climb_id IS NOT NULL' : ''}
+      `SELECT ${CLIMB_COLS} FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL${opts.wasLive ? ' AND live_climb_id IS NOT NULL' : ''}
        ORDER BY stretch IS NULL, stretch, pos, created_at, id`,
     )
     .bind(setId)
@@ -197,14 +196,6 @@ export async function publishSet(
     : [];
   await db.batch([
     ...sync,
-    // everything in the set that didn't go up just now, whatever its status is by now: a slot finished since the read is not left behind
-    ...(opts.finishedOnly
-      ? [
-          db
-            .prepare('UPDATE setter_climbs SET deleted_at = ? WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL AND id NOT IN (SELECT value FROM json_each(?))')
-            .bind(at, setId, JSON.stringify(placed.map((c) => c.id))),
-        ]
-      : []),
     db.prepare("UPDATE setter_sets SET status = 'past', ended_at = ? WHERE wall_id = ? AND status = 'current'").bind(at, set.wall_id),
     db.prepare("UPDATE setter_sets SET status = 'current', published_at = ?, live_set_id = ? WHERE id = ?").bind(at, liveSetId, setId),
     ...placed.map((c) =>

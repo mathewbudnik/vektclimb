@@ -187,17 +187,17 @@ describe('tasks, plans and publishing', () => {
     expect(notices(ana).map((n) => n.text)[1]).toMatch(/dropped .+ from Wed 18 Nov/);
   });
 
-  it('publishing tells the holders the wall is live; a refused publish tells the holders in the way', async () => {
+  it('publishing tells the holders the wall is live; a refused half-set publish tells no one', async () => {
     await claim(0, ana);
     await take(slots[0]!, 0, 0, ana);
     await claim(1, ben);
     await take(slots[2]!, 1, 0, ben);
     f.db.prepare('update setter_climbs set status = 5 where id = ?').run(slots[2]!);
-    expect((await f.call('POST', `${API}/sets/${setId}/publish`, { finishedOnly: true }, ben.cookie)).status).toBe(403);
-    expect(notices(ana).map((n) => n.kind)).toEqual(['refused']);
+    expect((await f.call('POST', `${API}/sets/${setId}/publish`, { finishedOnly: true }, ben.cookie)).status).toBe(400);
+    expect(notices(ana)).toEqual([]);
     expect(notices(ben)).toEqual([]);
     expect((await f.call('POST', `${API}/sets/${setId}/publish`, {}, boss.cookie)).status).toBe(200);
-    expect(notices(ana).map((n) => n.kind)).toEqual(['refused', 'live']);
+    expect(notices(ana).map((n) => n.kind)).toEqual(['live']);
     expect(notices(ben).map((n) => n.kind)).toEqual(['live']);
   });
 });

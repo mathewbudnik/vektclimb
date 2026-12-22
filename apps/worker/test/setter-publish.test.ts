@@ -244,14 +244,6 @@ describe('the publish check (round 4)', () => {
     expect(f.db.prepare('select status from setter_sets where id = ?').get(pending.id)).toEqual({ status: 'pending' });
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4']);
   });
-
-  it('per-wall publish of the finished only checks the climbs that would go up', async () => {
-    const pending = await (await reset(false)).json();
-    f.db.prepare('update setter_climbs set status = 5 where id = ?').run(pending.climbs[0].id);
-    const res = await f.call('POST', `/api/setter/sets/${pending.id}/publish`, { finishedOnly: true }, cookie);
-    expect(res.status).toBe(200);
-    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V3']);
-  });
 });
 
 describe('keepUnready (round 4, publish day)', () => {
@@ -285,15 +277,6 @@ describe('keepUnready (round 4, publish day)', () => {
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4']);
   });
 
-  it('finished-only mode still deletes, as before', async () => {
-    const p = await planned();
-    finish(p.ids.slice(0, 1));
-    expect((await f.call('POST', `/api/setter/sets/${p.id}/publish`, { finishedOnly: true }, cookie)).status).toBe(200);
-    expect(row(p.ids[0]!).live).toBe(1);
-    expect(row(p.ids[1]!).deleted_at).not.toBeNull();
-    expect(row(p.ids[2]!).deleted_at).not.toBeNull();
-  });
-
   describe('allFinished', () => {
     const publish = (id: string, body: unknown) => f.call('POST', `/api/setter/sets/${id}/publish`, body, cookie);
     const setStatus = (id: string) => f.db.prepare('select status from setter_sets where id = ?').get(id);
@@ -315,9 +298,16 @@ describe('keepUnready (round 4, publish day)', () => {
       expect((await publish(pending.id, {})).status).toBe(200);
       expect(setStatus(pending.id)).toEqual({ status: 'current' });
     });
-    it('answers 400 when sent with finishedOnly', async () => {
+    it('answers 400 whole_sets_only when sent with finishedOnly, and the set stays planned', async () => {
       const pending = await (await reset(false, { '3': 2 })).json();
-      expect((await publish(pending.id, { allFinished: true, finishedOnly: true })).status).toBe(400);
+      f.db.prepare('update setter_climbs set status = 5 where id = ?').run(pending.climbs[0].id);
+      for (const body of [{ finishedOnly: true }, { allFinished: true, finishedOnly: true }]) {
+        const res = await publish(pending.id, body);
+        expect(res.status).toBe(400);
+        expect(await res.json()).toEqual({ error: 'whole_sets_only' });
+      }
+      expect(setStatus(pending.id)).toEqual({ status: 'pending' });
+      expect(f.db.prepare('select count(*) as n from setter_climbs where set_id = ? and deleted_at is not null').get(pending.id)).toEqual({ n: 0 });
     });
   });
 });
