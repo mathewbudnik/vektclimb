@@ -207,7 +207,7 @@ function Picker({ slug, gym, grades, floor, first }: { slug: string; gym: GymPay
                     localStorage.setItem(SIZE_KEY, String(next));
                     setSize(next);
                   }}
-                  className="h-11 min-w-0 flex-1 cursor-pointer accent-[#FF4FA3]"
+                  className="h-11 min-w-0 flex-1 cursor-pointer accent-[color:var(--setter-accent)]"
                 />
                 {open ? <Btn onClick={() => setOpen(false)}>Map</Btn> : null}
                 <Btn kind="fill" disabled={!font || printed.length === 0} onClick={() => printPage('VEKT tags')}>
