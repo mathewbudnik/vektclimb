@@ -1,6 +1,7 @@
 // S5: comments on a spray problem. GET and POST /api/spray/problems/:id/comments, PATCH and DELETE /api/spray/comments/:id, and reporting one.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SprayCommentSchema, SprayCommentsPageSchema } from '@vekt/shared';
+import { trustReporter } from './sets-fixture';
 import { DAY, beforeBatch, call, count, counted, db, rowsOf, seedActs, setup, uuid, world, type P, type World } from './spray-social-helpers';
 
 let x: World;
@@ -259,6 +260,7 @@ describe('reports', () => {
     expect((await report(x.R, id!)).status).toBe(200);
     expect((await report(x.R, uuid())).status).toBe(404);
     const [other] = seedComments(x.a, 1, { author: x.R.id });
+    for (const who of [x.T, x.S, x.P]) trustReporter(db(), who.id);
     expect((await report(x.T, other!)).status).toBe(200);
     expect((await report(x.S, other!)).status).toBe(200);
     expect((await report(x.P, other!)).status).toBe(200);

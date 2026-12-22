@@ -4,7 +4,7 @@ import { AdminReportsSchema, MeSchema, type LayerStateDTO } from '@vekt/shared';
 import { app } from '../src/index';
 import { HIDDEN_CREW, HIDDEN_NAME, publicCrewNames, publicNames } from '../src/names';
 import { purgeDeleted } from '../src/purge';
-import { DAY, HOUR, NOW, addPlayer, fixture, type Fixture } from './sets-fixture';
+import { DAY, HOUR, NOW, addPlayer, fixture, trustReporter, type Fixture } from './sets-fixture';
 
 const ORIGIN = 'http://localhost';
 let f: Fixture;
@@ -42,12 +42,14 @@ const call = (method: string, path: string, body?: unknown, cookie?: string) =>
     f.env,
   );
 
-async function player(name: string) {
+/** `fresh`: a brand-new account with no verified send, whose reports don't count toward the hold. */
+async function player(name: string, { fresh = false } = {}) {
   const res = await call('POST', '/api/auth/preview', { key: 'a'.repeat(32), name });
   const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
   await call('POST', '/api/me/profile', { displayName: name, birthYear: 1990 }, cookie);
   forgot = []; // the profile save tells the maps; the tests watch only what moderation tells them
   const { id } = f.db.prepare('select id from players where display_name = ?').get(name) as { id: string };
+  if (!fresh) trustReporter(f.db, id);
   const { email } = f.db.prepare('select email from user where id = ?').get(id) as { email: string };
   return { cookie, id, email };
 }
@@ -99,6 +101,41 @@ describe('reports', () => {
     const tMe = await me(t);
     expect(tMe.displayName).toBe('Troll');
     expect(tMe.nameReset).toBe(false);
+  });
+
+  it('three new accounts are heard but hide nothing: only week-old accounts with a verified send count', async () => {
+    const t = await player('Troll');
+    const own = await owner(await player('Boss'));
+    const fresh = [await player('N1', { fresh: true }), await player('N2', { fresh: true }), await player('N3', { fresh: true })];
+    for (const r of fresh) expect((await report(r, 'player', t.id)).status).toBe(200);
+    expect(f.db.prepare('select count(*) n from reports').get()).toEqual({ n: 3 });
+    expect(held('player', t.id).n).toBe(0);
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'player', targetId: t.id, held: false });
+    // Old enough but no verified send, or a verified send but too new: still nothing.
+    const old = await player('Old', { fresh: true });
+    f.db.prepare('update players set created_at = ? where id = ?').run(NOW - 8 * DAY, old.id);
+    const unverified = await player('Unverified', { fresh: true });
+    f.db.prepare('update players set created_at = ? where id = ?').run(NOW - 8 * DAY, unverified.id);
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+      values ('au', 'cu', '${unverified.id}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${NOW - HOUR}, ${NOW - HOUR}, 'unverified', 0)`);
+    const quick = await player('Quick', { fresh: true });
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+      values ('aq', 'cq', '${quick.id}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${NOW - HOUR}, ${NOW - HOUR}, 'verified', 1)`);
+    for (const r of [old, unverified, quick]) expect((await report(r, 'player', t.id)).status).toBe(200);
+    expect(held('player', t.id).n).toBe(0);
+    // Three that count hide it.
+    await threeReports('player', t.id);
+    expect(held('player', t.id).n).toBe(1);
+  });
+
+  it('a suspended player cannot report', async () => {
+    const t = await player('Troll');
+    const s = await player('Sus');
+    f.db.prepare('update players set suspended_until = ? where id = ?').run(NOW + DAY, s.id);
+    const res = await report(s, 'player', t.id);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'suspended' });
+    expect(f.db.prepare('select count(*) n from reports').get()).toEqual({ n: 0 });
   });
 
   it('a second report by the same player does not count', async () => {
@@ -713,14 +750,15 @@ describe('reporting a gym post', () => {
     expect(await bodies(other)).toEqual(['rude notice']);
   });
 
-  it('three reporters hold it: gone for a stranger, still there for its author', async () => {
+  it('a staff post is never held automatically: three reporters send it to the owner, and others still see it', async () => {
     const troll = await player('Troll');
     const other = await player('Other');
+    const own = await owner(await player('Boss'));
     posted(troll);
     await threeReports('gym_post', 'gp1');
-    expect(held('gym_post', 'gp1').n).toBe(1);
-    expect(await bodies(other)).toEqual([]);
-    expect(await bodies(troll)).toEqual(['rude notice']);
+    expect(held('gym_post', 'gp1').n).toBe(0);
+    expect(await bodies(other)).toEqual(['rude notice']);
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'gym_post', targetId: 'gp1', held: false });
   });
 
   it('reporting your own post is 400 self; a deleted post is 404 target_not_found', async () => {
@@ -749,7 +787,7 @@ describe('reporting a gym post', () => {
     const own = await owner(await player('Boss'));
     posted(troll);
     await threeReports('gym_post', 'gp1');
-    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'gym_post', targetId: 'gp1', label: 'rude notice', held: true });
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'gym_post', targetId: 'gp1', label: 'rude notice', held: false });
     expect((await resolve(own, 'gym_post', 'gp1', 'remove')).status).toBe(200);
     expect(f.db.prepare("select body, deleted_at is not null as gone from gym_posts where id = 'gp1'").get()).toEqual({ body: '', gone: 1 });
     expect(await bodies(other)).toEqual([]);

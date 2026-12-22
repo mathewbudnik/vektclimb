@@ -5,6 +5,7 @@ import { addItem, benchmark, deleteProblem, getList, itemIds, listsWorld, mkList
 import { photoUp, publishPhoto, block } from './spray-reset-helpers';
 import { SPRAY_LIMITS } from '@vekt/shared';
 import { purgeDeleted } from '../src/purge';
+import { trustReporter } from './sets-fixture';
 import { BENCHMARK_SQL } from '../src/spray/photoSql';
 import { call, count, db, h, ownerPlayer, rowsOf, seedActs, seedLogs, seedProblem, setup, uuid, DAY } from './spray-social-helpers';
 
@@ -728,6 +729,7 @@ describe('Review focus 7: reports, purge and export', () => {
   const report = (p: typeof W.Q, id: string) => call('POST', '/api/reports', p, { targetType: 'spray_list', targetId: id, reason: 'spam' });
   it('three reports on a public list hold it: a 404 for Q and R, still 200 for the owner, and Admin Remove renames it and makes it private', async () => {
     const L = seedList({ wall: W.w, kind: 'personal', owner: W.P, name: 'Rude list', isPublic: true });
+    for (const who of [W.Q, W.R, W.S]) trustReporter(db(), who.id);
     for (const who of [W.Q, W.R, W.S]) expect((await report(who, L)).status).toBe(200);
     expect(rowsOf("select count(*) n from moderation_holds where target_type = 'spray_list' and target_id = ? and resolved_at is null", L)[0]).toEqual({ n: 1 });
     for (const who of [W.Q, W.R, W.M]) expect((await getList(who, L)).status).toBe(404);
