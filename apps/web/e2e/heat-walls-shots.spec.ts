@@ -7,7 +7,7 @@ import { waitForMapReady } from './ready';
 // climbing face, reaching further out where the wall is busier; the Arch a round patch inside its floor zone). Not a test of
 // behaviour: it only fails if the map does not load or the page logs an error. It shoots the whole gym at the four quarter
 // turns, then Hummingbird (Zone 7), the Arch, Pearl, Geo (Zones 21 and 22) and Comp Wall (Zone 13) close up, into
-// docs/screenshots/heat-walls/c2/ (HEAT_TAG names the files). HEAT_MOCK=area swaps the week of traffic across all of Silver
+// docs/screenshots/heat-walls/c2/ with SHOTS=1 (HEAT_TAG names the files). HEAT_MOCK=area swaps the week of traffic across all of Silver
 // Street for one busy area (two busy clusters, a quiet rest); HEAT_MOCK=heavy is a week when every wall is busy and three
 // are busier (only those three should show: owner 2026-12-18, hotspots, not the whole gym glowing); HEAT_MOCK=all makes
 // every climb equally busy, so there is no hotspot and every wall's band shows at once (a check for bleed between walls).

@@ -1,7 +1,7 @@
 // Every faceted icon must read on the background it sits on, in Light and Dark (owner, 2026-12-04).
 // Walks the main screens, finds each icon, works out the colour behind it, and measures how much of the
 // icon stands out. An icon fails when nothing in it stands out clearly, or when most of it melts into the
-// background. The report is written beside the screenshots.
+// background. With SHOTS=1 the report is written beside the screenshots.
 import { expect, test, type Page } from '@playwright/test';
 import type { Inbox } from '@vekt/shared';
 import { mkdirSync, writeFileSync } from 'node:fs';
