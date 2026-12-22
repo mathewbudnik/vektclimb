@@ -820,7 +820,7 @@ sprayListRoutes.get('/walls/:id/saved', async (c) => {
       .prepare(
         `SELECT ${ITEM_COLUMNS}, b.created_at AS added_at
          FROM spray_bookmarks b JOIN spray_problems k ON k.id = b.problem_id JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
-         WHERE b.user_id = ?2 AND k.wall_id = ?1 AND ${VISIBLE('?2', '?3')} ORDER BY b.created_at DESC, b.problem_id DESC LIMIT ${SPRAY_LIST_ITEMS_MAX}`,
+         WHERE b.user_id = ?2 AND k.wall_id = ?1 AND ${VISIBLE('?2', '?3')} ORDER BY b.created_at DESC, b.rowid DESC LIMIT ${SPRAY_LIST_ITEMS_MAX}`,
       )
       .bind(...binds),
     db.prepare(SAVED_TALLY).bind(...binds),

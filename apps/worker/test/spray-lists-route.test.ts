@@ -672,6 +672,13 @@ describe('Review focus 6: saves', () => {
     expect((await call('GET', `/api/spray/walls/${W.v}/saved`, W.Q)).status).toBe(200);
     expect((await call('GET', `/api/spray/walls/${uuid()}/saved`, W.Q)).status).toBe(404);
   });
+  it('saves made in the same millisecond list in the order they were made, newest first', async () => {
+    const ids = [W.o1, W.a, W.c].sort().reverse();
+    const at = Date.now();
+    for (const id of ids) db().prepare('insert into spray_bookmarks (user_id, problem_id, created_at) values (?, ?, ?)').run(W.Q.id, id, at);
+    const page = await (await call('GET', `/api/spray/walls/${W.w}/saved`, W.Q)).json();
+    expect(page.items.map((i: { id: string }) => i.id)).toEqual([...ids].reverse());
+  });
   it('saving a hidden or draft problem as Q is 404; a saved problem the saver later cannot see stays but does not list or count', async () => {
     expect((await save(W.Q, W.hp)).status).toBe(404);
     expect((await save(W.Q, W.dr)).status).toBe(404);
