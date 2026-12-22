@@ -47,6 +47,13 @@ describe('SheetRow sub', () => {
   });
 });
 
+describe('SheetRow title', () => {
+  it('shrinks and cuts a long name short, so the check circle stays in the row', () => {
+    const html = renderToStaticMarkup(<SheetRow title={'A'.repeat(40)} checked={false} />);
+    expect(html).toContain(`<span class="min-w-0 flex-1 truncate text-[16px]">${'A'.repeat(40)}</span>`);
+  });
+});
+
 describe('SheetRow attrs', () => {
   it('spreads data-* and aria-* onto the row', () => {
     const html = renderToStaticMarkup(<SheetRow title="Warm-ups" data="list-l1" attrs={{ 'data-list-choice': 'l1', 'aria-label': 'Warm-ups, 3 climbs', 'data-sent': true }} />);

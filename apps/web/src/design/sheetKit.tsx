@@ -365,7 +365,7 @@ export function SheetRow({ title, value, sub, checked, onTap, chevron = true, da
           <span className="block text-[13px] text-fg-muted">{sub}</span>
         </span>
       ) : (
-        <span className="flex-1 text-[16px]">{title}</span>
+        <span className="min-w-0 flex-1 truncate text-[16px]">{title}</span>
       )}
       {value !== undefined && <span className="text-[15px] text-fg-muted tabular-nums">{value}</span>}
       {pick ? (
