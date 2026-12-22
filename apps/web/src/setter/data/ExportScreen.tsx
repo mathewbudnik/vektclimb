@@ -10,7 +10,7 @@ import { RemixIcon } from '../../design/remixIcons';
 import { BottomAction } from '../../design/foot';
 import { Note, SetterShell } from '../SetterShell';
 
-const link = 'vekt-glass-row flex min-h-14 items-center justify-between gap-3 px-4 text-[16px]';
+const link = 'vekt-glass-row flex min-h-[60px] items-center justify-between gap-3 px-4 text-[16px]';
 const MAX_DAYS = 366;
 const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
 

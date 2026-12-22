@@ -82,7 +82,7 @@ function WallSend({ wall, slug, date, disabled }: WallProps) {
       ) : (
         <Rows name={`What goes to ${zone}`}>
           {wall.climbs.map((c, i) => (
-            <div key={i} className="vekt-glass-row grid min-h-12 grid-cols-[auto_3rem_1fr_auto] items-center gap-3 px-4">
+            <div key={i} className="vekt-glass-row grid min-h-[50px] grid-cols-[auto_3rem_1fr_auto] items-center gap-3 px-4">
               <Swatch color={c.hex ? { name: c.colour, hex: c.hex, hex2: c.hex2 } : undefined} />
               <span className="text-[15px] font-semibold tabular-nums">{c.grade}</span>
               <span className="truncate text-[15px]">{c.colour}</span>

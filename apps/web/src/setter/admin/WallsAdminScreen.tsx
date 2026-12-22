@@ -151,7 +151,7 @@ export function WallsAdminScreen() {
       {error && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
       <div className="mx-4 mt-3 lg:mx-8"><Rows name="Walls in order">
         {list.map((w, i) => (
-          <div key={w.id} className="flex min-h-[64px] items-center gap-2 py-2 pr-2 pl-3">
+          <div key={w.id} className="flex min-h-[64px] items-center gap-3 px-4 py-2">
             <div className="flex shrink-0 gap-1">
               <GlassButton lens={false} className="size-9 disabled:pointer-events-none disabled:opacity-30" aria-label={`Move ${w.shown} up`} disabled={busy || i === 0} onClick={() => void move(i, -1)}>
                 <RemixIcon name="arrowUp" className="size-[18px]" />

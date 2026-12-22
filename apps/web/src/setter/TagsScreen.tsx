@@ -220,12 +220,12 @@ export function TagsScreen() {
                 return (
                   <div key={t.id}>
                     {admin ? (
-                      <button type="button" aria-label={`Edit ${t.name}`} onClick={() => { setEditing(t.id); setAdding(false); }} {...rowLight} className="vekt-glass-row flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left">
+                      <button type="button" aria-label={`Edit ${t.name}`} onClick={() => { setEditing(t.id); setAdding(false); }} {...rowLight} className="vekt-glass-row flex h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left">
                         {face}
                         <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
                       </button>
                     ) : (
-                      <div className="flex min-h-14 items-center gap-3 px-4 py-2">{face}</div>
+                      <div className="flex h-[50px] items-center gap-3 px-4">{face}</div>
                     )}
                   </div>
                 );
