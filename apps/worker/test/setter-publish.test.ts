@@ -105,13 +105,27 @@ describe('reset', () => {
     f.db.exec('drop trigger cut');
     const live = () => f.db.prepare("select id, started_at from sets where wall_id = 'w1' and ended_at is null and status != 'archived'").all();
     expect(live()).toEqual([{ id: expect.any(String), started_at: NOW + 1000 }]);
-    expect((await publishSet(f.env, pending.id, NOW + 120_000)).published).toBe(2);
+    // the set is still planned until the next press: a grade changed and a climb added meanwhile go up with it
+    f.db.prepare('update setter_climbs set grade = 6 where id = ?').run(pending.climbs[0].id);
+    f.db.prepare(`insert into setter_climbs (id, set_id, wall_id, color_id, grade, status, created_at, updated_at) values ('late', ?, 'w1', ?, 7, 1, ${NOW + 2000}, ${NOW + 2000})`).run(pending.id, purple);
+    expect((await publishSet(f.env, pending.id, NOW + 120_000)).published).toBe(3);
     expect(live()).toEqual([{ id: expect.any(String), started_at: NOW + 1000 }]);
     expect(f.db.prepare("select count(*) as n from sets where wall_id = 'w1'").get()).toEqual({ n: 2 });
     expect(f.db.prepare('select status, published_at from setter_sets where id = ?').get(pending.id)).toEqual({ status: 'current', published_at: NOW + 120_000 });
-    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V3', 'V3']);
+    expect((await mapClimbs()).map((c) => c.grade).sort()).toEqual(['V3', 'V6', 'V7']);
     const w = await (await f.call('GET', '/api/setter/walls/w1', undefined, cookie)).json();
     expect(w.current.climbs.every((c: { live: boolean }) => c.live)).toBe(true);
+  });
+
+  it('a publish whose new set fails to start puts the old set back up', async () => {
+    const pending = await (await reset(false, { '3': 2 })).json();
+    f.db.exec("create trigger cut before insert on sets when new.wall_id = 'w1' begin select raise(abort, 'cut off'); end");
+    await expect(publishSet(f.env, pending.id, NOW + 1000)).rejects.toThrow();
+    f.db.exec('drop trigger cut');
+    expect(f.db.prepare("select status, ended_at from sets where id = 's1'").get()).toEqual({ status: 'turf', ended_at: null });
+    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4']);
+    expect((await publishSet(f.env, pending.id, NOW + 2000)).published).toBe(2);
+    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V3', 'V3']);
   });
 
   it('sets the wall straight away with setNow', async () => {
