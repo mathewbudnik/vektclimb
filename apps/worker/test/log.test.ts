@@ -242,6 +242,24 @@ describe('POST /api/log: scoring a send', () => {
     expect(ascent(s.clientId)).toMatchObject({ effective_at: NOW - 20 * 24 * HOUR, set_id: 's1' });
   });
 
+  it('two devices logging one climb\'s first send at once: the one saved second is filed as a repeat, and said so', async () => {
+    const { cookie, id } = await player();
+    const real = env.DB.batch.bind(env.DB);
+    // The other device's request commits its first send between this request's read and its batch.
+    (env.DB as { batch: typeof real }).batch = async (stmts) => {
+      (env.DB as { batch: typeof real }).batch = real;
+      db.prepare(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat, tier_at_send,
+          logged_at, effective_at, geo_status, counts_for_territory) values ('other', 'other-c', ?, 'v1', 's1', 'w1', 'sst', 'vekt', 0, 0, 'BASE', ?, ?, 'verified', 1)`)
+        .run(id, NOW, NOW - 60_000);
+      return real(stmts);
+    };
+    const s = send('v1', { isFlash: true });
+    const body = await log(cookie, [s]);
+    expect(ascent(s.clientId)).toMatchObject({ is_repeat: 1, is_flash: 0, tries_before: null });
+    expect(body.accepted[0]).toMatchObject({ points: 0, kind: 'repeat' });
+    expect((applied[0] as { isRepeat: boolean }[])[0]).toMatchObject({ isRepeat: true, isFlash: false });
+  });
+
   it('an outlier send ≥ 2 tiers above placement is held for 24 h (nominal stretch points)', async () => {
     const { cookie } = await player();
     const s = send('v5');

@@ -295,10 +295,15 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
 
   const statements: D1PreparedStatement[] = [];
   const ledger: LedgerAscent[] = [];
+  // is_repeat is settled again in the INSERT: a parallel request (another device, or the offline queue beside a live tap)
+  // may have saved this climb's counting first send since the read above, and then this one is a repeat (no flash, no tries).
   const insertAscent = db.prepare(
     `INSERT INTO ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat,
        tier_at_send, logged_at, effective_at, geo_status, geo_json, hold_until, counts_for_territory, reason, tries_before)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'vekt', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'vekt', CASE WHEN r = 1 THEN 0 ELSE ?8 END, r,
+       ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, CASE WHEN r = 1 THEN NULL ELSE ?18 END
+     FROM (SELECT CASE WHEN ?9 = 1 OR EXISTS (
+       SELECT 1 FROM ascents p WHERE p.user_id = ?3 AND p.climb_id = ?4 AND p.is_repeat = 0 AND p.counts_for_territory = 1) THEN 1 ELSE 0 END AS r)`,
   );
   const insertXp = db.prepare(SEND_XP_SQL);
   // Gym-local days this player has a visit for: read once per day, and added to when a send proves one.
@@ -464,6 +469,26 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   }
   await db.batch(statements);
   const tier = { tier: next.tier, provisional: next.provisional };
+
+  // The first sends the INSERT filed as repeats after all: what follows (live state, fresh bar, bounties) and the answer agree.
+  const firsts = ledger.filter((l) => !l.isRepeat);
+  if (firsts.length > 0) {
+    const { results: flipped } = await db
+      .prepare(
+        `SELECT a.id, COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind = 'send' AND x.ref_id = a.id), 0) AS xp
+         FROM ascents a WHERE a.is_repeat = 1 AND a.id IN (${placeholders(firsts.length)})`,
+      )
+      .bind(...firsts.map((l) => l.id))
+      .all<{ id: string; xp: number }>();
+    for (const f of flipped) {
+      const l = ledger.find((l) => l.id === f.id)!;
+      l.isRepeat = true;
+      l.isFlash = false;
+      const i = accepted.findIndex((a) => a.ascentId === f.id);
+      const a = accepted[i]!;
+      accepted[i] = { ...a, points: 0, kind: a.kind === 'ungraded' ? 'ungraded' : 'repeat', xp: f.xp, sentOnTry: sentOnTry(null, false, true) };
+    }
+  }
 
   // Game off: the send is saved; no live state, takes, capture XP, fresh-set progress or bounties.
   if (!game) return { accepted, rejected, tier };
