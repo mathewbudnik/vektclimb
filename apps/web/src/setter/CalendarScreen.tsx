@@ -229,7 +229,7 @@ export function CalendarScreen() {
   const shell = { slug: g.slug, name: g.name, role: g.role };
   if (!due.data) return <SetterShell gym={shell} title={title}><Note>The calendar didn’t load. Reload and try again.</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title} back={{ to: `/setter/${slug}`, label: 'Back to the gym' }}>
+    <SetterShell gym={shell} title={title} back={{ to: `/setter/${slug}`, search: { view: 'list' }, label: 'Back to the gym' }}>
       <CalendarBody key={slug} g={g} month={picked ?? monthOf(due.data.today)} todayDay={due.data.today} myId={myStaffId(me.data?.email, g.staff)} />
     </SetterShell>
   );
