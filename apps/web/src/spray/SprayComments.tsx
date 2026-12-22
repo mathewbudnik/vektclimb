@@ -29,12 +29,18 @@ const MUTED = 'shrink-0 text-[13px] text-fg-muted';
 
 type Actions = ReturnType<typeof useCommentActions>;
 
+/** The id a new comment goes with: the same as the last failed try when the words are the same (a post whose answer was lost isn't stored
+ *  twice), a new one when they changed (the server refuses one id with two bodies). */
+export function sendAs(tried: { id: string; body: string } | null, body: string, mint = () => crypto.randomUUID()) {
+  return tried?.body === body ? tried : { id: mint(), body };
+}
+
 function Composer({ actions }: { actions: Actions }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // Kept across a failed try, so a post whose answer was lost isn't stored twice; a new one after each success.
-  const commentId = useRef<string>(crypto.randomUUID());
+  // The last try that failed, kept so the same words go again with the same id; cleared after each success.
+  const tried = useRef<{ id: string; body: string } | null>(null);
   const id = useId();
   const body = text.trim();
   const counter = counterText(text.length);
@@ -45,8 +51,9 @@ function Composer({ actions }: { actions: Actions }) {
     setBusy(true);
     setError('');
     try {
-      await actions.post(body, commentId.current);
-      commentId.current = crypto.randomUUID();
+      const sent = (tried.current = sendAs(tried.current, body));
+      await actions.post(body, sent.id);
+      tried.current = null;
       setText('');
     } catch (err) {
       setError(commentError(err)); // the text stays in the box
