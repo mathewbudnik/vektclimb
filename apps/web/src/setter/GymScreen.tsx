@@ -234,8 +234,8 @@ function WallCards({ g, wallId, kind, filter, ctx }: { g: SetterGym; wallId: str
   const fits = (c: SetterClimb) => passesMapFilter({ ...c, wallId, dateSet: c.dateSet ?? set?.setDate ?? null }, filter, ctx);
   const cards = set ? cardOrder(set.climbs.filter(fits), sort, asc, hide, (id) => (id ? colors.get(id)?.name ?? '' : '')) : [];
   const name = wallLabel(g.slug, g.walls.find((w) => w.id === wallId)?.name ?? wall.data?.name ?? '');
-  // A gym Plastic still runs is read only: its cards' buttons do nothing, as on the wall page.
-  const open = (id: string) => (g.runByVekt ? void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: g.slug, climb: id } }) : undefined);
+  // A gym Plastic still runs is read only: its cards have no buttons, as on the wall page.
+  const open = (id: string) => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: g.slug, climb: id } });
   return (
     <section aria-label={`${name} climbs`}>
       <CardBar
@@ -275,10 +275,10 @@ function WallCards({ g, wallId, kind, filter, ctx }: { g: SetterGym; wallId: str
                     placed: c.pin != null,
                     statusLabel: STATUS_NAMES[c.status] ?? `Status ${c.status}`,
                   }}
-                  onOpen={() => open(c.id)}
+                  onOpen={g.runByVekt ? () => open(c.id) : undefined}
                   // The climb page holds the status and the rest for now; the climb sheet (step 2) takes these over.
-                  onStatus={() => open(c.id)}
-                  onMenu={() => open(c.id)}
+                  onStatus={g.runByVekt ? () => open(c.id) : undefined}
+                  onMenu={g.runByVekt ? () => open(c.id) : undefined}
                 />
               </li>
             );
