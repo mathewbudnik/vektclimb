@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildDemoLeagueSql } from './demo-league-sql';
 
@@ -14,7 +15,7 @@ describe('demo league seed', () => {
     expect(sql).not.toMatch(/INSERT[^;]*league_members[^;]*'(up|stay|down)'/);
   });
   it('refuses --remote', () => {
-    expect(() => execFileSync('npx', ['tsx', 'tools/demo-league.ts', '--me', 'Mat', '--remote'], { stdio: 'pipe' })).toThrow();
+    expect(() => execFileSync('npx', ['tsx', fileURLToPath(new URL('./demo-league.ts', import.meta.url)), '--me', 'Mat', '--remote'], { stdio: 'pipe' })).toThrow();
   });
 });
 
