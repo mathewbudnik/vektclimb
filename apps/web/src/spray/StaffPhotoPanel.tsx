@@ -7,7 +7,7 @@ import { cancel, publishAndReset, resetWarning } from './resetCopy';
 import { AddSprayWallSheet } from './AddSprayWallSheet';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayActions } from './useSpray';
-import { GLASS_TAP, GlassConfirm, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { GLASS_FILL_TAP, GLASS_TAP, GlassConfirm, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
 
 export type Stage = 'idle' | 'preparing' | 'uploading' | 'publishing' | 'retiring';
 type PhotoUrl = { url: string | null; failed: boolean; retry: () => void };
@@ -73,7 +73,7 @@ function ResetWarning({ wall, reset, busy, onConfirm, onCancel }: { wall: string
       ))}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <button type="button" disabled={busy} onClick={onCancel} className={sprayTextButton(TEXT_BUTTON)}>{cancel}</button>
-        <button type="button" data-publish-and-reset disabled={busy} onClick={onConfirm} className={glass ? `${GLASS_TAP} vekt-glass-fill` : `${pill} px-5 ${RING}`}>{publishAndReset}</button>
+        <button type="button" data-publish-and-reset disabled={busy} onClick={onConfirm} className={glass ? GLASS_FILL_TAP : `${pill} px-5 ${RING}`}>{publishAndReset}</button>
       </div>
     </div>
   );
@@ -126,7 +126,7 @@ export function PanelBody({ page, stage, error, confirmRetire, confirmReset, onC
                 Check the photo shows only the wall, with no one in it. Climbers at {gym.name} will see it once you publish.
                 {wall.photo ? ' It replaces the current photo.' : ''}
               </p>
-              <button type="button" data-publish-photo disabled={busy} onClick={onPublish} className={glass ? `${GLASS_TAP} vekt-glass-fill self-start` : `${pill} self-start px-5`}>
+              <button type="button" data-publish-photo disabled={busy} onClick={onPublish} className={glass ? `${GLASS_FILL_TAP} self-start` : `${pill} self-start px-5`}>
                 Publish this photo
               </button>
             </>

@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { footRuleLabel, gradeLabelOf, type FootRuleKey, type SprayListItem, type SprayListPage } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { navigateOptions } from './problemNav';
-import { GLASS_TAP, GlassConfirm, SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { GLASS_FILL_TAP, GLASS_TAP, GlassConfirm, SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
 import { GLASS_GROUP, LinkRow } from './glassRows';
 import { SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
 import { pill } from '../design/pill';
@@ -148,7 +148,7 @@ function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline
         <input id="list-rename" value={name} maxLength={40} autoComplete="off" onChange={(e) => setName(e.target.value)} className={glass ? fieldInput : `${FIELD} min-h-11`} />
         {error && <p role="alert" className="text-[15px]">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" disabled={off || !name.trim()} className={glass ? `${GLASS_TAP} vekt-glass-fill` : `${BTN} bg-fg text-bg`}>{copy.saveWord}</button>
+          <button type="submit" disabled={off || !name.trim()} className={glass ? GLASS_FILL_TAP : `${BTN} bg-fg text-bg`}>{copy.saveWord}</button>
           <button type="button" disabled={busy} onClick={() => { setStep('idle'); setError(''); }} className={glass ? GLASS_TAP : BTN}>{copy.cancel}</button>
         </div>
       </form>

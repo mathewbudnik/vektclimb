@@ -21,7 +21,7 @@ import {
   type SprayWallPage,
 } from '@vekt/shared';
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { GLASS_PILL, SprayFrame, SprayPill, sprayTextButton, useSprayGlass } from './glass';
+import { GLASS_FILL_PILL, GLASS_PILL, SprayFrame, SprayPill, sprayTextButton, useSprayGlass } from './glass';
 import { Pick, Radio, SelectRow } from './glassRows';
 import { SheetRow } from '../design/sheetKit';
 import { SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
@@ -60,7 +60,7 @@ type Go = (href: string, opts?: { replace?: boolean }) => void;
 const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
 const BTN = `${pill} px-4 ${RING}`;
 /** Map-first: each step's way forward (Next, Publish, Save changes) is the screen's one filled glass action. */
-const FORWARD = `${GLASS_PILL} vekt-glass-fill px-6`;
+const FORWARD = GLASS_FILL_PILL;
 const HIT_PX = 22;
 const ROLE_ORDER: SprayRole[] = ['start', 'hand', 'foot', 'finish'];
 const ROLE_WORD: Record<SprayRole, string> = { start: 'Start', hand: 'Hand', foot: 'Foot', finish: 'Finish' };

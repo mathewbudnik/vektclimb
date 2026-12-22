@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { pill } from '../design/pill';
 import { FOCUS_RING } from './chipStyle';
-import { GLASS_TAP, useSprayGlass } from './glass';
+import { GLASS_FILL_TAP, GLASS_TAP, useSprayGlass } from './glass';
 import { GLASS_GROUP } from './glassRows';
 import { cancel, listError, moveDown, moveLabel, movedTo, moveUp, saveOrder } from './listsCopy';
 
@@ -96,7 +96,7 @@ export function ListOrderEditor({ items, note, onSave, onCancel }: { items: { id
       <p role="status" className="sr-only">{status}</p>
       {error && <p role="alert" className={glass ? 'px-4 text-[15px]' : 'text-[15px]'}>{error}</p>}
       <div className={glass ? 'flex flex-wrap gap-2 px-4' : 'flex flex-wrap gap-2'}>
-        <button type="button" disabled={busy || !changed} onClick={() => void save()} className={glass ? `${GLASS_TAP} vekt-glass-fill` : `${BTN} bg-fg text-bg`}>{saveOrder}</button>
+        <button type="button" disabled={busy || !changed} onClick={() => void save()} className={glass ? GLASS_FILL_TAP : `${BTN} bg-fg text-bg`}>{saveOrder}</button>
         <button type="button" disabled={busy} onClick={onCancel} className={glass ? GLASS_TAP : BTN}>{cancel}</button>
       </div>
     </div>

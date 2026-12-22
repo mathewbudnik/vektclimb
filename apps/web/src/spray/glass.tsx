@@ -48,6 +48,13 @@ export const GLASS_PILL = 'vekt-glass inline-flex min-h-11 shrink-0 cursor-point
  */
 export const GLASS_TAP = `${GLASS_PILL} ${TAP_MARK}`;
 
+/** A screen's one main action in the map-first look (D29): 48 px, filled pink, 16 px words. The fill class comes last. */
+const MAIN_PILL = 'vekt-glass inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center rounded-full px-6 text-[16px] font-semibold disabled:opacity-40';
+/** The main action on a GlassButton or SprayPill, which brings its own press. */
+export const GLASS_FILL_PILL = `${MAIN_PILL} vekt-glass-fill`;
+/** The main action on a plain button (Save, Make list, Publish): GLASS_TAP's touch, the main action's size and fill. */
+export const GLASS_FILL_TAP = `${MAIN_PILL} ${TAP_MARK} vekt-glass-fill`;
+
 /** A page's section title weight: Bricolage 800 in the map-first look (titles and big numbers), the old 600 off. Not a hook. */
 export const sprayTitleWeight = (): string => (mapFirstOn() ? 'font-[800]' : 'font-semibold');
 

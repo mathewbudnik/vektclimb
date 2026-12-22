@@ -11,7 +11,7 @@ import { ListLink } from './ListLink';
 import { ListOrderEditor } from './ListOrderEditor';
 import * as copy from './listsCopy';
 import { useListActions, useWallLists } from './useSprayLists';
-import { GLASS_TAP, sprayTextButton, useSprayGlass } from './glass';
+import { GLASS_FILL_TAP, GLASS_TAP, sprayTextButton, useSprayGlass } from './glass';
 import { GLASS_GROUP, LinkRow, Radio } from './glassRows';
 import { SheetRows } from '../design/sheetKit';
 import { fieldInput, fieldLabel } from '../settings/rows';
@@ -129,7 +129,7 @@ export function NewListForm({ kind, wallId, onDone, onCancel }: { kind: NewKind;
       )}
       {error && <p role="alert" className="text-[15px]">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={busy || !ready} className={glass ? `${GLASS_TAP} vekt-glass-fill` : `${BTN} bg-fg text-bg`}>{copy.makeList}</button>
+        <button type="submit" disabled={busy || !ready} className={glass ? GLASS_FILL_TAP : `${BTN} bg-fg text-bg`}>{copy.makeList}</button>
         <button type="button" disabled={busy} onClick={onCancel} className={glass ? GLASS_TAP : BTN}>{copy.cancel}</button>
       </div>
     </form>
