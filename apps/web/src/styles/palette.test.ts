@@ -197,9 +197,14 @@ describe('type', () => {
 
   // 200 is the thin VEKT word on the welcome poster (halftone round 2, owner 2026-12-13); nothing else uses it. 800 is the weight of
   // titles and big numbers (owner 2026-12-14).
-  it('loads Bricolage Grotesque from 200 to 800 only', () => {
+  // The typeface is bundled (native/fonts.ts, the variable file with the optical-size axis, weights 200 to 800); the page asks Google for nothing.
+  it('loads Bricolage Grotesque from the bundle, 200 to 800, and never from Google Fonts', () => {
     const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-    expect(html).toContain('family=Bricolage+Grotesque:opsz,wght@12..96,200..800&');
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    const fonts = readFileSync(new URL('../native/fonts.ts', import.meta.url), 'utf8');
+    expect(fonts).toContain("import '@fontsource-variable/bricolage-grotesque/opsz.css';");
+    const face = readFileSync(new URL('../../../../node_modules/@fontsource-variable/bricolage-grotesque/opsz.css', import.meta.url), 'utf8');
+    expect(face).toContain('font-weight: 200 800;');
   });
 });
 
