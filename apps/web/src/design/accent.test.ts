@@ -1,19 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ACCENT_KEY, readAccent } from './accent';
+import { ACCENT_KEY, clearOldAccent } from './accent';
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('readAccent', () => {
-  it('is Indigo when nothing is saved, the value is junk, or storage throws', () => {
-    vi.stubGlobal('localStorage', { getItem: () => null });
-    expect(readAccent()).toBe('indigo');
-    vi.stubGlobal('localStorage', { getItem: () => 'teal' });
-    expect(readAccent()).toBe('indigo');
-    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked'); } });
-    expect(readAccent()).toBe('indigo');
+describe('clearOldAccent', () => {
+  it('drops the saved choice and the attribute on <html>', () => {
+    const removed: string[] = [];
+    const dataset: Record<string, string> = { accent: 'momentum' };
+    vi.stubGlobal('localStorage', { removeItem: (k: string) => removed.push(k) });
+    vi.stubGlobal('document', { documentElement: { dataset } });
+    clearOldAccent();
+    expect(removed).toEqual([ACCENT_KEY]);
+    expect(dataset.accent).toBeUndefined();
   });
-  it('reads a saved Momentum choice from its key', () => {
-    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === ACCENT_KEY ? 'momentum-soft' : null) });
-    expect(readAccent()).toBe('momentum-soft');
+  it('still drops the attribute when storage throws', () => {
+    const dataset: Record<string, string> = { accent: 'momentum-soft' };
+    vi.stubGlobal('localStorage', { removeItem: () => { throw new Error('blocked'); } });
+    vi.stubGlobal('document', { documentElement: { dataset } });
+    expect(() => clearOldAccent()).not.toThrow();
+    expect(dataset.accent).toBeUndefined();
   });
 });

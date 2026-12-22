@@ -9,15 +9,7 @@
       if (location.hostname === 'www.vektclimb.com' || location.hostname === 'vektclimb.dailylab.workers.dev')
         location.replace('https://vektclimb.com' + location.pathname + location.search + location.hash);
     </script>
-    <!-- Dark only (owner, 2026-12-14): data-theme="dark" above is fixed and nothing in the app reads it. Set the beta accent before first paint. Same key and values as design/accent.ts. -->
-    <script>
-      (function () {
-        try {
-          var a = localStorage.getItem('vekt.accent');
-          if (a === 'momentum' || a === 'momentum-soft') document.documentElement.dataset.accent = a;
-        } catch (e) {}
-      })();
-    </script>
+    <!-- Dark only (owner, 2026-12-14): data-theme="dark" above is fixed and nothing in the app reads it. -->
     <!-- Start the map's API calls now so they download alongside the JS; the app's fetch() reuses them. Same rule as the gym picker.
          Map-first also draws the map under every sheet: the same paths as sheetOf (mapfirst/routes.ts), the same switch as map/mapFirst.ts.
          Keep it above the stylesheet: a pending stylesheet delays inline scripts. -->

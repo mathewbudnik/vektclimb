@@ -52,38 +52,6 @@ describe('PALETTE', () => {
   });
 });
 
-describe('accent themes', () => {
-  const mix = (bg: string, ink: string, t: number): string => {
-    const a = parseInt(bg.slice(1), 16);
-    const b = parseInt(ink.slice(1), 16);
-    const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t);
-    return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
-  };
-  for (const name of ['momentum', 'momentum-soft'] as const) {
-    const a = ACCENT_INKS[name].dark;
-    const p = PALETTE.dark;
-    it(`${name}: text on the fill, accent text and marks all read`, () => {
-      expect(contrast(a.onFill, a.fill)).toBeGreaterThanOrEqual(4.5);
-      for (const surface of [p.bg, p.tile, mix(p.bg, a.fill, a.tint)]) expect(contrast(a.text, surface)).toBeGreaterThanOrEqual(4.5);
-      for (const surface of [p.bg, p.tile]) expect(contrast(a.mark, surface)).toBeGreaterThanOrEqual(3);
-      expect(contrast(a.bar, p.hair)).toBeGreaterThanOrEqual(3);
-      // A switched-on toggle is the mark with a white knob on it.
-      expect(contrast('#FFFFFF', a.mark)).toBeGreaterThanOrEqual(3);
-    });
-    it(`${name}: tokens.css carries these values`, () => {
-      const start = css.indexOf(`:root[data-accent="${name}"] {`);
-      expect(start, name).toBeGreaterThan(-1);
-      const own = css.slice(start, css.indexOf('}', start)).toUpperCase();
-      const has = (token: string, hex: string) => own.includes(`${token}: ${hex}`);
-      expect(has('--INDIGO', a.fill), 'fill').toBe(true);
-      expect(has('--ON-ACCENT', a.onFill), 'onFill').toBe(true);
-      expect(has('--ACCENT-MARK', a.mark), 'mark').toBe(true);
-      expect(has('--BAR', a.bar), 'bar').toBe(true);
-      expect(has('--INK-YOURS-TEXT', a.text), 'text').toBe(true);
-    });
-  }
-});
-
 describe('tokens.css', () => {
   it('the root block carries the palette bg and tile', () => {
     const block = themeBlock().toLowerCase();

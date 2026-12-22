@@ -147,23 +147,13 @@ test.describe('Appearance', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the accent choice under it has 44 px controls and works when storage is blocked', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.addInitScript(() => {
-      Storage.prototype.setItem = () => {
-        throw new Error('blocked');
-      };
-    });
+  test('there is no accent choice, and an old saved Momentum accent is forgotten on load', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('vekt.accent', 'momentum'));
     await mockProfile(page, ME);
     await page.goto('/settings');
-    const accents = page.getByRole('radiogroup', { name: 'Accent color (beta)' });
-    await expect(accents.getByRole('radio')).toHaveCount(3);
-    for (const radio of await accents.getByRole('radio').all()) {
-      expect((await radio.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    }
-    await accents.getByRole('radio', { name: 'Momentum' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-accent', 'momentum');
-    expect(errors).toEqual([]);
+    await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Accent color (beta)' })).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-accent', /.*/);
+    expect(await page.evaluate(() => localStorage.getItem('vekt.accent'))).toBeNull();
   });
 });

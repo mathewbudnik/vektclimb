@@ -4,10 +4,8 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { CREW_KEY } from '../crew/useCrew';
-import { BrandMark } from '../design/BrandMark';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
-import { ACCENTS, useAccent } from '../design/accent';
 import { usePetalSide, type PetalSide } from '../map/hold/petalSide';
 import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
@@ -456,46 +454,6 @@ function PetalSideSetting() {
   );
 }
 
-/** Beta only (owner, 2026-12-13): try VEKT in Momentum's orange. Remove with design/accent.ts. */
-function AccentPicker() {
-  const [accent, setAccent] = useAccent();
-
-  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const at = ACCENTS.findIndex((a) => a.accent === accent);
-    const next = ACCENTS[(at + step + ACCENTS.length) % ACCENTS.length]!;
-    setAccent(next.accent);
-    e.currentTarget.querySelector<HTMLElement>(`[data-accent-option="${next.accent}"]`)?.focus();
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <h3 id="accent-label" className="text-[15px] font-medium">Accent color (beta)</h3>
-      <div role="radiogroup" aria-labelledby="accent-label" onKeyDown={onKeyDown} className="flex gap-2">
-        {ACCENTS.map(({ accent: a, label }) => (
-          <button
-            key={a}
-            type="button"
-            role="radio"
-            aria-checked={accent === a}
-            tabIndex={accent === a ? 0 : -1}
-            data-accent-option={a}
-            data-active={accent === a || undefined}
-            onClick={() => setAccent(a)}
-            className="vekt-chip flex-1 text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <BrandMark className="h-14 self-start" />
-      <p className="text-[15px] leading-[1.4] text-fg-muted">Momentum is the amber from Momentum’s logo. Soft is a paler orange. Saved on this device.</p>
-    </div>
-  );
-}
-
 /** One settings section: a sentence-case 15/600 header, split from the next by the 8 px tile band. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -534,7 +492,6 @@ export function SettingsScreen() {
     body = (
       <div className="flex flex-col lg:max-w-[720px] lg:py-6">
         <Section title="Appearance">
-          <AccentPicker />
           <PetalSideSetting />
         </Section>
         <Section title="Your name">
