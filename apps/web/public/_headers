@@ -4,3 +4,11 @@
 # (re-checked on each open). Never put an unhashed file directly in public/assets. index.html stays on the default.
 /assets/:file
   Cache-Control: public, max-age=31536000, immutable
+
+# Every path: no sniffing of file types, the referrer cut to the site name when a link leaves, and no other site may
+# put VEKT in a frame (nothing frames it: the phone app loads from the bundle, and the one iframe in the app shows its own sandboxed report).
+# Deliberately no script or style CSP and no HSTS yet: those change how the site runs and are hard to undo.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'none'
