@@ -50,6 +50,57 @@ describe('adopt', () => {
     expect((await f.call('POST', '/api/setter/gyms/sst/adopt', {}, s.cookie)).status).toBe(403);
     expect((await f.call('POST', '/api/setter/gyms/sst/colors', { name: 'Blue', hex: '#376bfb' }, s.cookie)).status).toBe(403);
   });
+
+  it('a head setter can neither adopt nor hand back: only the owner', async () => {
+    const h = await f.signIn('hana');
+    f.addStaff(h.email, 'admin');
+    const adopt = await f.call('POST', '/api/setter/gyms/sst/adopt', {}, h.cookie);
+    expect(adopt.status).toBe(403);
+    expect(await adopt.json()).toEqual({ error: 'owner_only' });
+    expect(f.db.prepare('select count(*) as n from setter_sets').get()).toEqual({ n: 0 });
+    await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
+    const back = await f.call('POST', '/api/setter/gyms/sst/hand-back', {}, h.cookie);
+    expect(back.status).toBe(403);
+    expect(await back.json()).toEqual({ error: 'owner_only' });
+    expect((await gym()).runByVekt).toBe(true);
+  });
+});
+
+describe('hand back to Plastic', () => {
+  const runByVekt = () => (f.db.prepare("select run_by_vekt from setter_gyms where gym_id = 'sst'").get() as { run_by_vekt: number }).run_by_vekt;
+
+  it('gives the gym back to the Plastic sync and makes its next turn a full read', async () => {
+    await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
+    f.kv.set('sync/sst/state', JSON.stringify({ fingerprint: 'old', fullAt: NOW }));
+    f.kv.set('sync/sst/pending-strips', '["w1"]');
+    const res = await f.call('POST', '/api/setter/gyms/sst/hand-back', {}, cookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(runByVekt()).toBe(0);
+    expect(f.kv.has('sync/sst/state')).toBe(false);
+    expect(f.kv.has('sync/sst/pending-strips')).toBe(false);
+    // the setter tables stay for a later adopt to catch up
+    expect(f.db.prepare('select count(*) as n from setter_climbs').get()).toEqual({ n: 2 });
+    expect((await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie)).status).toBe(200);
+  });
+
+  it('is refused while any area is open', async () => {
+    await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
+    f.db.exec(`insert into setter_jobs (id, gym_id, state, doc_json, created_by, created_at, updated_at, down_at) values
+      ('j1', 'sst', 'open', '{}', 'u', 0, 0, 0), ('j2', 'sst', 'open', '{}', 'u', 0, 0, 0), ('j3', 'sst', 'up', '{}', 'u', 0, 0, 0)`);
+    f.kv.set('sync/sst/state', '{}');
+    const res = await f.call('POST', '/api/setter/gyms/sst/hand-back', {}, cookie);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'open_jobs', open: 2 });
+    expect(runByVekt()).toBe(1);
+    expect(f.kv.has('sync/sst/state')).toBe(true);
+  });
+
+  it('at a gym Plastic already runs it answers ok and leaves the sync alone (a second press)', async () => {
+    f.kv.set('sync/sst/state', '{}');
+    expect((await f.call('POST', '/api/setter/gyms/sst/hand-back', {}, cookie)).status).toBe(200);
+    expect(f.kv.has('sync/sst/state')).toBe(true);
+  });
 });
 
 describe('colours', () => {
