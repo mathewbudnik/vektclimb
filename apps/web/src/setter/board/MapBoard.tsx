@@ -43,6 +43,7 @@ import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { liftTarget, useLift } from './useLift';
 import { readyToPublish, todayWalls, wallState, whiteboard } from './whiteboard';
 import { dropsOn, groupOf, stripZones } from './zoneGroup';
+import { usePlasticAccess } from '../plastic/apiPlastic';
 
 /** A chip's height on screen at its largest, px; it is 1.55 times as wide, as the climber map's marks are. */
 const SPOT_H = 20;
@@ -409,6 +410,10 @@ export const pressPublish = (setId: string, h: { publish?: (id: string) => Promi
     { onFail: h.onFail, refresh: h.refresh },
   );
 
+/** Send to Plastic, for the owner only (anyone else's access read is a 404) and only once the gym is run by VEKT. */
+export const plasticRows = (access: { enabled: boolean; runByVekt: boolean } | undefined): GlassMenuItem[] =>
+  access?.runByVekt ? [{ id: 'plastic', label: 'Send to Plastic', icon: 'arrowRightS' }] : [];
+
 /** The views of the open zone, in the stack under Publish: the map, then the wall page's Wall, Setters and Tags tabs. */
 const VIEWS = [
   { id: 'map', label: 'Map', icon: 'map' },
@@ -425,6 +430,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
   const qc = useQueryClient();
   const navigate = useNavigate();
   const gymTags = useGymTags(slug).data ?? [];
+  const plastic = usePlasticAccess(slug).data;
   /** The open zone's view (the stack under Publish), and the wall chip's menu. */
   const [view, setView] = useState<View>('map');
   const [tagGroup, setTagGroup] = useState('all');
@@ -1042,6 +1048,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
     [
       ...(onPlanDay ? [{ id: 'plan', label: 'Plan a day', icon: 'calendarPlus' as const }] : []),
       ...(zoneWall ? [{ id: 'page', label: 'Wall page', detail: 'List, add, tools', icon: 'arrowRightS' as const }] : []),
+      ...plasticRows(plastic),
     ],
     resetRows(resettable.length, resets.others.length),
   ].filter((g) => g.length > 0);
@@ -1067,6 +1074,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
       setSelected(null);
       setZone(null);
     } else if (id === 'page' && zoneWall) void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: zoneWall.id }, search: zoneWall.set ? { set: zoneWall.set.id } : {} });
+    else if (id === 'plastic') void navigate({ to: '/setter/$gym/plastic/$date', params: { gym: slug, date: day.date } });
     else if (id.startsWith('zone:')) {
       setView('map');
       onWall(id.slice(5));

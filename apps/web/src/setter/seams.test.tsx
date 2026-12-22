@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 // Track A's two slots (admin/WallHeaderActions, admin/WallSelectionActions) are tested in admin/admin.test.tsx.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-// Track P's two slots (publishing/PublishDayButton, publishing/FixListLink) are filled; their tests are in publishing/publishing.test.tsx.
 import type { SetterClimb, SetterWall } from '@vekt/shared';
 import { AgeChip } from './age/AgeChip';
 import { RouteFields } from './ropes/RouteFields';

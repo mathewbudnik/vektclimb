@@ -25,7 +25,6 @@ import { Notices } from './live/NoticesSheet';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Sheet } from './Sheet';
 import { GymOverview } from './overview/GymOverview';
-import { FixListLink } from './publishing/FixListLink';
 import { listed, readHideFinished, writeHideFinished } from './wallList';
 import { MapFilterSheet, MapStripSheet } from './zone/MapParts';
 import {
@@ -480,7 +479,6 @@ function OldGymScreen() {
             {due.isPending && <Note>Loading…</Note>}
             {due.isError && <Note>The list didn’t load. Reload and try again.</Note>}
             {due.data?.day && <TodayCard slug={g.slug} today={due.data.day} />}
-            {due.data?.day && <FixListLink slug={g.slug} date={due.data.day.date} />}
             {due.data && (
               <GymOverview slug={g.slug} walls={due.data.walls} floor={floor.data} floorFailed={floor.isError} colors={g.colors} kindOf={(id) => kindOf(ropes.data, id)} onEdit={g.role === 'admin' ? setEditing : undefined} />
             )}

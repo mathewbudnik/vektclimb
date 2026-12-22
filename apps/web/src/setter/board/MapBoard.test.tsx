@@ -5,7 +5,7 @@ import { projector } from '@vekt/geometry';
 import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
 import { NotReadyError } from '../apiPublish';
-import { MapBoard, PILL_MIN_H, chipRoom, chipSize, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishPillFor, publishAsk, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, type Local } from './MapBoard';
+import { MapBoard, PILL_MIN_H, chipRoom, chipSize, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishPillFor, publishAsk, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, plasticRows, type Local } from './MapBoard';
 import { markPaint } from '../Swatch';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
@@ -496,5 +496,13 @@ describe('a wall that is up', () => {
     expect(swappableOn(spot, 'a', up, false)).toBe(false);
     expect(swappableOn(spot, 'a', pending, false)).toBe(true);
     expect(swappableOn(spot, 'a', pending, true)).toBe(false);
+  });
+});
+
+describe('Send to Plastic in the wall chip’s menu', () => {
+  it('is a row only for an owner of a gym run by VEKT', () => {
+    expect(plasticRows(undefined)).toEqual([]);
+    expect(plasticRows({ enabled: true, runByVekt: false })).toEqual([]);
+    expect(plasticRows({ enabled: true, runByVekt: true })).toEqual([{ id: 'plastic', label: 'Send to Plastic', icon: 'arrowRightS' }]);
   });
 });
