@@ -12,7 +12,7 @@ import { waitForMapReady } from './ready';
 // are busier (only those three should show: owner 2026-12-18, hotspots, not the whole gym glowing); HEAT_MOCK=all makes
 // every climb equally busy, so there is no hotspot and every wall's band shows at once (a check for bleed between walls).
 // The older files in docs/screenshots/heat-walls/ are the band/face/wash styles and the radial heat before them.
-// The run reuses any server already on port 4173, even another session's: check the port is free first.
+// The run will not start if port 4173 is taken (another session's server): pick a free one with E2E_PORT.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
 const json = (r: Route, body: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

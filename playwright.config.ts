@@ -1,18 +1,24 @@
 import { defineConfig } from '@playwright/test';
 
 // e2e specs live next to the web app and run against a production build (`vite preview`).
+// Other worktrees run e2e too, so a server already on the port is another session's build: the run refuses to start
+// rather than test it. Pick a free port with E2E_PORT (and E2E_DEV_PORT); E2E_REUSE=1 reuses a server you started yourself.
+const port = Number(process.env.E2E_PORT ?? 4173);
+const devPort = Number(process.env.E2E_DEV_PORT ?? 5173);
+const reuse = process.env.E2E_REUSE === '1';
+const origin = `http://localhost:${port}`;
 export default defineConfig({
   testDir: 'apps/web/e2e',
   outputDir: 'test-results',
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
   // Every spec starts as a climber who already picked Silver Street; gym-select.spec.ts clears this to test the first-run question.
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: origin,
     // Most specs were written with the Crew Map open, so they start as a climber who picked it. The app's own
     // first-visit default (Individual) is covered by log-anywhere.spec, which starts without that choice.
     storageState: {
       cookies: [],
-      origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }, { name: 'vekt:mapView', value: 'crew' }] }],
+      origins: [{ origin, localStorage: [{ name: 'vekt.gym', value: 'sst' }, { name: 'vekt:mapView', value: 'crew' }] }],
     },
   },
   // @perf tests depend on frame timing (a throttled CPU, or a tap timed into an animation), so they only mean
@@ -25,15 +31,15 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'npm run build -w apps/web && npm run preview -w apps/web -- --port 4173 --strictPort',
-      url: 'http://localhost:4173',
-      reuseExistingServer: !process.env.CI,
+      command: `npm run build -w apps/web && npm run preview -w apps/web -- --port ${port} --strictPort`,
+      url: origin,
+      reuseExistingServer: reuse,
       // Crews, divisions and the feed are paused in a normal build (apps/web/src/parked.ts); the e2e build has them on.
       env: { VITE_EXTRAS_DEFAULT: '1' },
       timeout: 120_000,
     },
-    // mastery-helix.spec.ts needs dev-only routes. A running dev server is reused: it serves the same code.
+    // mastery-helix.spec.ts needs dev-only routes.
     // E2E_NO_DEV=1 leaves it out (the CI smoke set has no spec that needs it).
-    ...(process.env.E2E_NO_DEV === '1' ? [] : [{ command: 'npm run dev -w apps/web -- --port 5173 --strictPort', url: 'http://localhost:5173', reuseExistingServer: true, env: { VITE_EXTRAS_DEFAULT: '1' }, timeout: 120_000 }]),
+    ...(process.env.E2E_NO_DEV === '1' ? [] : [{ command: `npm run dev -w apps/web -- --port ${devPort} --strictPort`, url: `http://localhost:${devPort}`, reuseExistingServer: reuse, env: { VITE_EXTRAS_DEFAULT: '1' }, timeout: 120_000 }]),
   ],
 });
