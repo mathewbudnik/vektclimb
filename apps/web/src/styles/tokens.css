@@ -502,7 +502,7 @@ svg[data-crest],
   }
   /* The map's round corner tools are the glass kit's GlassButton (map/ToolButton.tsx, design/glass.css). */
 
-  /* Tab icon: squeezes while held, pops when its tab becomes the current page. */
+  /* Tab icon: squeezes while held, grows back when its tab becomes the current page. */
   .vekt-tab-icon {
     transition: transform var(--spring-ms) var(--spring);
   }
@@ -511,11 +511,11 @@ svg[data-crest],
     transition: transform var(--press-ms) linear;
   }
   [aria-current="page"] .vekt-tab-icon {
-    animation: vekt-tab-pop 420ms ease-out;
+    animation: vekt-tab-pop var(--spring-ms) var(--spring);
   }
+  /* A plain grow back to size, no 1.18 step past it (2026-12-22, no bounce). */
   @keyframes vekt-tab-pop {
     0% { transform: scale(0.85); }
-    45% { transform: translateY(-2px) scale(1.18); }
     100% { transform: none; }
   }
 

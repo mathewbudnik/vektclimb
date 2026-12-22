@@ -12,6 +12,7 @@
 // to a face that must not turn the accent colour. `carry` is optional: slide up off the row and the item comes along.
 // Its glass is in ../day.css.
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type PointerEvent as RPE } from 'react';
+import { HOUSE_SPRING } from '../../../design/interruptible';
 import { bendIn, holeClip, type Bend, type Lens } from './bend';
 import { paintDom, readyFonts } from './paint';
 
@@ -64,8 +65,8 @@ const MAG = 0.15;
 const CLEAR = 3;
 const GAP = 4;
 const END = 7;
-/** Rise: quick, with a touch of overshoot. Sink: about half a second. */
-const RISE = [420, 30] as const;
+/** Rise: the house spring, no bounce (420 / 30, a touch of overshoot, until 2026-12-22). Sink: about half a second. */
+const RISE = [HOUSE_SPRING.stiffness, HOUSE_SPRING.damping] as const;
 const SINK = [70, 16.5] as const;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));

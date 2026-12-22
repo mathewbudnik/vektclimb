@@ -7,5 +7,5 @@
 /** The house spring (350/34, design/spring.ts), within 1 % of it all the way. */
 export const HOUSE_CURVE = { type: 'tween', duration: 0.34, ease: [0.228, 0.15, 0.192, 1.051] } as const;
 
-/** Goes past its size and settles: a tick or a star that lands. */
+/** Goes past its size and settles. Only the send gauge's level number and level-up tag, and Welcome's button letting go (2026-12-22). */
 export const POP_CURVE = { type: 'tween', duration: 0.3, ease: [0.34, 1.56, 0.64, 1] } as const;
