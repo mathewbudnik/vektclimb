@@ -325,14 +325,17 @@ export const ownerEmails = (env: Env): Set<string> =>
   new Set((env.OWNER_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean));
 
 /**
- * The session user, only when their sign-in email is on the owner list. Anyone else, signed out or
- * not, gets the same 404 `{error:'not_found'}` an unknown route gets, so the page doesn't show it exists.
+ * The session user, only when their sign-in email is on the owner list and the account is not deleted. Anyone else, signed
+ * out or not, gets the same 404 `{error:'not_found'}` an unknown route gets, so the page doesn't show it exists.
  */
 export async function requireOwner(c: C): Promise<{ id: string; email: string }> {
   const owners = ownerEmails(c.env);
   const s = owners.size ? await getAuth(c).api.getSession({ headers: c.req.raw.headers }) : null;
   const email = s?.user.email?.trim().toLowerCase();
-  if (!s || !email || !owners.has(email)) throw new HTTPException(404, { res: c.json({ error: 'not_found' }, 404) });
+  const deleted = s && email && owners.has(email)
+    ? await c.env.DB.prepare('SELECT 1 AS x FROM players WHERE id = ? AND deleted_at IS NOT NULL').bind(s.user.id).first()
+    : null;
+  if (!s || !email || !owners.has(email) || deleted) throw new HTTPException(404, { res: c.json({ error: 'not_found' }, 404) });
   return { id: s.user.id, email };
 }
 

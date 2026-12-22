@@ -14,11 +14,24 @@ const fail = (c: C, status: 400 | 401 | 403 | 404 | 409, error: string): never =
 };
 export { fail };
 
-/** The signed-in account's id and lower-cased email; 401 when signed out. */
-export async function sessionEmail(c: C): Promise<{ userId: string; email: string; name: string }> {
+async function signedIn(c: C): Promise<{ userId: string; email: string; name: string }> {
   const s = await getAuth(c).api.getSession({ headers: c.req.raw.headers });
   if (!s?.user.email) return fail(c, 401, 'unauthorized');
   return { userId: s.user.id, email: s.user.email.trim().toLowerCase(), name: s.user.name?.trim() ?? '' };
+}
+
+/** The signed-in account's id and lower-cased email, and whether it is deleted (waiting out its 30 days); 401 when signed out. */
+export async function sessionAccount(c: C): Promise<{ userId: string; email: string; name: string; deleted: boolean }> {
+  const me = await signedIn(c);
+  const deleted = await c.env.DB.prepare('SELECT 1 AS x FROM players WHERE id = ? AND deleted_at IS NOT NULL').bind(me.userId).first();
+  return { ...me, deleted: deleted !== null };
+}
+
+/** The signed-in account's id and lower-cased email; 401 when signed out, 403 `deleted` while the account is deleted (no staff access until it restores). */
+export async function sessionEmail(c: C): Promise<{ userId: string; email: string; name: string }> {
+  const { deleted, ...me } = await sessionAccount(c);
+  if (deleted) return fail(c, 403, 'deleted');
+  return me;
 }
 
 export async function gymOf(c: C, slug: string): Promise<GymRef> {
@@ -41,16 +54,22 @@ async function addOwnerRow(c: C, gymId: string, email: string, name: string, use
 }
 
 /**
- * The caller's role at the gym: 401 signed out, 403 `not_staff` when not on the team, 403 `admin_only` when `need` is
- * 'admin' and they are a setter. The staff row learns its user id on the first request that matches its email. An owner
- * with no row at the gym gets one (admin), so claims always key on a setter_staff id.
+ * The caller's role at the gym: 401 signed out, 403 `deleted` while the account is deleted, 403 `not_staff` when not on the
+ * team, 403 `admin_only` when `need` is 'admin' and they are a setter. The staff row learns its user id on the first request
+ * that matches its email. An owner with no row at the gym gets one (admin), so claims always key on a setter_staff id.
  */
 export async function requireStaff(c: C, gymId: string, need?: 'admin'): Promise<Staff> {
-  const { userId, email, name } = await sessionEmail(c);
-  const row = await c.env.DB
-    .prepare('SELECT id, role, user_id FROM setter_staff WHERE gym_id = ? AND email = ? AND removed_at IS NULL')
-    .bind(gymId, email)
-    .first<{ id: string; role: SetterRole; user_id: string | null }>();
+  const { userId, email, name } = await signedIn(c);
+  // the staff row and whether the account is deleted in one statement (the board poll counts its round trips)
+  const found = await c.env.DB
+    .prepare(
+      `SELECT s.id, s.role, s.user_id, EXISTS (SELECT 1 FROM players WHERE id = ?3 AND deleted_at IS NOT NULL) AS deleted
+       FROM (SELECT 1) LEFT JOIN setter_staff s ON s.gym_id = ?1 AND s.email = ?2 AND s.removed_at IS NULL`,
+    )
+    .bind(gymId, email, userId)
+    .first<{ id: string | null; role: SetterRole; user_id: string | null; deleted: number }>();
+  if (found!.deleted) return fail(c, 403, 'deleted');
+  const row = found!.id === null ? null : { id: found!.id, role: found!.role, user_id: found!.user_id };
   let staff: Staff;
   if (ownerEmails(c.env).has(email)) staff = { userId, email, role: 'admin', staffId: row?.id ?? (await addOwnerRow(c, gymId, email, name, userId)) };
   else if (row) staff = { userId, email, role: row.role, staffId: row.id };
