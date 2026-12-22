@@ -22,6 +22,11 @@ describe('scrub', () => {
     expect(out).not.toContain('eyJhbGciOiJIUzI1NiJ9');
     expect(out).toContain('https://vekt.app/climb/x');
   });
+  it('keeps Safari and Firefox stack frames (fn@url)', async () => {
+    const { scrub } = await load();
+    const frames = 'render@https://vekt.app/assets/index-a1b2.js:1:2\nopen@capacitor://localhost/assets/x.js:3:4';
+    expect(scrub(frames)).toBe(frames);
+  });
 });
 
 describe('reportError (D36)', () => {

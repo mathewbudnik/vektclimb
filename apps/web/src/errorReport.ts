@@ -18,7 +18,7 @@ export function setReportRoute(get: () => string): void {
 /** Cuts emails, query strings and fragments from URLs, and long token-like runs. */
 export function scrub(text: string): string {
   return text
-    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email]')
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]')
     .replace(/(https?:\/\/[^\s?#]+)[?#][^\s)]*/g, '$1')
     .replace(/[A-Za-z0-9_\-+=]{32,}/g, '[token]');
 }
