@@ -76,13 +76,15 @@ export function MapFirstHud({
   // A sheet is open over the map (mapfirst/routes.ts): the gym pill rises out and the dock drops out of its way (R7Hud).
   const sheetUp = useRouterState({ select: (s) => sheetOf(s.location.pathname) !== null });
   const show = calm && !sheetUp;
+  // Under a sheet the hidden controls are inert too, so Tab and VoiceOver skip them. Not while the camera moves: a turn
+  // button pressed from the keyboard must keep its focus.
   // Fast out (the map is moving), a touch slower back in; none at all with reduced motion.
   const fade = { duration: reduced ? 0 : show ? 0.15 : 0.1 };
   const shift = (y: number) => (sheetUp && !reduced ? y : 0);
   return (
     <div data-hud data-glass-layer data-map-first-hud data-calm={calm} data-sheet-up={sheetUp || undefined} className="pointer-events-none absolute inset-0 z-30">
       {/* Bounded short of the Whole gym button (right-4, 44 px): a long place name truncates rather than pushing the Setter pill under it. */}
-      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4 flex max-w-[calc(100%-92px)] items-center gap-2" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} style={{ pointerEvents: show ? 'auto' : 'none' }}>
+      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4 flex max-w-[calc(100%-92px)] items-center gap-2" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} inert={sheetUp} style={{ pointerEvents: show ? 'auto' : 'none' }}>
         {place ? (
           <GlassButton
             data-control="place"
@@ -131,6 +133,7 @@ export function MapFirstHud({
           className="absolute top-[calc(max(14px,env(safe-area-inset-top))+56px)] right-4 hidden flex-col gap-2 pointer-fine:flex"
           animate={{ opacity: show ? 1 : 0 }}
           transition={fade}
+          inert={sheetUp}
           style={{ pointerEvents: show ? 'auto' : 'none' }}
         >
           <GlassButton data-control="turn-left" aria-label="Turn the map left" onClick={() => onTurn(-1)} className="size-11 text-fg">
@@ -146,6 +149,7 @@ export function MapFirstHud({
         style={{ bottom: `calc(${DOCK_BOTTOM} + ${DOCK_H + 10}px)`, pointerEvents: show ? 'auto' : 'none' }}
         animate={{ opacity: show ? 1 : 0, y: barUp ? DOCK_H - barHeight : shift(20) }}
         transition={fade}
+        inert={sheetUp}
       >
         <QueuePill />
       </motion.div>
@@ -155,10 +159,11 @@ export function MapFirstHud({
         className="absolute left-1/2 -translate-x-1/2"
         animate={{ opacity: show ? 1 : 0, y: shift(20) }}
         transition={fade}
+        inert={sheetUp}
         style={{ bottom: DOCK_BOTTOM, pointerEvents: show && !barOn ? 'auto' : 'none' }}
       >
         {/* Hidden and shown at once, in the same frame as the log that stands in for it. */}
-        <div className={`flex items-center gap-2 ${barOn ? '[&_*]:pointer-events-none' : ''}`} style={{ opacity: barUp ? 0 : 1 }}>
+        <div inert={barOn} className="flex items-center gap-2" style={{ opacity: barUp ? 0 : 1 }}>
           <GlassButton
             ref={pill}
             data-control="layers"
