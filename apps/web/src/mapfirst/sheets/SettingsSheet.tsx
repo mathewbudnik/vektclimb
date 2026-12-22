@@ -320,7 +320,7 @@ function PrivacyGroup({
         />
         <SwitchRow
           label="Private account"
-          note="Others see only your name on your profile. Your sessions still show in the feed; to hide one, make that session private."
+          note="Only your crew and the people who already follow you see your sends and sessions. Everyone else sees only your name, and new followers can come only from your crew."
           on={priv.on}
           busy={priv.busy}
           onToggle={priv.toggle}

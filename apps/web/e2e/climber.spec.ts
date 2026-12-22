@@ -102,7 +102,7 @@ test('Settings → Privacy has the Private account switch, and it posts privateA
   await page.goto('/settings');
   const toggle = page.getByRole('switch', { name: 'Private account' });
   await expect(toggle).not.toBeChecked();
-  await expect(page.getByText('Others see only your name on your profile.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Everyone else sees only your name', { exact: false })).toBeVisible();
   await toggle.click();
   await expect(toggle).toBeChecked();
   expect(posts).toEqual([{ privateAccount: true }]);
