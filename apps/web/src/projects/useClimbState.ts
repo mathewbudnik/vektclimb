@@ -98,7 +98,7 @@ export function useTry(gym: GymSlug) {
       const at = Date.now();
       try {
         if (!userId) throw new Error('signed out');
-        await tryQueue.add({ userId, gym, climbId, delta, at });
+        await tryQueue.add({ userId, gym, climbId, delta, at, clientId: crypto.randomUUID() });
       } catch {
         try {
           return await (await send(`/api/climbs/${climbId}/tries`, 'POST', { delta, at })).json();
