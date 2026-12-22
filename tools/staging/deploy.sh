@@ -37,8 +37,8 @@ npm ci --no-audit --no-fund
 npm run typecheck
 npm test
 
-# Same switch as the live deploy (root package.json "deploy"), so staging shows the map-first design live shows.
-VITE_MAPFIRST_DEFAULT=1 npm run build -w apps/web
+# Same switches as the live deploy (root package.json "deploy"), so staging shows the map-first design and setting map live shows.
+VITE_MAPFIRST_DEFAULT=1 VITE_BELT=1 npm run build -w apps/web
 cd apps/worker
 grep -q '"name": "vektclimb-staging"' wrangler.staging.jsonc || { echo "staging config missing" >&2; exit 1; }
 npx wrangler d1 migrations apply vektclimb-staging-db --remote --config wrangler.staging.jsonc
