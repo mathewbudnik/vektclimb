@@ -94,13 +94,15 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   /** Another place in the app (sign-in, the setter tool). The host closes the sheet for a page; Back returns here. */
   const go = (href: string) => void router.navigate({ href });
 
+  // Held at Delete account, that page stays drawn while the phone's Back closes the sheet.
+  const page: SettingsPageId = deleteOnly ? 'delete' : stack.page;
   const profile = me.data && me.data.birthYear != null ? me.data : null;
   let body: ReactNode;
-  if (stack.page === 'root') body = <RootPage open={stack.push} go={go} onSignedOut={onClose} />;
+  if (page === 'root') body = <RootPage open={stack.push} go={go} onSignedOut={onClose} />;
   // An address can open one of these pages first (/settings/delete): wait for the account, and signed out offer sign-in,
   // which comes back to the same address.
-  else if (NEEDS_PROFILE.has(stack.page) && me.isPending) body = <PageText muted>Loading</PageText>;
-  else if (NEEDS_PROFILE.has(stack.page) && !profile)
+  else if (NEEDS_PROFILE.has(page) && me.isPending) body = <PageText muted>Loading</PageText>;
+  else if (NEEDS_PROFILE.has(page) && !profile)
     body = (
       <>
         <PageText muted>Sign in to change this.</PageText>
@@ -109,18 +111,18 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         </SheetRows>
       </>
     );
-  else if (stack.page === 'name') body = <NamePage initialName={profile!.displayName} birthYear={profile!.birthYear!} />;
-  else if (stack.page === 'body') body = <BodyPage initial={profile!.body} />;
-  else if (stack.page === 'delete') body = <DeletePage onDeleted={onClose} />;
-  else if (stack.page === 'ink') body = <InkPage current={profile!.ink ?? defaultInk(profile!.id)} />;
-  else if (stack.page === 'petal') body = <PetalPage />;
-  else if (stack.page === 'accent') body = <AccentPage />;
-  else if (stack.page === 'notifications') body = <NotificationsPage prefs={profile!.push} />;
-  else if (stack.page === 'blocked') body = <BlockedPage />;
-  else if (stack.page === 'following') body = <FollowingPage />;
-  else if (stack.page === 'data') body = <DataPage />;
-  else if (stack.page === 'health') body = <HealthPage />;
-  else body = <LegalBody doc={stack.page === 'privacy' ? PRIVACY : TERMS} inSheet />;
+  else if (page === 'name') body = <NamePage initialName={profile!.displayName} birthYear={profile!.birthYear!} />;
+  else if (page === 'body') body = <BodyPage initial={profile!.body} />;
+  else if (page === 'delete') body = <DeletePage onDeleted={onClose} />;
+  else if (page === 'ink') body = <InkPage current={profile!.ink ?? defaultInk(profile!.id)} />;
+  else if (page === 'petal') body = <PetalPage />;
+  else if (page === 'accent') body = <AccentPage />;
+  else if (page === 'notifications') body = <NotificationsPage prefs={profile!.push} />;
+  else if (page === 'blocked') body = <BlockedPage />;
+  else if (page === 'following') body = <FollowingPage />;
+  else if (page === 'data') body = <DataPage />;
+  else if (page === 'health') body = <HealthPage />;
+  else body = <LegalBody doc={page === 'privacy' ? PRIVACY : TERMS} inSheet />;
 
   return (
     <GlassSheet
@@ -128,9 +130,9 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       detent={detent}
       setDetent={setDetent}
       onClose={onClose}
-      header={<StackHeader title={SETTINGS_TITLE[stack.page]} onBack={stack.depth > 0 && !deleteOnly ? stack.pop : undefined} onClose={onClose} />}
+      header={<StackHeader title={SETTINGS_TITLE[page]} onBack={stack.depth > 0 && !deleteOnly ? stack.pop : undefined} onClose={onClose} />}
     >
-      <StackPage id={stack.page} dir={stack.dir}>
+      <StackPage id={page} dir={stack.dir}>
         {body}
       </StackPage>
     </GlassSheet>
