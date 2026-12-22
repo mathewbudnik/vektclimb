@@ -185,7 +185,7 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
         if (e instanceof SetterError) {
           if (tries === 0) failingSince = Date.now();
           tries += 1;
-        }
+        } else if (isNoConnection(e)) tries = 0; // a dead spot breaks the run of server errors, so it doesn't count toward giving up
         const next = afterFail(e, tries, tries ? Date.now() - failingSince : 0);
         // The sign-in ran out: the changes stay on the phone (sent again once signed back in), and reading who is signed in sends the shell to sign-in.
         if (next === 'signin') {
