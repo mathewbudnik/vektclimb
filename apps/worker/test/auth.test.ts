@@ -121,6 +121,13 @@ describe('POST /api/auth/dev', () => {
       expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: PASS }, { 'cf-connecting-ip': '10.77.0.2' }, staging())).status).toBe(200);
     });
 
+    it('right passcodes do not use up the tries: a run signing many test accounts in from one address keeps going', async () => {
+      const ip = { 'cf-connecting-ip': '10.77.0.3' };
+      for (let i = 0; i < 15; i++) expect((await post('/api/auth/dev', { email: `t${i}@vekt.test`, passcode: PASS }, ip, staging())).status).toBe(200);
+      for (let i = 0; i < 10; i++) expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: 'q'.repeat(24) }, ip, staging())).status).toBe(403);
+      expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: PASS }, ip, staging())).status).toBe(429);
+    });
+
     it('rejects any email outside @vekt.test, even with the passcode', async () => {
       for (const email of ['owner@example.com', 'sam@vekt.test.example.com']) {
         const res = await post('/api/auth/dev', { email, passcode: PASS }, {}, staging());
