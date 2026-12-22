@@ -37,6 +37,8 @@ import { hashPushesTake, opensOnTake, rateEvent, takeRow } from './take';
 import { TakePage } from './TakePage';
 import { PeoplePage, SendersPage } from '../climber/SocialPages';
 import type { FollowSide } from '../climber/social';
+import { PushedHead } from '../feed/glass/parts';
+import { SafetyBody, safetyHead, type Safety } from '../feed/glass/SafetyPage';
 import { SessionBody, SessionHead } from '../feed/glass/SessionView';
 import { ProfileBody, ProfileHeader } from '../you/ProfilePage';
 import { fillFor, KIT_ACCENT, ON_ACCENT } from './zoneTint';
@@ -54,12 +56,13 @@ export type Sub =
   | { kind: 'person'; userId: string; allSessions?: boolean; allSends?: boolean }
   | { kind: 'people'; userId: string; side: FollowSide }
   | { kind: 'session'; id: string }
+  | { kind: 'safety'; safety: Safety }
   | { kind: 'comment'; comment: ClimbComment; step: CommentStep };
 
 const TAKE: Sub = { kind: 'take' };
 
 /** Pages that end in a control that commits (Your take's grade rows sit low on the page too), and the two long lists. */
-const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'comments', 'others', 'lists', 'report', 'comment', 'senders', 'person', 'people', 'session']);
+const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'comments', 'others', 'lists', 'report', 'comment', 'senders', 'person', 'people', 'session', 'safety']);
 
 /** What the header and tiles need: the page's answer, else the cached gym payload's copy, so the header shows at once. */
 type Facts = Pick<ClimbPage, 'id' | 'gymSlug' | 'wallId' | 'wallName' | 'grade' | 'gradeNumeric' | 'holdColor' | 'holdColor2' | 'setDate'>;
@@ -102,6 +105,8 @@ const titleOf = (s: Sub, comments: number | null): string => {
     case 'person':
     case 'session':
       return '';
+    case 'safety':
+      return safetyHead(s.safety).title;
     case 'people':
       return s.side === 'followers' ? 'Followers' : 'Following';
     case 'comment':
@@ -156,7 +161,6 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   const [note, setNote] = useState<SheetNote | null>(null);
   const dismissNote = useCallback(() => setNote(null), []);
   const still = useReducedMotion() ?? false;
-  const router = useRouter();
   // Where each page under the top one was scrolled, by depth, so Back lands there and a pushed page starts at its top.
   const scrolls = useRef<number[]>(back?.scrolls ?? []);
   const probe = useRef<HTMLSpanElement>(null);
@@ -364,7 +368,9 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   const header = top?.kind === 'person' ? (
     <ProfileHeader userId={top.userId} collapsed={false} onBack={pop} onClose={onClose} />
   ) : top?.kind === 'session' ? (
-    <SessionHead id={top.id} onBack={pop} backLabel="Back" onClose={onClose} onSafety={() => void router.navigate({ to: '/session/$id', params: { id: top.id } })} />
+    <SessionHead id={top.id} onBack={pop} backLabel="Back" onClose={onClose} onSafety={(safety) => push({ kind: 'safety', safety })} />
+  ) : top?.kind === 'safety' ? (
+    <PushedHead {...safetyHead(top.safety)} backLabel="Back to the session" onBack={pop} onClose={onClose} />
   ) : top ? (
     <div className="flex items-center gap-3 px-5 pt-3 pb-1">
       <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={pop} />
@@ -601,6 +607,7 @@ type SubProps = {
 function SubPage(p: SubProps) {
   const name = p.facts ? `${gradeText(p.facts.grade, p.facts.gradeNumeric)} ${colourName(p.facts.holdColor)}` : '';
   const router = useRouter();
+  const qc = useQueryClient();
   const person = (userId: string) => p.push({ kind: 'person', userId });
   switch (p.sub.kind) {
     case 'senders':
@@ -626,7 +633,7 @@ function SubPage(p: SubProps) {
         <SessionBody
           id={sessionId}
           onClimb={p.openClimb}
-          onSafety={() => void router.navigate({ to: '/session/$id', params: { id: sessionId } })}
+          onSafety={(safety) => p.push({ kind: 'safety', safety })}
           onPerson={person}
           onProblem={(href) => void router.navigate({ href })}
           onLeave={p.pop}
@@ -649,5 +656,17 @@ function SubPage(p: SubProps) {
       return <ListsPage climbId={p.id} canLog={p.canLog} signedIn={p.signedIn} />;
     case 'report':
       return <ReportPage climbId={p.id} onDone={p.pop} />;
+    case 'safety':
+      return (
+        <SafetyBody
+          safety={p.sub.safety}
+          onStep={(s) => p.replace({ kind: 'safety', safety: s })}
+          onSent={() => {
+            void qc.invalidateQueries({ queryKey: ['feed'] });
+            void qc.invalidateQueries({ queryKey: ['session'] });
+          }}
+          onBack={p.pop}
+        />
+      );
   }
 }
