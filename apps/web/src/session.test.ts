@@ -6,7 +6,7 @@ vi.mock('./gym/GymContext', () => ({ useGym: () => ({ slug: 'sst' }) }));
 vi.mock('@vekt/shared', async (orig) => ({ ...(await orig<typeof import('@vekt/shared')>()), MeSchema: { parse: (b: unknown) => b } }));
 
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { fetchMe, signOut } from './session';
+import { fetchMe, retryMe, signOut } from './session';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -53,5 +53,24 @@ describe('a change of player', () => {
     expect(qc.getQueryData(['profile'])).toBeUndefined();
     expect(qc.getQueryData(['gym', 'sst'])).toEqual({ walls: [] });
     stop();
+  });
+});
+
+describe('a failed /api/me on weak signal', () => {
+  const failWith = async (status: number) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status })));
+    return fetchMe('sst', new QueryClient()).catch((e: unknown) => e);
+  };
+
+  it('is tried again on a dropped connection or a 5xx, twice at most', async () => {
+    expect(retryMe(0, new TypeError('Failed to fetch'))).toBe(true);
+    expect(retryMe(0, await failWith(500))).toBe(true);
+    expect(retryMe(1, await failWith(503))).toBe(true);
+    expect(retryMe(2, await failWith(500))).toBe(false);
+  });
+
+  it('is not tried again on a 4xx or a body that does not parse', async () => {
+    expect(retryMe(0, await failWith(403))).toBe(false);
+    expect(retryMe(0, new Error('bad body'))).toBe(false);
   });
 });

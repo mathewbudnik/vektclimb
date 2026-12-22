@@ -31,7 +31,7 @@ export async function fetchMe(gym: GymSlug, qc: QueryClient): Promise<Me | null>
     onPlayer(qc, null);
     return null;
   }
-  if (!res.ok) throw new Error(`/api/me → ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`/api/me → ${res.status}`), { status: res.status });
   const [body, api] = await Promise.all([res.json(), schemas()]);
   const me = api.MeSchema.parse(body);
   onPlayer(qc, me.id);
@@ -48,9 +48,12 @@ async function fetchProviders(): Promise<Providers> {
 /** Prefix of every gym's /api/me query: invalidating it refreshes the tier of each gym. */
 export const ME_KEY = ['me'] as const;
 
+/** Weak gym signal: a dropped or 5xx /api/me is tried twice more before the player reads as signed out. Never a 4xx or a bad body. */
+export const retryMe = (failures: number, e: unknown): boolean => failures < 2 && (e instanceof TypeError || ((e as { status?: number }).status ?? 0) >= 500);
+
 export function useMe() {
   const { slug } = useGym();
-  return useQuery({ queryKey: [...ME_KEY, slug], queryFn: ({ client }) => fetchMe(slug, client), retry: false, staleTime: 30_000, placeholderData: keepPreviousData }); // keep the player while another gym's tier loads
+  return useQuery({ queryKey: [...ME_KEY, slug], queryFn: ({ client }) => fetchMe(slug, client), retry: retryMe, staleTime: 30_000, placeholderData: keepPreviousData }); // keep the player while another gym's tier loads
 }
 
 export function useProviders() {

@@ -323,7 +323,8 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
     await refresh();
   }, [queue, refresh, me.data]);
 
-  const blocked: Blocked = me.isPending ? null : !me.data ? 'signin' : !me.data.profileComplete ? 'profile' : authError;
+  // A /api/me that failed (weak signal, a 5xx) is not a sign-out: the sends wait for a connection, as while it loads.
+  const blocked: Blocked = me.isPending || (me.isError && !me.data) ? null : !me.data ? 'signin' : !me.data.profileComplete ? 'profile' : authError;
   const value = useMemo(
     () => ({ ...counts, queuedSent, dropped, blocked, log, discardOthers, dismissDropped: () => setDropped(0), lateBounties, syncTries }),
     [counts, queuedSent, dropped, blocked, log, discardOthers, lateBounties, syncTries],
