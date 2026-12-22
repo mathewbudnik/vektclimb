@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { Suspense, lazy, memo, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
 import { SPRAY_LIST_PARAM_MAX, type FeedView } from '@vekt/shared';
+import { ConfirmHost } from './design/confirm';
 import { DitherDefs } from './design/Dither';
 import { whenIdle } from './design/idle';
 import { GymFirstRun } from './gym/GymFirstRun';
@@ -230,6 +231,7 @@ function Shell() {
       <MotionConfig reducedMotion="user">
         <DitherDefs />
         <Outlet />
+        <ConfirmHost />
       </MotionConfig>
     );
   }
@@ -245,6 +247,7 @@ function Shell() {
         <WelcomeGate pathname={pathname} />
         <GymFirstRun />
         <ProfilePrefetch />
+        <ConfirmHost />
         {/* Phones: the tab bar floats over the screen (styles/tokens.css, .vekt-shell). From `lg` it is the left rail. */}
         {mapFirst ? (
           <div className="relative grid h-dvh grid-rows-[minmax(0,1fr)]">

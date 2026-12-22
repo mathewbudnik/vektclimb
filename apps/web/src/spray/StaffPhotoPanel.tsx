@@ -7,7 +7,8 @@ import { cancel, publishAndReset, resetWarning } from './resetCopy';
 import { AddSprayWallSheet } from './AddSprayWallSheet';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayActions } from './useSpray';
-import { GLASS_FILL_TAP, GLASS_TAP, GlassConfirm, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { GLASS_FILL_TAP, GLASS_TAP, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { GlassConfirm } from '../design/confirm';
 
 export type Stage = 'idle' | 'preparing' | 'uploading' | 'publishing' | 'retiring';
 type PhotoUrl = { url: string | null; failed: boolean; retry: () => void };

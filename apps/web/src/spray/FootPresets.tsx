@@ -5,7 +5,8 @@ import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
 import { presetAdd, presetError, presetInput, presetRemoveAsk, presetsBuiltIn, presetsHeading } from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
-import { GLASS_TAP, GlassConfirm, sprayTitleWeight, useSprayGlass } from './glass';
+import { GLASS_TAP, sprayTitleWeight, useSprayGlass } from './glass';
+import { GlassConfirm } from '../design/confirm';
 import { fieldInput } from '../settings/rows';
 import { useFootRuleActions, useFootRules } from './useBrowse';
 

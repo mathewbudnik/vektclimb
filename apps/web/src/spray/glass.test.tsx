@@ -28,8 +28,9 @@ vi.mock('./useBrowse', () => ({ useBrowse: () => b, useBrowseCount: () => null, 
 vi.mock('./useHolds', () => ({ useHolds: () => ({ data: { holds: [] } }) }));
 vi.mock('./useSprayLists', () => ({ useWallLists: () => ({ data: { gym: [], mine: [] } }) }));
 
-const { SprayFrame, SprayPill, GlassBack, GlassConfirm, GLASS_TAP, CHOICE_GLASS, onGlassTap, sprayTextButton } = await import('./glass');
+const { SprayFrame, SprayPill, GlassBack, GLASS_TAP, CHOICE_GLASS, onGlassTap, sprayTextButton } = await import('./glass');
 const { haptics } = await import('../design/haptics');
+const { GlassConfirm } = await import('../design/confirm');
 const { SprayBack } = await import('./SprayBack');
 const { MoreButton } = await import('./OverflowMenu');
 const { ProblemBrowser } = await import('./ProblemBrowser');

@@ -8,7 +8,6 @@ import { Frame } from '../design/Frame';
 import { GlassButton } from '../design/GlassButton';
 import { haptics } from '../design/haptics';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
-import { GlassTile } from '../design/sheetKit';
 import { mapFirstOn } from '../map/mapFirst';
 import { FOCUS_RING } from './chipStyle';
 
@@ -124,27 +123,6 @@ export function GlassIconButton({
 /** One of a few choices as a glass capsule (the vote grades, a hold's role); the picked one is the kit's light fill. */
 export const CHOICE_GLASS = `vekt-glass ${TAP_MARK} inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3 text-[15px] font-semibold tabular-nums disabled:cursor-default disabled:opacity-40 ${FOCUS_RING}`;
 export const CHOICE_PICKED = { background: 'var(--fg)', color: 'var(--bg)' };
-
-const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
-/** Inline: the kit's glass sets its own text colour over utility classes (glass.css is unlayered). */
-const RED = { color: 'var(--red)' };
-
-/**
- * A question that takes something away, answered in glass: the climb sheet's delete step (climbsheet/pages.tsx DeleteStep),
- * two kit tiles side by side, the one that takes it away in red. A busy question ignores both until the answer is in.
- */
-export function GlassConfirm({ yes, no, yesLabel, noLabel, busy = false, onYes, onNo }: { yes: string; no: string; yesLabel?: string; noLabel?: string; busy?: boolean; onYes: () => void; onNo: () => void }) {
-  return (
-    <div data-glass-confirm className="grid grid-cols-2 gap-2">
-      <GlassTile name="confirm-yes" label={yesLabel ?? yes} onTap={() => !busy && onYes()} className={`${PAIR} ${busy ? 'opacity-40' : ''}`} style={RED}>
-        {yes}
-      </GlassTile>
-      <GlassTile name="confirm-no" label={noLabel ?? no} onTap={() => !busy && onNo()} className={`${PAIR} ${busy ? 'opacity-40' : ''}`}>
-        {no}
-      </GlassTile>
-    </div>
-  );
-}
 
 /** Back, in glass. The caller keeps its own rule for where back goes. */
 export const GlassBack = ({ onBack, label = 'Back' }: { onBack: () => void; label?: string }) => <GlassIconButton icon="arrowLeftS" label={label} onClick={onBack} data-glass-back="" />;
