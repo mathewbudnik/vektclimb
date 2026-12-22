@@ -183,6 +183,29 @@ describe('POST /api/me/delete and /api/me/restore', () => {
     expect(f.db.prepare('select deleted_at from players where id = ?').get(me.id)).toEqual({ deleted_at: NOW });
   });
 
+  it('an account with no finished profile is deleted at once: user, sessions and the bare players row go', async () => {
+    const cookie = await signIn('Nia');
+    const { id } = f.db.prepare('select id from user where name = ?').get('Nia') as { id: string };
+    f.db.exec(`insert into setter_push_subs (id, user_id, apns_token, created_at) values ('sps2', '${id}', 'tok2', ${NOW})`);
+    f.db.exec(`insert into setter_staff (id, gym_id, email, user_id, name, role, added_at) values ('st1', 'sst', 'nia@example.com', '${id}', 'Nia', 'setter', ${NOW})`);
+    const res = await call('POST', '/api/me/delete', undefined, cookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    for (const t of ['user where id', 'session where user_id', 'account where user_id', 'players where id', 'setter_push_subs where user_id']) {
+      expect(f.db.prepare(`select count(*) n from ${t} = ?`).get(id)).toEqual({ n: 0 });
+    }
+    expect(f.db.prepare('select user_id from setter_staff where id = ?').get('st1')).toEqual({ user_id: null });
+    expect((await call('GET', '/api/me', undefined, cookie)).status).toBe(401);
+  });
+
+  it('an account with no players row at all is deleted at once', async () => {
+    const cookie = await signIn('Oli');
+    const { id } = f.db.prepare('select id from user where name = ?').get('Oli') as { id: string };
+    f.db.prepare('delete from players where id = ?').run(id);
+    expect((await call('POST', '/api/me/delete', undefined, cookie)).status).toBe(200);
+    expect(f.db.prepare('select count(*) n from user where id = ?').get(id)).toEqual({ n: 0 });
+  });
+
   it('401 when signed out', async () => {
     expect((await call('POST', '/api/me/delete')).status).toBe(401);
     expect((await call('POST', '/api/me/restore')).status).toBe(401);

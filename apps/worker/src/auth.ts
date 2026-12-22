@@ -271,7 +271,7 @@ async function sessionAndPlayer(c: C) {
 
 /**
  * Any signed-in user, profile done or not; 401 `{error:'unauthorized'}` otherwise. Only for
- * /api/me, /api/me/profile, /api/me/home-gym and /api/me/restore. `displayName` is the moderated
+ * /api/me, /api/me/profile, /api/me/home-gym, /api/me/delete and /api/me/restore. `displayName` is the moderated
  * players name, or '' before the profile exists (never Better Auth's `user.name`, which comes
  * unfiltered from the provider). `deletedAt` is set while a deleted account waits out its 30 days.
  */

@@ -4,7 +4,7 @@
 // POST /api/me/terms: agree to the current terms and privacy policy (the one-time agree screen).
 import { Hono } from 'hono';
 import { revokeApple } from '../apple';
-import { enabled, requirePlayer, requireUser } from '../auth';
+import { deletedError, enabled, requirePlayer, requireUser } from '../auth';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
 import { RESTORE_DAYS } from '../purge';
@@ -37,8 +37,25 @@ privacyRoutes.post('/terms', async (c) => {
 });
 
 privacyRoutes.post('/delete', async (c) => {
-  const u = await requirePlayer(c);
+  const u = await requireUser(c);
+  if (u.deletedAt != null) deletedError(c);
   const db = c.env.DB;
+  // No finished profile (signed in, stopped before the name and birth year, or staff who never climbed): nothing to
+  // keep for 30 days, so the account goes now. Apple's tokens are revoked first, while the account row still holds them.
+  if (!u.profileComplete) {
+    await revokeAppleTokens(c.env, u.id);
+    await db.batch([
+      db.prepare('DELETE FROM native_push_tokens WHERE player_id = ?').bind(u.id),
+      db.prepare('DELETE FROM players WHERE id = ?').bind(u.id),
+      db.prepare('DELETE FROM setter_push_subs WHERE user_id = ?').bind(u.id),
+      db.prepare('DELETE FROM setter_push_prefs WHERE user_id = ?').bind(u.id),
+      db.prepare('UPDATE setter_staff SET user_id = NULL WHERE user_id = ?').bind(u.id),
+      db.prepare('DELETE FROM account WHERE user_id = ?').bind(u.id),
+      db.prepare('DELETE FROM session WHERE user_id = ?').bind(u.id),
+      db.prepare('DELETE FROM user WHERE id = ?').bind(u.id),
+    ]);
+    return c.json({ ok: true });
+  }
   // Signing out everywhere: every session row goes, so this browser's cookie stops working too.
   await db.batch([
     db.prepare('UPDATE players SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').bind(Date.now(), u.id),
