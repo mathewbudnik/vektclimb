@@ -74,7 +74,11 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
   const existing = await db.prepare('SELECT id, hex, hex2, name FROM setter_colors WHERE gym_id = ?').bind(gymId).all<{ id: string; hex: string; hex2: string | null; name: string }>();
   const taken = new Set(existing.results.map((r) => r.name));
   const colorIds = new Map(existing.results.map((r) => [pairKey(r.hex, r.hex2), r.id]));
-  const stmts: D1PreparedStatement[] = [];
+  // The batch's own guard: an adopt that landed since the read above (two presses at once) rolls this one back.
+  const stmts: D1PreparedStatement[] = [
+    db.prepare('INSERT INTO setter_guard (n) SELECT count(*) FROM setter_gyms WHERE gym_id = ? AND run_by_vekt = 1').bind(gymId),
+    db.prepare('DELETE FROM setter_guard'),
+  ];
   let n = colorIds.size;
   for (const climb of climbs) {
     if (uncoloured(climb)) continue;
@@ -169,6 +173,11 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
       )
       .bind(gymId, at),
   );
-  await db.batch(stmts);
+  try {
+    await db.batch(stmts);
+  } catch (e) {
+    if (e instanceof Error && /CHECK constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`)) return false;
+    throw e;
+  }
   return true;
 }
