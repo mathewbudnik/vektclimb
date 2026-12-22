@@ -13,7 +13,12 @@ const noop = () => {};
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => ({ view: 'crew' }),
   useNavigate: () => noop,
-  useRouter: () => ({ state: { location: { pathname: '/', search: {} } }, navigate: noop }),
+  useRouter: () => ({
+    state: { location: { pathname: '/', search: {} } },
+    navigate: noop,
+    // useBackLayers reads the history the map's layers sit on.
+    history: { location: { pathname: '/', href: '/', state: {} }, push: noop, go: noop, back: noop, flush: noop, subscribe: () => noop },
+  }),
   useRouterState: () => null,
   Link: ({ children }: { children: unknown }) => <a>{children as never}</a>,
 }));
