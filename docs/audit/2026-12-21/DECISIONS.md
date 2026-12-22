@@ -161,3 +161,10 @@ Fixed from it: the Private account line in both Settings screens still said the 
 Not seen: any spray wall screen (the local copy has no spray wall), a session comment, the setter "Leave without saving?" question, "Strip from here" and "Today's plan", the offline pill. Motion could not be judged: the browser pane was in the background and ran slowly.
 
 Notes: a new account's first load asks for its sends before the profile is done and gets a 403 (profile_incomplete); harmless. A deleted account that is still on the staff list can open setter pages until it restores or the 30 days pass. Delete account has no second question; its own page is the confirmation and it can be undone for 30 days.
+
+## Calls made 2026-12-22 (owner: make the remaining calls from what we already discussed)
+
+- **Log tile.** The climb sheet's and a spray problem's 60 px Log tile is pink with the main button's ink (`.vekt-glass-fill`), logged or not. Wall colour stays on ticks, icons and the hold-colour marks. D29's wall-colour exception is gone.
+- **Overshoot.** No bounce outside what the owner picked. Stays: the glass release (`--tilt-ease`), Welcome's button letting go, the refusal shake (`vekt-shake`), and the send gauge's level number and level-up tag, the one reward moment. Went: the Log tile word, the Take page's stars (both now `HOUSE_CURVE`), the setting day's lens rise (now the house spring) and the old tab bar icon's 1.18 step. Left: the sent chip's one pulse and the lens's sideways follow, which trails the finger.
+- **Standing, D3 follow-up.** The game-off trust rule above is unchanged: a send at a game-off gym counts like a verified one toward the automatic hold.
+- **Standing, D29 width.** "Full-width everywhere" stays dropped: the main action is as wide as its words unless the screen puts it full width at its foot.
