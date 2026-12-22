@@ -95,7 +95,7 @@ the rest (`board/ResetPlan.ts`, same server route as before).
 | Where | Board |
 |---|---|
 | `/setter/$gym/day/$date`, the gym's today, any wall a boulder wall | the setting day (`setter/day/DayBoard.tsx`) |
-| the same, another date, a gym of rope walls only, or `?board=1` | the map board (`setter/board/MapBoard.tsx`) |
+| the same, another date, a gym of rope walls only, or `?board=1` | the map board (`setter/board/MapBoard.tsx`), or the empty day (Start the day) when nothing is planned |
 | Map tab at Silver Street, in a build with `VITE_BELT=1` | the setting day with the card belt |
 | Map tab anywhere else, or a build without `VITE_BELT` | the old gym map (`OldGymScreen` in `setter/GymScreen.tsx`) |
 | Gym tab (`?view=list`) | the old gym page's list (`OldGymScreen`) |
