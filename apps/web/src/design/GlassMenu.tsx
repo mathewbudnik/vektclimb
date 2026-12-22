@@ -164,7 +164,7 @@ export function GlassMenu({
         className="vekt-glass-menu fixed z-50 overflow-hidden rounded-[20px] font-normal will-change-transform"
         style={{ '--menu-accent': accent, ...place, pointerEvents: present ? 'auto' : 'none' } as CSSProperties}
       >
-        <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width, paddingBlock: PAD, ...(to.height < menuHeight(rows, groups) && { maxHeight: '100%', overflowY: 'auto' }) }}>
+        <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width, paddingBlock: PAD, ...(to.height < menuHeight(rows, groups.length) && { maxHeight: '100%', overflowY: 'auto' }) }}>
           {groups.map((g, gi) => {
             const gutter = g.some((it) => it.on);
             return (
