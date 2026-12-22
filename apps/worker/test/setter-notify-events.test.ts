@@ -257,6 +257,32 @@ describe('the inbox and push', () => {
     const climber = await f.signIn('climber');
     expect((await f.call('GET', `${API}/push/settings`, undefined, climber.cookie)).status).toBe(403);
     expect((await f.call('GET', `${API}/push/settings`)).status).toBe(401);
+    expect((await f.call('POST', `${API}/push/native`, { token: 'ab'.repeat(32) }, climber.cookie)).status).toBe(403);
+    expect((await f.call('POST', `${API}/push/unsubscribe`, { token: 'ab'.repeat(32) }, climber.cookie)).status).toBe(403);
+  });
+
+  it('the iPhone app’s token is saved for the setter signed in, and moves when another setter signs in on that phone', async () => {
+    const subs = () => f.db.prepare('select user_id, endpoint, apns_token from setter_push_subs order by user_id').all();
+    const token = 'AB'.repeat(32);
+    const native = await f.call('POST', `${API}/push/native`, { token }, ana.cookie);
+    expect(native.status).toBe(200);
+    expect((await native.json()).devices).toBe(1);
+    expect((await f.call('POST', `${API}/push/native`, { token: 'xyz' }, ana.cookie)).status).toBe(400);
+    const benId = (f.db.prepare("select id from user where name = 'ben'").get() as { id: string }).id;
+    expect((await (await f.call('POST', `${API}/push/native`, { token }, ben.cookie)).json()).devices).toBe(1);
+    expect(subs()).toEqual([{ user_id: benId, endpoint: null, apns_token: token.toLowerCase() }]);
+    expect((await (await f.call('GET', `${API}/push/settings`, undefined, ana.cookie)).json()).devices).toBe(0);
+  });
+
+  it('unsubscribe drops a token or a browser of your own, and never another setter’s', async () => {
+    const p256dh = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4';
+    const endpoint = 'https://push.example.com/ana';
+    await f.call('POST', `${API}/push/subscribe`, { endpoint, keys: { p256dh, auth: 'BTBZMqHH6r4Tts7J_aSIgg' } }, ana.cookie);
+    await f.call('POST', `${API}/push/native`, { token: 'cd'.repeat(32) }, ana.cookie);
+    expect((await (await f.call('POST', `${API}/push/unsubscribe`, { endpoint, token: 'cd'.repeat(32) }, ben.cookie)).json()).devices).toBe(0);
+    expect((await (await f.call('GET', `${API}/push/settings`, undefined, ana.cookie)).json()).devices).toBe(2);
+    expect((await (await f.call('POST', `${API}/push/unsubscribe`, { token: 'CD'.repeat(32) }, ana.cookie)).json()).devices).toBe(1);
+    expect((await (await f.call('POST', `${API}/push/unsubscribe`, { endpoint }, ana.cookie)).json()).devices).toBe(0);
   });
 });
 
