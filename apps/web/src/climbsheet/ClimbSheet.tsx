@@ -22,6 +22,7 @@ import { RemixIcon } from '../design/remixIcons';
 import { GlassSheet, GlassTile, GradeChip, RatingStars, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { useGym } from '../gym/GymContext';
+import { useLogQueue } from '../log/useLogQueue';
 import { readHeldAll } from '../map/hold/heldSend';
 import { useMapLog, type MapLogClimb } from '../map/hold/useMapLog';
 import { POPULARITY_KEY, usePopularity } from '../map/usePopularity';
@@ -246,11 +247,14 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   const beta = useBetaStatus().enabled;
   const toggleProject = useProjectToggle(gym);
 
+  // A send queued on this phone (no signal) counts as sent, so it reads Sent again after the sheet is closed and opened.
+  const { queuedSent } = useLogQueue();
   const sentIds = useMemo(() => {
     const s = new Set([...(sent.data ?? []), ...(sentHere ?? [])]);
     if (page?.youSent) s.add(page.id);
+    if (queuedSent.has(id)) s.add(id);
     return s;
-  }, [sent.data, sentHere, page?.youSent, page?.id]);
+  }, [sent.data, sentHere, page?.youSent, page?.id, queuedSent, id]);
   const mapLog = useMapLog({
     gym,
     userId,

@@ -295,7 +295,7 @@ export function MapScreen() {
     return () => clearTimeout(t);
   }, [toast]);
   // A flush nobody was waiting on (offline, then back online; or a later app open) pays out as a toast too.
-  const { lateBounties } = useLogQueue();
+  const { lateBounties, queuedSent } = useLogQueue();
   useEffect(() => {
     if (!lateBounties) return;
     setToast({ id: -lateBounties.seq, lines: lateBounties.beats.map(beatLine) });
@@ -490,9 +490,11 @@ export function MapScreen() {
   }, []);
   const lastOverlay = useRef<MapOverlay | null>(null);
   const sentOnMap = useMemo(() => {
-    if (mapLog.localSent.size === 0) return sent.data;
-    return sent.data ? new Set([...sent.data, ...mapLog.localSent]) : mapLog.localSent;
-  }, [sent.data, mapLog.localSent]);
+    // Sends queued on this phone (no signal) count too, so the mark stays ticked once the climb sheet that logged one closes.
+    const queued = [...queuedSent].filter(([, g]) => g === slug).map(([id]) => id);
+    if (mapLog.localSent.size === 0 && queued.length === 0) return sent.data;
+    return new Set([...(sent.data ?? []), ...mapLog.localSent, ...queued]);
+  }, [sent.data, mapLog.localSent, queuedSent, slug]);
   const dockRows = layerRows(Boolean(me.data), gameOn, mapLayers, sentOnMap?.size ?? 0);
   // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
   const [storedFilter, setFilter] = useClimbFilter(slug);

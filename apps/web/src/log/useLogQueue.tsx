@@ -1,7 +1,7 @@
 // The sync loop around the offline queue: flush on app load, on `online`, and after each LOG;
 // retry with exponential backoff (capped at 60 s) on network errors and rate limits. Only the
 // signed-in player's sends are posted; another player's stay held on the device.
-import type { GeoFix, LogAccepted, LogRequest, LogTake, LogResponse, LogSend } from '@vekt/shared';
+import type { GeoFix, GymSlug, LogAccepted, LogRequest, LogTake, LogResponse, LogSend } from '@vekt/shared';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -16,7 +16,7 @@ import { SENT_KEY } from '../sent/useSent';
 import { MY_CLIMBS_KEY } from '../projects/useClimbState';
 import { PROJECTS_KEY } from '../projects/useProjects';
 import { WEEKS_KEY } from '../sessions/useWeeks';
-import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
+import { LogPostError, backoffMs, logQueue, queuedClimbIds, submit, type FlushResult, type LogQueue } from './queue';
 import { noteQueue } from './noteQueue';
 import { rateQueue } from './rateQueue';
 import { sprayLogQueue } from '../spray/logQueue';
@@ -87,6 +87,8 @@ type Ctx = {
   waiting: number;
   /** Sends queued on this device by another player, held until they sign back in. */
   others: number;
+  /** Climbs the signed-in player has sends queued for, each with its gym: sent here, though the server's list may not say so yet. */
+  queuedSent: ReadonlyMap<string, GymSlug>;
   /** Sends the server refused as malformed and that were dropped, until dismissed. */
   dropped: number;
   /** Why nothing syncs right now, if it's the session. */
@@ -105,6 +107,7 @@ type Ctx = {
 };
 
 const LogQueueContext = createContext<Ctx | null>(null);
+const NONE: ReadonlyMap<string, GymSlug> = new Map();
 
 /** Deletes what other players left on this device: their sends, tags, notes and tries. */
 export async function discardHeldFor(userId: string, queue: LogQueue) {
@@ -122,6 +125,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   const { slug: gym } = useGym();
   const userId = me.data?.profileComplete ? me.data.id : null;
   const [counts, setCounts] = useState({ waiting: 0, others: 0 });
+  const [queuedSent, setQueuedSent] = useState<ReadonlyMap<string, GymSlug>>(NONE);
   const [dropped, setDropped] = useState(0);
   const [authError, setAuthError] = useState<Blocked>(null);
   const attempt = useRef(0);
@@ -138,8 +142,11 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       const all = await queue.pending();
       const mine = me.data ? all.filter((s) => s.userId === me.data!.id).length : all.length;
       setCounts({ waiting: mine, others: all.length - mine });
+      const ids = me.data ? queuedClimbIds(all, me.data.id) : NONE;
+      setQueuedSent((prev) => (prev.size === ids.size && [...ids].every(([id, g]) => prev.get(id) === g) ? prev : ids));
     } catch {
       setCounts({ waiting: 0, others: 0 }); // no IndexedDB: nothing is ever queued
+      setQueuedSent(NONE);
     }
   }, [queue, me.data]);
 
@@ -314,8 +321,8 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
 
   const blocked: Blocked = me.isPending ? null : !me.data ? 'signin' : !me.data.profileComplete ? 'profile' : authError;
   const value = useMemo(
-    () => ({ ...counts, dropped, blocked, log, discardOthers, dismissDropped: () => setDropped(0), lateBounties, syncTries }),
-    [counts, dropped, blocked, log, discardOthers, lateBounties, syncTries],
+    () => ({ ...counts, queuedSent, dropped, blocked, log, discardOthers, dismissDropped: () => setDropped(0), lateBounties, syncTries }),
+    [counts, queuedSent, dropped, blocked, log, discardOthers, lateBounties, syncTries],
   );
   return <LogQueueContext.Provider value={value}>{children}</LogQueueContext.Provider>;
 }

@@ -87,6 +87,11 @@ const merge = (a: FlushResult, b: FlushResult): FlushResult => ({
   dropped: [...a.dropped, ...b.dropped],
 });
 
+/** The climbs `userId` has sends queued for, each with its gym: sent on this phone, though the server may not have them yet. */
+export function queuedClimbIds(sends: QueuedSend[], userId: string): ReadonlyMap<string, GymSlug> {
+  return new Map(sends.filter((s) => s.userId === userId).map((s) => [s.climbId, s.gym]));
+}
+
 export type LogQueue = {
   enqueue(send: QueuedSend): Promise<void>;
   pending(): Promise<QueuedSend[]>;
