@@ -126,15 +126,15 @@ function WelcomeGate({ pathname }: { pathname: string }) {
   return <Navigate to="/welcome" replace />;
 }
 
-/** The owner removed this player's name: every screen goes to the profile step until they pick a new one. */
+/** The owner removed this player's name: every screen goes to the profile step until they pick a new one. Deleting the account is never held up. */
 function NameResetGate({ pathname }: { pathname: string }) {
   const me = useMe();
-  if (!me.data?.nameReset || me.data.deletedAt != null || pathname === '/onboarding') return null;
+  if (!me.data?.nameReset || me.data.deletedAt != null || pathname === '/onboarding' || pathname === '/settings/delete') return null;
   return <Navigate to="/onboarding" replace />;
 }
 
-/** Paths a player who hasn't agreed to the current terms can still open (or that another gate owns). */
-const TERMS_FREE = new Set(['/agree', '/privacy', '/terms', '/onboarding', '/restore']);
+/** Paths a player who hasn't agreed to the current terms can still open (or that another gate owns). Deleting the account is one. */
+const TERMS_FREE = new Set(['/agree', '/privacy', '/terms', '/onboarding', '/restore', '/settings/delete']);
 
 /** A player who hasn't agreed to the current terms and privacy policy goes to /agree first. */
 function TermsGate({ pathname }: { pathname: string }) {

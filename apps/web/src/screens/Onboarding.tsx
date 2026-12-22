@@ -13,6 +13,7 @@ import { GlassLink, PlainPage } from '../settings/PlainPage';
 import { TestSignIn, type TestAccount } from '../TestSignIn';
 import { isNative } from '../native/platform';
 import { NATIVE_GOOGLE_READY, visibleProviders } from '../native/social';
+import { SignOutText } from '../settings/signOut';
 import {
   ApiError,
   googleSignIn,
@@ -495,11 +496,14 @@ function ProfileStep({
   initialYear,
   lede,
   askTerms = false,
+  signOut = false,
   onDone,
 }: {
   initialName: string;
   initialYear?: number | null;
   lede?: string;
+  /** A quiet Sign out under Save: the name-reset step has no Close, so this is its way out. */
+  signOut?: boolean;
   /** Show the required agree checkbox: the player hasn't agreed to the current terms yet. */
   askTerms?: boolean;
   onDone: () => void;
@@ -600,6 +604,7 @@ function ProfileStep({
           <PosterButton type="submit" disabled={busy} className="w-full lg:w-auto lg:px-10">
             Save
           </PosterButton>
+          {signOut && <SignOutText className="mt-1 lg:items-start" />}
         </ActionBar>
       </form>
     </Panel>
@@ -688,6 +693,7 @@ export function OnboardingScreen() {
         initialName=""
         initialYear={me.data.birthYear}
         lede="Pick a new name."
+        signOut
         onDone={() => void navigate({ to: '/', replace: true })}
       />
     );

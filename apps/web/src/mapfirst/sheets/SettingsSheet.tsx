@@ -19,14 +19,15 @@ import { usePush } from '../../push/usePush';
 import { postPrivacy, postPrivateAccount } from '../../safety/api';
 import { climberKey } from '../../climber/api';
 import { onboardingHref } from '../../screens/Onboarding';
-import { ME_KEY, signOut, useMe, useRefreshMe } from '../../session';
+import { useMe } from '../../session';
 import { BodyPage, bodySummary, DeletePage, NamePage } from '../../settings/AccountPages';
-import { ACCOUNT_EMAIL_KEY, useAccountEmail, useSavedSwitch } from '../../settings/hooks';
+import { useAccountEmail, useSavedSwitch } from '../../settings/hooks';
 import { AccentPage, InkPage, inkHex, inkName, PETAL_SIDES, PetalPage, Swatch } from '../../settings/MapPages';
 import { NotificationsPage, pushSummary } from '../../settings/NotificationsPage';
 import { BlockedPage, DataPage, FollowingPage, HealthPage } from '../../settings/PrivacyPages';
 import { FactRow, FillButton, GroupLabel, GroupNote, LinkRow, PageText, SwitchRow } from '../../settings/rows';
 import { StackHeader, StackPage, usePageStack, useSheetEscape } from '../../settings/sheetStack';
+import { useSignOut } from '../../settings/signOut';
 import { useSetterMe } from '../../setter/api';
 
 export type SettingsPageId =
@@ -235,47 +236,16 @@ function SignOutGroup({ onSignedOut }: { onSignedOut: () => void }) {
   );
 }
 
-/**
- * Posts the sign-out, then refreshes who is signed in; true when that is nobody. A failed post is still checked: the app
- * drops its token after any answered sign-out, a 5xx too, so the player may be signed out all the same.
- */
-export async function signOutFlow(post: () => Promise<unknown>, refresh: () => Promise<unknown>, signedOut: () => boolean): Promise<boolean> {
-  try {
-    await post();
-  } catch {
-    await refresh();
-    return signedOut();
-  }
-  await refresh();
-  return true;
-}
-
 /** Sign out: posts it, refreshes who is signed in, forgets the account's email, then `onSignedOut`. A failed post that left the player signed in stays put and says so. */
 export function SignOutRow({ onSignedOut }: { onSignedOut: () => void }) {
-  const qc = useQueryClient();
-  const refresh = useRefreshMe();
-  const { slug } = useGym();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { busy, failed, run } = useSignOut(onSignedOut);
   return (
     <SheetRow
       title={busy ? 'Signing out' : 'Sign out'}
       sub={failed ? 'Couldn’t sign out. Try again.' : undefined}
       chevron={false}
       data="sign-out"
-      onTap={async () => {
-        if (busy) return;
-        setBusy(true);
-        setFailed(false);
-        const out = await signOutFlow(signOut, refresh, () => qc.getQueryData([...ME_KEY, slug]) === null);
-        setBusy(false);
-        if (!out) {
-          setFailed(true);
-          return;
-        }
-        qc.removeQueries({ queryKey: ACCOUNT_EMAIL_KEY });
-        onSignedOut();
-      }}
+      onTap={run}
     />
   );
 }
