@@ -229,7 +229,7 @@ test('picking a crew ink in Crew recolours that crew\'s sections for other viewe
 });
 
 test('the TV still shows the crew view', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'the TV page is built for 1920×1080');
+  test.skip(info.project.name.replace('old-', '') !== 'desktop', 'the TV page is built for 1920×1080');
   await mockCrew(page, null);
   await serve(page);
   await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json(TvCrewsSchema.parse({ crews: [{ id: 'crew1', name: 'Low Tide', points: 7, walls: 3 }, { id: 'cA', name: 'Granite', points: 5, walls: 2 }] }))));

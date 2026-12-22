@@ -34,9 +34,10 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
-      # The smoke job below builds the e2e bundle; these build what ships: the web app as `npm run deploy` does, then the
-      # iOS bundle without cap sync. vite.config.ts's nativeHtml strips index.html's web-only head by matching its comments,
-      # and a missed match builds fine, so the step fails if that head is still in the iOS bundle.
+      # The smoke job below tests a build with the live flags (playwright.config.ts); these build what ships: the web app
+      # as `npm run deploy` does, then the iOS bundle without cap sync. vite.config.ts's nativeHtml strips index.html's
+      # web-only head by matching its comments, and a missed match builds fine, so the step fails if that head is still
+      # in the iOS bundle.
       - name: Production build
         run: VITE_MAPFIRST_DEFAULT=1 VITE_BELT=1 npm run build -w apps/web
       - name: iOS bundle (no cap sync)

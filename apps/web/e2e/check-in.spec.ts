@@ -320,7 +320,7 @@ for (const shot of SHOTS) {
     test.use({ geolocation: shot.geo, permissions: shot.query ? [] : ['geolocation'] });
 
     test(`map and log sheet: ${shot.state}`, async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name !== 'mobile', 'the phone layout');
+      test.skip(testInfo.project.name.replace('old-', '') !== 'mobile', 'the phone layout');
       await mockApi(page);
       // A real crew header, not "Crew Map loading".
       await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: areaLayers(), asOf: Date.now(), ...crewMapState() }));
@@ -351,7 +351,7 @@ for (const shot of SHOTS) {
 
 test.describe('location refused, on the Individual map', () => {
   test('walk 5 again: the map line is short and the header stays', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile', 'the phone layout');
+    test.skip(testInfo.project.name.replace('old-', '') !== 'mobile', 'the phone layout');
     await mockApi(page);
     await page.addInitScript(() => {
       localStorage.setItem('vekt:mapView', 'individual');
@@ -421,7 +421,7 @@ test.describe('dark mode', () => {
   test.use({ geolocation: SST, colorScheme: 'dark' });
 
   test('the can_ask caption in dark', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile', 'the phone layout');
+    test.skip(testInfo.project.name.replace('old-', '') !== 'mobile', 'the phone layout');
     await mockApi(page);
     await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: areaLayers(), asOf: Date.now(), ...crewMapState() }));
     await page.addInitScript(() => (navigator.permissions.query = () => Promise.resolve({ state: 'prompt' } as PermissionStatus)));

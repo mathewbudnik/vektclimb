@@ -27,7 +27,7 @@ async function serve(page: Page) {
 
 test('switch off: no zone edges, no counts', async ({ page }) => {
   await serve(page);
-  await page.goto('/?view=individual');
+  await page.goto('/?view=individual&mapfirst=0');
   await waitForMapReady(page);
   await expect(page.locator('[data-zone-edges]')).toHaveCount(0);
   await expect(page.locator('[data-zone-edge]')).toHaveCount(0);

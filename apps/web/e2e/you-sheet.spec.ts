@@ -115,7 +115,14 @@ const you = (page: Page) => page.locator('[data-sheet="profile"], [data-sheet="y
 const dna = (page: Page) => page.locator('[data-climber-dna]');
 const path = (page: Page) => new URL(page.url()).pathname;
 
+// Tests of the old shell pin the switches the old e2e build had (map-first off, crews, divisions and the feed on):
+// the default e2e build is the live one, with map-first on and those paused.
+const oldShell = (page: Page) => page.addInitScript(() => (localStorage.setItem('vekt.mapfirst', '0'), localStorage.setItem('vekt.extras', '1')));
+// Tests that open the feed or count its row turn crews, divisions and the feed back on: the live build has them paused.
+const extrasOn = (page: Page) => page.addInitScript(() => localStorage.setItem('vekt.extras', '1'));
+
 test("switch off: today's You, none of the new view", async ({ page }) => {
+  await oldShell(page);
   await mockGameOn(page);
   await mockProfile(page, ME);
   await page.goto('/profile');
@@ -130,6 +137,7 @@ test("switch off: today's You, none of the new view", async ({ page }) => {
 });
 
 test('switch off: the setter entry and Sign out stay on /profile', async ({ page }) => {
+  await oldShell(page);
   await mockGameOn(page);
   await mockProfile(page, ME);
   await page.route('**/api/setter/me', (r) => r.fulfill(json({ email: 'mat@example.com', gyms: [{ slug: 'sst', name: 'Silver Street', role: 'setter' }] })));
@@ -139,6 +147,7 @@ test('switch off: the setter entry and Sign out stay on /profile', async ({ page
 });
 
 test('switch on: the You sheet has the header, the level once, three numbers, 8 weeks, the helix, then the rows and Settings', async ({ page }) => {
+  await extrasOn(page);
   await setup(page);
   await page.goto('/you');
   const sheet = page.locator('[data-sheet="you"]');
@@ -180,6 +189,7 @@ test('switch on: /profile is the same sheet as the You button', async ({ page })
 });
 
 test('each row opens what it names, in place of the You sheet', async ({ page }) => {
+  await extrasOn(page);
   await setup(page);
   for (const [name, url, sheet] of [
     ['projects', '/projects', 'projects'],
@@ -264,6 +274,7 @@ test('the Climber DNA keeps its state across a pushed session and Back', async (
 });
 
 test('Escape steps back a page, leaves the DNA as it was, then winds the DNA up, then closes the sheet', async ({ page }) => {
+  await extrasOn(page);
   await setup(page);
   await page.goto('/you');
   await page.locator('[data-dna-helix]').click();
@@ -322,6 +333,7 @@ test("a new climber: zeros, eight empty weeks, the helix's empty state, no unrea
 });
 
 test('the game off: no level, the rest as it is', async ({ page }) => {
+  await extrasOn(page);
   await setup(page, { game: false });
   await gameOff(page);
   await page.goto('/you');
@@ -431,6 +443,7 @@ test('Settings, switch on, the game off: no ink picker in Account', async ({ pag
 });
 
 test('switch on: /feed?view=crew and /feed?view=gym open the Feed sheet (crews are parked)', async ({ page }) => {
+  await extrasOn(page);
   await setup(page);
   for (const view of ['crew', 'gym']) {
     await page.goto(`/feed?view=${view}`);
@@ -440,6 +453,7 @@ test('switch on: /feed?view=crew and /feed?view=gym open the Feed sheet (crews a
 });
 
 test("from the feed, a climber's initial and a session's climber row go to /climber/$id, their profile sheet", async ({ page }) => {
+  await extrasOn(page);
   await setup(page);
   await page.goto('/feed');
   await page.locator('[data-person="lena"]').click();
@@ -502,8 +516,8 @@ test('your own session: More keeps it private, which saves and swaps the comment
   await expect(page.getByRole('menuitem', { name: 'Show in the feed' })).toBeVisible();
 });
 
-// Divisions, crews and the feed are paused in a normal build (src/parked.ts); the e2e build has them on, so these two
-// switch them off with the stored `vekt.extras` value that `?extras=0` writes.
+// Divisions, crews and the feed are paused in a normal build (src/parked.ts), the default e2e build included. These two
+// say so with the stored `vekt.extras` value that `?extras=0` writes, so they hold on a build that has them on.
 test('paused: the You sheet has no Feed row', async ({ page }) => {
   await setup(page);
   await page.addInitScript(() => localStorage.setItem('vekt.extras', '0'));

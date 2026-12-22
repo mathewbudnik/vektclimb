@@ -3,6 +3,7 @@ node_modules/
 .dev.vars
 .wrangler/
 dist/
+dist-old/
 .DS_Store
 .superpowers/
 test-results/
