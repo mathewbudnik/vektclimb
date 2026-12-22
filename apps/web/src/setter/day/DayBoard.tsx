@@ -77,6 +77,8 @@ const REFUSED: Record<string, string> = {
   not_up: 'One of those isn’t up yet, so they can’t swap.',
   not_yours: 'That section isn’t yours anymore.',
   full: 'That’s as many as one area holds.',
+  not_finished: 'Someone just changed a boulder. Every one needs a grade and a color first.',
+  not_run_by_vekt: 'This gym’s climbs still come from Plastic.',
 };
 
 type Props = {
