@@ -118,17 +118,17 @@ export function WallLineScreen() {
 
   const back = { to: `/setter/${slug}/walls`, label: 'Back to walls' };
   const title = 'Edit wall line';
-  if (gym.isPending) return <SetterShell title={title} back={back}><Note>Loading…</Note></SetterShell>;
-  if (gym.isError || !gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym.</Note></SetterShell>;
+  if (gym.isPending) return <SetterShell column="lg:max-w-3xl" title={title} back={back}><Note>Loading…</Note></SetterShell>;
+  if (gym.isError || !gym.data) return <SetterShell column="lg:max-w-3xl" title={title}><Note>You don’t have access to this gym.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!isAdmin) return <SetterShell gym={shell} title={title} back={back}><Note>Only admins can change a wall’s line.</Note></SetterShell>;
-  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym is still run in Plastic. Wall lines can be changed once VEKT runs it.</Note></SetterShell>;
-  if (!walls.data || !drawing.data) return <SetterShell gym={shell} title={title} back={back}><Note>{walls.isError || drawing.isError ? 'The wall didn’t load. Try again.' : 'Loading…'}</Note></SetterShell>;
+  if (!isAdmin) return <SetterShell column="lg:max-w-3xl" gym={shell} title={title} back={back}><Note>Only admins can change a wall’s line.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell column="lg:max-w-3xl" gym={shell} title={title} back={back}><Note>This gym is still run in Plastic. Wall lines can be changed once VEKT runs it.</Note></SetterShell>;
+  if (!walls.data || !drawing.data) return <SetterShell column="lg:max-w-3xl" gym={shell} title={title} back={back}><Note>{walls.isError || drawing.isError ? 'The wall didn’t load. Try again.' : 'Loading…'}</Note></SetterShell>;
   const wall = walls.data.walls.find((w) => w.id === wallId);
   const mine = drawing.data.walls.find((w) => w.id === wallId);
-  if (!wall || !mine) return <SetterShell gym={shell} title={title} back={back}><Note>That wall isn’t in this gym.</Note></SetterShell>;
-  if (!wall.editable) return <SetterShell gym={shell} title={wall.shown} back={back}><Note>{SEEDED}</Note></SetterShell>;
+  if (!wall || !mine) return <SetterShell column="lg:max-w-3xl" gym={shell} title={title} back={back}><Note>That wall isn’t in this gym.</Note></SetterShell>;
+  if (!wall.editable) return <SetterShell column="lg:max-w-3xl" gym={shell} title={wall.shown} back={back}><Note>{SEEDED}</Note></SetterShell>;
 
   const others: Drawing = { ...drawing.data, walls: drawing.data.walls.filter((w) => w.id !== wallId) };
   const save = async (line: Pt[]) => {
@@ -149,7 +149,7 @@ export function WallLineScreen() {
     }
   };
   return (
-    <SetterShell gym={shell} title={wall.shown} back={back}>
+    <SetterShell column="lg:max-w-3xl" gym={shell} title={wall.shown} back={back}>
       <WallLineEditor drawing={others} saved={faceOf(mine.polyline as Pt[]) as Pt[]} busy={busy} error={error} onSave={(l) => void save(l)} />
     </SetterShell>
   );

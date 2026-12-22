@@ -286,18 +286,18 @@ export function TargetsScreen() {
   const ropes = useSetterRopes(slug);
   const standing = standingNow({ runByVekt: gym.data?.runByVekt ?? true, failed: due.isError || day.isError, day: day.data, ropes });
   const title = 'Targets';
-  if (gym.isPending || targets.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  if (gym.isPending || targets.isPending) return <SetterShell column="lg:max-w-[980px]" title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell column="lg:max-w-[980px]" title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!targets.data) return <SetterShell gym={shell} title={title}><Note>The targets didn’t load. Reload and try again.</Note></SetterShell>;
+  if (!targets.data) return <SetterShell column="lg:max-w-[980px]" gym={shell} title={title}><Note>The targets didn’t load. Reload and try again.</Note></SetterShell>;
   const t = targets.data;
-  if (!admin) return <SetterShell gym={shell} title={title}><ReadOnlyTargets slug={slug} t={t} standing={standing} /></SetterShell>;
+  if (!admin) return <SetterShell column="lg:max-w-[980px]" gym={shell} title={title}><ReadOnlyTargets slug={slug} t={t} standing={standing} /></SetterShell>;
   const maxGrade = Math.max(0, ...g.colors.map((k) => k.gradeEnd ?? 0));
   const open = editing ? t.walls.find((w) => w.id === editing) : undefined;
   // Each form is keyed on its own saved values: a save resets that form only, and unsaved edits in the others stay.
   return (
-    <SetterShell gym={shell} title={title}>
+    <SetterShell column="lg:max-w-[980px]" gym={shell} title={title}>
       <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
         <DefaultRotation key={t.staleWeeks} slug={slug} saved={t.staleWeeks} />
         <GymTargets key={JSON.stringify(t.gym)} slug={slug} saved={t.gym} maxGrade={maxGrade} standing={standing} />

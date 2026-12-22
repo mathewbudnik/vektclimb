@@ -74,15 +74,15 @@ export function ResetScreen() {
 
   const back = { to: `/setter/${slug}/wall/${wallId}`, label: 'Back to the wall' };
   const title = fill ? 'Fill-in' : 'Reset';
-  if (gym.isPending || wall.isPending) return <SetterShell title={title} back={back}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data || !wall.data) return <SetterShell title={title} back={back}><Note>This wall couldn’t be loaded.</Note></SetterShell>;
+  if (gym.isPending || wall.isPending) return <SetterShell column="lg:max-w-[980px]" title={title} back={back}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data || !wall.data) return <SetterShell column="lg:max-w-[980px]" title={title} back={back}><Note>This wall couldn’t be loaded.</Note></SetterShell>;
   const g = gym.data;
   const w = wall.data;
   const target = w.pending ?? w.current;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. The owner can move it to VEKT in Gym settings.</Note></SetterShell>;
-  if (!fill && w.pending) return <SetterShell gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} already has a planned set ({w.pending.name}). Publish or fill in that one first.</Note></SetterShell>;
-  if (fill && !target) return <SetterShell gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} has no set to fill in. Plan a reset instead.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell column="lg:max-w-[980px]" gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. The owner can move it to VEKT in Gym settings.</Note></SetterShell>;
+  if (!fill && w.pending) return <SetterShell column="lg:max-w-[980px]" gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} already has a planned set ({w.pending.name}). Publish or fill in that one first.</Note></SetterShell>;
+  if (fill && !target) return <SetterShell column="lg:max-w-[980px]" gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} has no set to fill in. Plan a reset instead.</Note></SetterShell>;
 
   const grand = totalOf(counts);
   const distribution = toDistribution(counts);
@@ -121,7 +121,7 @@ export function ResetScreen() {
   };
 
   return (
-    <SetterShell gym={shell} title={`${title}: ${wallLabel(slug, w.name)}`} back={back}>
+    <SetterShell column="lg:max-w-[980px]" gym={shell} title={`${title}: ${wallLabel(slug, w.name)}`} back={back}>
       <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
         {fill ? (
           <p className="text-[15px]">
