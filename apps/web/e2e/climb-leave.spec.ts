@@ -74,3 +74,23 @@ test('leaving a climb with an unsaved edit asks first; Stay keeps it, Leave goes
   await expect(page).toHaveURL(new RegExp(`/setter/sst/wall/${W.id}`));
   expect(errors).toEqual([]);
 });
+
+test('a move through history (the phone’s Back or Forward) asks too, and Stay keeps the page and the edit', async ({ page }) => {
+  await serveSetter(page);
+  // Two in-app entries, climb then wall, and back on the climb: the next history move stays inside the app.
+  await page.goto(`/setter/sst/climb/${CLIMBS[0]!.id}`);
+  await page.getByRole('link', { name: 'Back to the wall' }).click();
+  await expect(page).toHaveURL(new RegExp(`/setter/sst/wall/${W.id}`));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/climb\/cl-0$/);
+  const name = page.getByRole('textbox', { name: 'Name' });
+  if (!(await name.isVisible())) await page.getByRole('button', { name: /^Name/ }).first().click();
+  await name.fill('Crimp line');
+  await page.goForward();
+  const ask = page.locator('[data-confirm][data-ask="leave"]');
+  await expect(ask).toContainText('Leave without saving?');
+  await ask.getByRole('button', { name: 'Stay' }).click();
+  await expect(page.locator('[data-confirm]')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/climb\/cl-0$/);
+  await expect(name).toHaveValue('Crimp line');
+});
