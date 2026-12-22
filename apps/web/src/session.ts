@@ -1,6 +1,6 @@
 // Client side of sign-in: who is signed in, which providers are on, and the auth calls.
 import type { GymSlug, Me, Providers, ReactionKind } from '@vekt/shared';
-import { keepPreviousData, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, notifyManager, useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import { useGym } from './gym/GymContext';
 import { MY_CLIMBS_KEY } from './projects/useClimbState';
 import { PROJECTS_KEY } from './projects/useProjects';
@@ -17,8 +17,29 @@ const NOBODYS = new Set<unknown>(['me', 'gym', 'auth-providers']);
  * (the map's sent marks) lets go of it too.
  */
 function onPlayer(qc: QueryClient, id: string | null): void {
-  if (lastPlayer.has(qc) && lastPlayer.get(qc) !== id) void qc.resetQueries({ predicate: (q) => !NOBODYS.has(q.queryKey[0]) });
+  if (lastPlayer.has(qc) && lastPlayer.get(qc) !== id) {
+    const predicate = (q: Query) => !NOBODYS.has(q.queryKey[0]);
+    if (id === null) resetSignedOut(qc, predicate);
+    else void qc.resetQueries({ predicate });
+  }
   lastPlayer.set(qc, id);
+}
+
+/**
+ * Signed out: the data goes now, with no refetch, since the screens still think someone is signed in and each fetch
+ * would answer 401. Once the signed-out answer has landed and the screens have turned their own queries off, the
+ * ones still on (public: popularity, a climb's page) load again.
+ */
+function resetSignedOut(qc: QueryClient, predicate: (q: Query) => boolean): void {
+  const cache = qc.getQueryCache();
+  const reset = new Set(cache.findAll({ predicate }));
+  notifyManager.batch(() => reset.forEach((q) => q.reset()));
+  const stop = cache.subscribe((e) => {
+    if (e.type !== 'updated' || e.query.queryKey[0] !== ME_KEY[0] || e.action.type !== 'success') return;
+    stop();
+    // Queued behind the observers' notice of it, then a task later, once React has rendered nobody signed in.
+    notifyManager.schedule(() => setTimeout(() => void qc.refetchQueries({ type: 'active', predicate: (q) => reset.has(q) }), 0));
+  });
 }
 
 /** null when signed out; then the last player's tries and projects leave the cache (sign-out, deletion, expiry). */
