@@ -1,0 +1,6 @@
+# Cloudflare static-asset headers (Vite copies this file into dist; it is not served itself).
+# Vite's hashed JS, CSS and fonts sit flat in /assets/: a new build gives them new names, so browsers may keep them for a year.
+# :file stops at "/", so the unhashed files in public/assets/helix-mini and public/assets/sprites keep the default
+# (re-checked on each open). Never put an unhashed file directly in public/assets. index.html stays on the default.
+/assets/:file
+  Cache-Control: public, max-age=31536000, immutable
