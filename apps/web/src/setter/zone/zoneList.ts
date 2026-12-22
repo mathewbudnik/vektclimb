@@ -70,22 +70,21 @@ export const toggleId = (list: string[], id: string): string[] => (list.includes
 
 export type MenuId = 'print' | 'stripColours' | 'stripTags' | 'reset' | 'fill' | 'planned' | 'editSet' | 'delete' | PhoneMenuId;
 /** The rows the phone build adds (owner, 2026-12-16): what the desktop shows as header icons, tabs and buttons. */
-export type PhoneMenuId = 'select' | 'tagMode' | 'refresh' | 'publishFinished' | 'planDay' | 'wallTab' | 'settersTab' | 'tagsTab' | 'gymTab' | 'photoTab';
+export type PhoneMenuId = 'select' | 'tagMode' | 'refresh' | 'planDay' | 'wallTab' | 'settersTab' | 'tagsTab' | 'gymTab' | 'photoTab';
 export type MenuItem = { id: MenuId; label: string };
 
 /** What the phone's ⋮ adds on top of the desktop rows; left out, the menu is the desktop one. */
-export type PhoneMenu = { selecting: boolean; tagging: boolean; canPick: boolean; finished: number | null; planDay: boolean };
+export type PhoneMenu = { selecting: boolean; tagging: boolean; canPick: boolean; planDay: boolean };
 
 /**
  * The ⋮ sheet's rows, in order. Print is always there; everything that changes the wall needs a gym VEKT runs and a set
  * that isn't a past one. The admin's delete row comes after these, behind More. On a phone (`phone`)
- * the header's select, tag and refresh icons, the second publish button, Plan a day and the Gym and Photo tabs come first.
+ * the header's select, tag and refresh icons, Plan a day and the Gym and Photo tabs come first.
  */
 export function menuItems(o: { runByVekt: boolean; kind: SetterSet['status']; shown: Pick<SetterSet, 'status'> | null; pending: { name: string } | null; hasClimbs: boolean; phone?: PhoneMenu; /** An admin's last row: delete the set or plan shown. */ canDelete?: boolean }): MenuItem[] {
   const items: MenuItem[] = [];
   const p = o.phone;
   if (p) {
-    if (p.finished !== null) items.push({ id: 'publishFinished', label: `Publish the ${p.finished} finished` });
     if (p.canPick) items.push({ id: 'select', label: p.selecting ? 'Leave select mode' : 'Select climbs' }, { id: 'tagMode', label: p.tagging ? 'Leave tag mode' : 'Tag climbs' });
     if (p.planDay) items.push({ id: 'planDay', label: 'Plan a day' });
     items.push({ id: 'wallTab', label: 'Wall spread' }, { id: 'gymTab', label: 'Gym spread' }, { id: 'settersTab', label: 'Setters' }, { id: 'tagsTab', label: 'Tags' }, { id: 'photoTab', label: 'Wall photo' }, { id: 'refresh', label: 'Refresh' });
@@ -105,7 +104,7 @@ export function menuItems(o: { runByVekt: boolean; kind: SetterSet['status']; sh
 /** What is behind the ⋮ pop-up's More, in this order. */
 const REST: MenuId[] = ['stripTags', 'editSet', 'planDay', 'print', 'photoTab', 'wallTab', 'gymTab', 'settersTab', 'tagsTab', 'refresh', 'delete'];
 /** What the pop-up shows first, in this order (owner 2026-12-20, "A. Small pop-up"). */
-const MAIN: MenuId[] = ['publishFinished', 'select', 'tagMode', 'fill', 'stripColours', 'planned', 'reset'];
+const MAIN: MenuId[] = ['select', 'tagMode', 'fill', 'stripColours', 'planned', 'reset'];
 /** A menu this short is shown whole. */
 const SHORT = 7;
 

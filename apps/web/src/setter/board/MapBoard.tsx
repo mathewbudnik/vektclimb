@@ -23,7 +23,7 @@ import { toScreen } from '../../map/model';
 import { KEYS, SetterError, call, wallLabel } from '../api';
 import { useGymTags } from '../apiTags';
 import { Corner, CornerStack, PinkPill, WallChip, useCornerTop } from '../Corners';
-import { nClimbs } from '../grades';
+import { notSetLine } from '../wallList';
 import { SettersView } from '../zone/SettersTab';
 import { WallTab } from '../zone/StatsTab';
 import { TagsView } from '../zone/TagsTab';
@@ -390,12 +390,14 @@ export function pinText(s: ReturnType<typeof wallState>, up: boolean): string {
   return s.open > 0 ? `${s.open} open` : '';
 }
 
-/** The Publish pill's wall: the zone open while its set is not up yet, finished or not (publishing all is allowed with Not set climbs). */
-export const publishPillFor = (w: DayWall | undefined): { setId: string; n: number; finished: boolean } | null =>
-  w?.set?.status === 'pending' ? { setId: w.set.id, n: wallState(w, '').total, finished: readyToPublish(w) } : null;
-
-/** The question before publishing a zone not all finished, as the wall page asks it: `up` climbs now on the wall come off the map. */
-export const publishAsk = (name: string, up: number): string => (up ? `Publish ${name}? The ${nClimbs(up)} up now come off the climber map.` : `Publish ${name}?`);
+/**
+ * The Publish pill's wall: the zone open while its set is not up yet, finished or not (publishing all is allowed with Not set
+ * climbs). A set goes up whole (D11): `why` names what is left while a climb has no grade or color, and the pill is grey.
+ */
+export const publishPillFor = (w: DayWall | undefined): { setId: string; n: number; finished: boolean; why: string | null } | null =>
+  w?.set?.status === 'pending'
+    ? { setId: w.set.id, n: wallState(w, '').total, finished: readyToPublish(w), why: notSetLine(w.set.climbs.filter((c) => !c.stripped)) }
+    : null;
 
 /**
  * One press of Publish. Up: `onUp` (back to the gym). Refused for any reason: `onFail` with the refusal (the pill shakes).
@@ -1010,17 +1012,16 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
   const zoneWall = zone ? wallOf(zone) : undefined;
   const pill = publishPillFor(zoneWall);
   /**
-   * Publishes the open zone. All finished: as the finished-wall tile did (allFinished, no question). Not all finished: the
-   * wall page's Publish all, after its question. Up, the board goes back to the gym; refused, the pill shakes and the day
-   * is read again.
+   * Publishes the open zone, whole: the pill is grey until every climb has a grade and a color (D11). All finished: as the
+   * finished-wall tile did (allFinished). Not all finished: the wall page's Publish all. Neither asks first. Up, the board
+   * goes back to the gym; refused, the pill shakes and the day is read again.
    */
   const publish = async () => {
-    if (!pill || !zoneWall || publishing || inFlight > 0) return;
-    if (!pill.finished && !window.confirm(publishAsk(wallLabel(slug, zoneWall.name), zoneWall.live.length))) return;
+    if (!pill || !zoneWall || pill.why || publishing || inFlight > 0) return;
     setPublishing(true);
     pressFeedback('commit');
     await pressPublish(pill.setId, {
-      publish: pill.finished ? publishFinishedWall : (id) => publishWall(id, false),
+      publish: pill.finished ? publishFinishedWall : publishWall,
       onUp: () => {
         setSelected(null);
         // Its neighbours stay open: the crew goes on with them.
@@ -1119,7 +1120,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
       <Corner slot="under">{chip}</Corner>
       {pill && (
         <Corner slot="action">
-          <PinkPill attr={{ 'data-pill': 'publish' }} disabled={publishing || inFlight > 0} shaking={publishShake} onClick={() => void publish()}>
+          <PinkPill attr={{ 'data-pill': 'publish' }} gray={!!pill.why} disabled={publishing || inFlight > 0} shaking={publishShake} onClick={() => void publish()}>
             Publish {pill.n}
           </PinkPill>
         </Corner>
@@ -1161,6 +1162,14 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
           {view === 'wall' && <WallTab slug={slug} wallId={zoneWall.id} climbs={viewClimbs} colors={day.colors} kind={kind} />}
           {view === 'setters' && <SettersView cards={setterCards(viewClimbs, new Map(Object.entries(day.names)), day.colors)} kind={kind} />}
           {view === 'tags' && <TagsView counts={tagCounts(viewClimbs, gymTags)} group={tagGroup} onGroup={setTagGroup} />}
+        </div>
+      )}
+      {pill?.why && view === 'map' && !sel && (
+        // Why the pill is grey, at the foot as the setting day says it (D11).
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-[10px] pb-[max(12px,env(safe-area-inset-bottom))]">
+          <span data-why className="max-w-[calc(100vw-24px)] rounded-[18px] px-4 py-[9px] text-center text-[14px] leading-snug font-medium" style={{ background: '#1C1C20' }}>
+            {pill.why}
+          </span>
         </div>
       )}
       {sel && selShown && (

@@ -5,7 +5,7 @@ import { projector } from '@vekt/geometry';
 import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
 import { NotReadyError } from '../apiPublish';
-import { MapBoard, PILL_MIN_H, chipRoom, chipSize, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishPillFor, publishAsk, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, plasticRows, type Local } from './MapBoard';
+import { MapBoard, PILL_MIN_H, chipRoom, chipSize, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishPillFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, plasticRows, type Local } from './MapBoard';
 import { markPaint } from '../Swatch';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
@@ -439,14 +439,14 @@ describe('publishing from the pink pill', () => {
   const ready = wall([done('a', 0, 0), done('b', 0, 1), done('c', 0, 2)], [{ n: 0, staffId: 'me' }]);
   const unfinished = wall([done('a', 0, 0), done('b', 0, 1), mine('c', 0, 2)], [{ n: 0, staffId: 'me' }]);
   it('offers Publish on a zone not up yet, finished or not (publishing all is still allowed with Not set climbs)', () => {
-    expect(publishPillFor(ready)).toEqual({ setId: 's', n: 3, finished: true });
-    expect(publishPillFor(unfinished)).toEqual({ setId: 's', n: 3, finished: false });
+    expect(publishPillFor(ready)).toEqual({ setId: 's', n: 3, finished: true, why: null });
+    expect(publishPillFor(unfinished)).toEqual({ setId: 's', n: 3, finished: false, why: null });
     expect(publishPillFor({ ...ready, set: { ...ready.set!, status: 'current' } })).toBeNull();
     expect(publishPillFor(undefined)).toBeNull();
   });
-  it('asks first when the zone is not all finished, as the wall page does, naming what comes off the map', () => {
-    expect(publishAsk('Comp Wall 17', 0)).toBe('Publish Comp Wall 17?');
-    expect(publishAsk('Comp Wall 17', 8)).toBe('Publish Comp Wall 17? The 8 climbs up now come off the climber map.');
+  it('is grey with the reason while a climb has no grade or color: whole sets only (D11)', () => {
+    const half = wall([done('a', 0, 0), mine('b', 0, 1, { colorId: null }), mine('c', 0, 2, { grade: null })], [{ n: 0, staffId: 'me' }]);
+    expect(publishPillFor(half)?.why).toBe('2 climbs left to set');
   });
   it('a refused publish fails with its reason and re-reads the day', async () => {
     const refresh = vi.fn(async () => undefined);

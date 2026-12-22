@@ -9,7 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type BulkTag, type SetterClimb, type SetterSet, type SetterWall } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
-import { SetterError, call, day, myStaffId, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
+import { call, day, myStaffId, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
 import { tagName } from './tags';
 import { EntrySheet } from './EntrySheet';
 import { statusEdit, tagNotice } from './entry';
@@ -17,8 +17,7 @@ import { notReadyLine, publishWall } from './apiPublish';
 import { sendOrQueue, useWithWaiting } from './live/offlineQueue';
 import { afterStatus, seedClimbPage } from './zone/afterStatus';
 import { dayOfMs } from './calendar';
-import { shownSetName } from './assignment';
-import { holdersLine, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
+import { notSetLine, notYoursLine, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
 import { Btn, CheckRow, Field, Rows, input, toDay } from './fields';
 import { climbName, gradeLabel, nClimbs } from './grades';
@@ -94,7 +93,7 @@ const PHONE_HIDDEN_TABS = ['gym', 'photo'] as const;
 
 /** The zone page itself. `embedded` is for the Assignment page, which shows one zone per tab inside its own frame: no
  *  shell around it and no set picker (the tab's day already says which set). `planDay` puts Plan a day in ⋮ on a phone.
- *  On a phone (below `lg`) the header is Publish, + and ⋮; select, tag, refresh and the second publish move into ⋮. */
+ *  On a phone (below `lg`) the header is Publish, + and ⋮; select, tag and refresh move into ⋮. */
 export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slug: string; wallId: string; set?: string; embedded?: boolean; planDay?: () => void }) {
   const phone = usePhone();
   const Shell: typeof SetterShell = embedded ? Bare : SetterShell;
@@ -299,29 +298,17 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     const body = stripBy.by === 'colour' ? { setId: shown.id, colorIds: stripBy.picked } : { setId: shown.id, tags: stripBy.picked };
     void act(() => call('POST', '/climbs/strip', body));
   };
-  const publish = (finishedOnly = false) => {
-    if (!w.pending) return;
-    const up = w.current?.climbs.filter((c) => !c.stripped).length ?? 0;
-    const cut = pendingClimbs.length - finished;
-    const planName = shownSetName(w.pending.name, dayOfMs(w.pending.setDate));
-    const ask = finishedOnly
-      ? `Publish the ${finished} finished ${finished === 1 ? 'climb' : 'climbs'}? ${othersRemoved(cut)}`
-      : up
-        ? `Publish ${planName}? The ${nClimbs(up)} up now come off the climber map.`
-        : `Publish ${planName}?`;
-    if (!window.confirm(finishedOnly && up ? `${ask} The ${nClimbs(up)} up now come off the climber map.` : ask)) return;
+  // A set goes up whole (D11): Publish is grey, with the reason beside it, until every climb has a grade and a color.
+  const notSet = notSetLine(pendingClimbs);
+  const publish = () => {
+    if (!w.pending || notSet) return;
     void act(
       async () => {
-        await publishWall(w.pending!.id, finishedOnly);
+        await publishWall(w.pending!.id);
         // On Assignment the setter stays on the day; the wall page drops its ?set= for the set now up.
         if (!embedded) void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: {} });
       },
-      (e) => {
-        if (!(e instanceof SetterError)) return notReadyLine(e);
-        if (e.code === 'nothing_finished') return 'Nothing is finished yet.';
-        if (e.code === 'not_yours') return holdersLine(e.holders);
-        return null;
-      },
+      notReadyLine,
     );
   };
   const reread = async () => {
@@ -342,7 +329,6 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     else if (id === 'select') selecting ? leaveSelect() : (tagMode && leaveTagMode(), setNotice(null), setSelecting(true));
     else if (id === 'tagMode') tagMode ? leaveTagMode() : enterTagMode();
     else if (id === 'refresh') void reread();
-    else if (id === 'publishFinished') publish(true);
     else if (id === 'planDay') planDay?.();
     else if (id === 'wallTab') setTab('wall');
     else if (id === 'settersTab') setTab('setters');
@@ -458,7 +444,8 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
       {phone && publishable && !picking && (
         <BottomAction>
           {/* Pink once every boulder is finished; until then the swipe's own "Mark complete", just above, is the pink one. */}
-          <button type="button" className={`${finished < pendingClimbs.length ? secondary : primary} w-full`} disabled={busy} onClick={() => publish()}>
+          {notSet && <p data-why className="pb-2 text-center text-[15px] text-fg-muted">{notSet}</p>}
+          <button type="button" className={`${finished < pendingClimbs.length || notSet ? secondary : primary} w-full`} disabled={busy || !!notSet} onClick={() => publish()}>
             {publishLabel}
           </button>
         </BottomAction>
@@ -506,15 +493,11 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
           )}
         </div>
         {publishable && (
-          <div className="flex flex-wrap gap-2 px-4 pb-3 max-lg:hidden lg:px-0">
-            <button type="button" className={primary} disabled={busy} onClick={() => publish()}>
+          <div className="flex flex-wrap items-center gap-2 px-4 pb-3 max-lg:hidden lg:px-0">
+            <button type="button" className={notSet ? secondary : primary} disabled={busy || !!notSet} onClick={() => publish()}>
               {publishLabel}
             </button>
-            {finished >= 1 && finished < pendingClimbs.length && (
-              <button type="button" className={secondary} disabled={busy} onClick={() => publish(true)}>
-                Publish the {finished} finished
-              </button>
-            )}
+            {notSet && <p data-why className="text-[15px] text-fg-muted">{notSet}</p>}
           </div>
         )}
         {!g.runByVekt && <Note>Read only: this gym’s climbs still come from Plastic.</Note>}
@@ -671,7 +654,6 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
                 selecting,
                 tagging: tagMode !== null,
                 canPick: editable && !!shown && climbs.length > 0,
-                finished: publishable && finished >= 1 && finished < pendingClimbs.length ? finished : null,
                 planDay: !!planDay,
               }
             : undefined,

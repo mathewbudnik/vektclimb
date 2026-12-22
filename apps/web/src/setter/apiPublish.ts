@@ -22,7 +22,7 @@ async function post(path: string, body: unknown = {}): Promise<unknown> {
 /** The wall screen's publish; a climb with no grade or colour refuses it by name. */
 /** The map board's publish of one wall: refused not_ready, with nothing written, if any boulder on it is no longer finished. */
 export const publishFinishedWall = (setId: string) => post(`/sets/${setId}/publish`, { allFinished: true });
-export const publishWall = (setId: string, finishedOnly: boolean) => post(`/sets/${setId}/publish`, finishedOnly ? { finishedOnly: true } : {});
+export const publishWall = (setId: string) => post(`/sets/${setId}/publish`);
 
 /** "Not published: purple V? has no grade." for a refused publish; null for any other error. */
 export const notReadyLine = (e: unknown): string | null =>
