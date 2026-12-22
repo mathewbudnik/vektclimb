@@ -103,6 +103,17 @@ describe('weeks route', () => {
     expect((await weeks(me.cookie)).weeks.at(-1)?.hardest?.wall).toBe('Comp Wall 15');
   });
 
+  it('a streak older than the twelve weeks shown still counts toward the best streak, and the shown weeks keep their details', async () => {
+    const me = await player('Mat');
+    for (let w = 0; w < 20; w++) send(me.id, NOW - w * 7 * DAY);
+    send(me.id, NOW - 40 * 7 * DAY); // a lone week long before
+    const r = await weeks(me.cookie);
+    expect(r.streak).toBe(20);
+    expect(r.bestStreak).toBe(20);
+    expect(r.weeks).toHaveLength(12);
+    expect(r.weeks.every((w) => w.met && w.sends === 1 && w.hardest?.grade === 4 && w.hardest.wall !== '')).toBe(true);
+  });
+
   it('signed out gets 401 on both', async () => {
     expect((await call()).status).toBe(401);
     expect((await put(undefined, { sessions: 3 })).status).toBe(401);
