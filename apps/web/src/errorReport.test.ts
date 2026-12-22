@@ -63,3 +63,24 @@ describe('reportError (D36)', () => {
     expect(() => reportError(undefined)).not.toThrow();
   });
 });
+
+describe('reportError in the phone app', () => {
+  it('goes to the API base through the native shim, as every other /api call does (fetch is looked up at send time)', async () => {
+    const { installShim } = await import('./native/shim');
+    const shim = installShim({
+      fetch: fetchMock as unknown as typeof fetch,
+      WebSocket: class {} as unknown as typeof WebSocket,
+      base: 'https://vektclimb.com',
+      token: { get: () => null, set: () => {} },
+      origin: 'capacitor://localhost',
+    });
+    const { reportError } = await load();
+    // main.tsx installs the shim after the reports: the report must find the shim's fetch, not the one it saw at load.
+    vi.stubGlobal('fetch', shim.fetch);
+    reportError(new Error('boom'));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://vektclimb.com/api/client-error');
+    expect(init.method).toBe('POST');
+  });
+});
