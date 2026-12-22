@@ -34,7 +34,7 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
       className={`flex min-h-[3.75rem] min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[14px] px-0.5 py-1 lg:min-h-24 lg:px-2 lg:py-2 ${inMonth ? '' : 'opacity-40'}`}
     >
       <span
-        className={`grid size-8 place-items-center rounded-full text-[15px] font-semibold tabular-nums transition-colors ${selected ? 'bg-fg text-[#121214]' : today ? 'text-[color:var(--setter-accent)]' : ''}`}
+        className={`grid size-8 place-items-center rounded-full text-[15px] font-semibold tabular-nums transition-colors ${selected ? 'bg-fg text-bg' : today ? 'text-[color:var(--setter-accent)]' : ''}`}
       >
         {Number(day.slice(8))}
       </span>
@@ -229,7 +229,7 @@ export function CalendarScreen() {
   const shell = { slug: g.slug, name: g.name, role: g.role };
   if (!due.data) return <SetterShell gym={shell} title={title}><Note>The calendar didn’t load. Reload and try again.</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title} back={{ to: `/setter/${slug}`, label: 'Back to the gym' }}>
+    <SetterShell gym={shell} title={title} back={{ to: `/setter/${slug}`, search: { view: 'list' }, label: 'Back to the gym' }}>
       <CalendarBody key={slug} g={g} month={picked ?? monthOf(due.data.today)} todayDay={due.data.today} myId={myStaffId(me.data?.email, g.staff)} />
     </SetterShell>
   );

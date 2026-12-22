@@ -963,7 +963,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
             >
               {face.text}
               {sh.done && (
-                <span data-tick className={`absolute -top-[5px] -right-[5px] grid size-[12px] place-items-center rounded-full bg-[#F2F2F3] text-[#121214] ${pop === k ? 'vekt-pop' : ''}`} style={{ boxShadow: `0 0 0 1px ${SCREEN}` }}>
+                <span data-tick className={`absolute -top-[5px] -right-[5px] grid size-[12px] place-items-center rounded-full bg-fg text-bg ${pop === k ? 'vekt-pop' : ''}`} style={{ boxShadow: `0 0 0 1px ${SCREEN}` }}>
                   <RemixIcon name="check" className="size-[10px]" />
                 </span>
               )}
@@ -982,7 +982,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
               data-wall-id={secKey(l.wallId, l.n)}
               data-section={l.kind}
               aria-hidden="true"
-              className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-medium whitespace-nowrap ${l.kind === 'you' ? 'bg-[#F2F2F3] text-[#121214]' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(l.wallId, l.n)) ? 'vekt-shake' : ''}`}
+              className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-medium whitespace-nowrap ${l.kind === 'you' ? 'bg-fg text-bg' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(l.wallId, l.n)) ? 'vekt-shake' : ''}`}
               style={{ left: l.x, top: l.y, minWidth: 32 }}
             >
               {l.text}
@@ -1149,7 +1149,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
       </div>
       {zoneWall && view !== 'map' && (
         // The wall page's tabs for the open zone, over the dimmed map, clear of the chips and of the stack.
-        <div data-view-panel={view} className="absolute inset-x-0 top-0 bottom-0 z-[15] overflow-y-auto bg-[#121214]/85 pr-[52px] pb-4 pl-0 backdrop-blur-md lg:pr-[80px] lg:pl-8" style={{ paddingTop: top + UNDER_CHIPS }}>
+        <div data-view-panel={view} className="absolute inset-x-0 top-0 bottom-0 z-[15] overflow-y-auto bg-bg/85 pr-[52px] pb-4 pl-0 backdrop-blur-md lg:pr-[80px] lg:pl-8" style={{ paddingTop: top + UNDER_CHIPS }}>
           {view === 'wall' && <WallTab slug={slug} wallId={zoneWall.id} climbs={viewClimbs} colors={day.colors} kind={kind} />}
           {view === 'setters' && <SettersView cards={setterCards(viewClimbs, new Map(Object.entries(day.names)), day.colors)} kind={kind} />}
           {view === 'tags' && <TagsView counts={tagCounts(viewClimbs, gymTags)} group={tagGroup} onGroup={setTagGroup} />}

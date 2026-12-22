@@ -1,4 +1,4 @@
-// MOCK (owner 2026-12-20): the middle card of the belt, opened: what there is to know about the climb, on the same glass.
+// The belt (owner 2026-12-20): the middle card of the belt, opened: what there is to know about the climb, on the same glass.
 import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchClimbPage } from '../../climb/useClimbPage';
@@ -9,7 +9,7 @@ type Props = { id: string; grade: string; hex: string; zone: string; setAt: numb
 export function BeltInfo({ id, grade, hex, zone, setAt, onChange, onClose }: Props) {
   // The press that opened it ends in a click: that one doesn't close it.
   const since = useRef(performance.now());
-  const page = useQuery({ queryKey: ['mock-belt', id], queryFn: () => fetchClimbPage(id), retry: false }).data;
+  const page = useQuery({ queryKey: ['belt-info', id], queryFn: () => fetchClimbPage(id), retry: false }).data;
   const at = page?.setDate ?? setAt;
   const days = at ? Math.max(0, Math.floor((Date.now() - at) / 864e5)) : null;
   const facts: [string, string][] = [

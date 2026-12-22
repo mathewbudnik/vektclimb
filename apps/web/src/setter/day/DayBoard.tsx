@@ -2,7 +2,7 @@
 // change it, or the first and the last coming down to strip them; take a section, set your four, publish; hold a climb and
 // drag it onto another to swap the two. The map says what is marked, down and set; one line at the top says where the day stands, with the way back under it; one bar at the foot has the next step.
 // Nothing stripped is lost until Publish, every step can be undone, and the map is always free to pan, zoom and turn.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { isSpotSet, PER_SECTION, pieceName, type DownClimb, type GymPayload, type GymSlug, type JobEdit, type JobSpot, type NewJob, type ResetWall, type SetClimb, type SetterColor, type SetterFloor, type SetterJob, type SwapSide } from '@vekt/shared';
 import { haptic, haptics, pressFeedback } from '../../design/haptics';
@@ -17,6 +17,7 @@ import { markWidth, type Placed } from '../../map/rowLayout';
 import { resetWords } from '../board/ResetPlan';
 import { liftTarget } from '../board/useLift';
 import { GymFloorMap } from '../GymFloorMap';
+import { BehindContext } from '../frame';
 import { boardRows, hiddenFloor, shown as seenOf, squareness, type BoardRows } from './tagRows';
 import { Brackets, OVER_MAP, PLATE_H, bitsOf, layZones, type Section } from './Brackets';
 import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, nextMarks, partsFor, partsOf, placeAt, placesFor, shortNames, stretchOf, uOf, wallsFor, whyNot, type Marks, type Part, type Place } from './line';
@@ -27,10 +28,18 @@ import { Belt } from './Belt';
 import { BeltInfo } from './BeltInfo';
 import './day.css';
 
-/** MOCK ONLY: ?belt=1 turns the belt on for this browser. */
-const inBrowser = typeof window !== 'undefined';
-if (inBrowser && new URLSearchParams(location.search).get('belt')) localStorage.setItem('vekt.mock.cards', '1');
-const BELT = (inBrowser && !!localStorage.getItem('vekt.mock.cards')) || import.meta.env.VITE_BELT === '1';
+/** In a build without VITE_BELT (development, staging), ?belt=1 turns the belt on for this browser. Blocked storage leaves it off. */
+const switchBelt = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (new URLSearchParams(location.search).get('belt') === '1') localStorage.setItem('vekt.mock.cards', '1');
+    return !!localStorage.getItem('vekt.mock.cards');
+  } catch {
+    return false;
+  }
+};
+/** The card belt: on in the live and app builds (VITE_BELT), which never read the switch. */
+export const BELT = import.meta.env.VITE_BELT === '1' || switchBelt();
 type Pt = [number, number];
 const PINK = '#FF4FA3';
 const TAKEN = '#FF5A4F';
@@ -50,7 +59,7 @@ type Sel = { job: string; i: number };
 type Ask = { job: string; kind: 'back' } | { job: string; kind: 'give'; i: number };
 type Mode = 'grade' | 'color';
 /** Something done, and the one change that takes it back: undo never touches anyone else's work. */
-type Act = { text: string; back: () => void; sel?: Sel | null; mode?: Mode; /** The job this act made: undoing it would take the whole job off. */ made?: string };
+type Act = { text: string; back: () => void; sel?: Sel | null; mode?: Mode; /** The job this act made: undoing it would take the whole job off. */ made?: string; /** What it sent. */ does?: Change[] };
 
 const REFUSED: Record<string, string> = {
   already_down: 'Someone already stripped part of that.',
@@ -68,6 +77,8 @@ const REFUSED: Record<string, string> = {
   not_up: 'One of those isn’t up yet, so they can’t swap.',
   not_yours: 'That section isn’t yours anymore.',
   full: 'That’s as many as one area holds.',
+  not_finished: 'Someone just changed a boulder. Every one needs a grade and a color first.',
+  not_run_by_vekt: 'This gym’s climbs still come from Plastic.',
 };
 
 type Props = {
@@ -97,7 +108,7 @@ type Props = {
 
 export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, desktop, onOpen, onDays, viewOnly = false }: Props) {
   // Silver Street only until it has been tried at the other gyms.
-  const MOCK = BELT && slug === 'sst';
+  const beltOn = BELT && slug === 'sst';
   const reduced = useReducedMotion() ?? false;
   /** One climb marked and no second: it is picked, to change it, and may be where a strip starts. */
   const [marks, setMarks] = useState<Marks>(none);
@@ -128,10 +139,16 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const tapped = useRef<Pt>([0, 0]);
   const touching = useRef(false);
   const root = useRef<HTMLDivElement>(null);
+  const behind = useContext(BehindContext);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const refused = (c: Change, code: string) => {
+    // What was refused never happened: there is nothing to undo.
+    setActs((l) => {
+      const k = l.map((a) => !!a.does?.includes(c)).lastIndexOf(true);
+      return k < 0 ? l : l.filter((_, i) => i !== k);
+    });
     if (code === 'taken' && c.do === 'edit' && c.edit.op === 'claim') {
       navigator.vibrate?.([20, 40, 20]);
       setSel(null);
@@ -140,10 +157,11 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (c.do === 'new' || c.do === 'off') calm();
     setNote(code === 'taken' ? 'Someone else has that section now.' : (REFUSED[code] ?? 'That didn’t go through. Try again.'));
   };
-  const { data, waiting, failed, change, offline } = useJobs(slug, refused);
+  // Plastic runs the gym: any job left open is only in the way, as every change to it is refused. None is shown or polled.
+  const { data, waiting, failed, change, offline } = useJobs(slug, refused, !viewOnly);
   const gym = useMemo(() => waiting.reduce(applyToGym, gymRead), [waiting, gymRead]);
   const me = data?.me ?? '';
-  const jobs = useMemo(() => data?.jobs ?? [], [data]);
+  const jobs = useMemo(() => (viewOnly ? [] : (data?.jobs ?? [])), [data, viewOnly]);
   const short = useMemo(() => shortNames(data?.names ?? {}), [data?.names]);
   const hexOf = useMemo(() => new Map(colors.map((c) => [c.id, c.hex])), [colors]);
 
@@ -221,7 +239,9 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   }, [note]);
 
   // The words sit straight on the map: whatever slides under them, or under a corner button, fades out (day.css).
+  // Behind the Settings sheet nothing moves, so nothing is looked at.
   useEffect(() => {
+    if (behind) return;
     const look = () => {
       if (!root.current) return;
       const words = [...root.current.querySelectorAll(OVER_MAP)].map((e) => e.getBoundingClientRect());
@@ -233,12 +253,12 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     };
     const t = setInterval(look, 120);
     return () => clearInterval(t);
-  }, []);
+  }, [behind]);
 
   // ----- doing and undoing -----
   const act = (text: string, does: Change[], back: () => void, undoSel?: Sel | null, was?: Mode, made?: string) => {
     if (does.length) change(...does);
-    setActs((l) => [...l.slice(-9), { text, back, sel: undoSel, mode: was, made }]);
+    setActs((l) => [...l.slice(-9), { text, back, sel: undoSel, mode: was, made, does }]);
   };
   /** Everyone else with a section of it, or a boulder to their name. */
   const others = (j: SetterJob) => [...new Set(j.who.filter((w): w is string => !!w && w !== me))];
@@ -455,7 +475,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       const [jid, i] = parse(id);
       const j = jobs.find((x) => x.id === jid);
       if (!j) return;
-      if (MOCK && j.state === 'up' && isSpotSet(j.spots[i]!) && !marks.a) return toBelt(id);
+      if (beltOn && j.state === 'up' && isSpotSet(j.spots[i]!) && !marks.a) return toBelt(id);
       const who = heldBy(j, i);
       if (!who && j.state === 'open') return claim(j, i);
       // Anyone's boulder: changing it for them leaves their section theirs.
@@ -465,7 +485,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     }
     const c = line.byId.get(id);
     if (!c) return;
-    if (MOCK && !marks.a && (!job || job.state === 'up')) return toBelt(id);
+    if (beltOn && !marks.a && (!job || job.state === 'up')) return toBelt(id);
     const was = marks;
     calm();
     setCur(null);
@@ -747,14 +767,14 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     },
   };
 
-  // MOCK: every climb of the feature, left to right for someone facing it; round an island it has no end.
+  // The belt: every climb of the feature, left to right for someone facing it; round an island it has no end.
   // Everything climbers have up, today's boulders with the rest, in the line's order.
   const cardOf = useMemo(() => {
     const today = jobs.filter((j) => j.state === 'up').flatMap((j) => placesFor(line, j).flatMap((p, i) => { const s = j.spots[i]!; return isSpotSet(s) ? [{ id: sid(j, i), live: j.live[s.id] ?? null, wallId: p.wallId, u: p.u, grade: `V${s.grade}`, hex: hexOf.get(s.colorId!) ?? '#888888' }] : []; }));
     const old = line.all.filter((c) => !gone.has(c.id)).map((c) => ({ id: c.id, live: c.id as string | null, wallId: c.wallId, u: uOf(line, c.wallId, c.index), grade: c.grade, hex: c.hex }));
     return new Map(line.walls.flatMap((w) => [...old, ...today].filter((c) => c.wallId === w.id).sort((a, b) => a.u - b.u)).map((c) => [c.id, c]));
   }, [line, jobs, gone, hexOf]);
-  const cardAt = MOCK && !far && !job && !adding && card && cardOf.has(card) ? card : null;
+  const cardAt = beltOn && !far && !job && !adding && card && cardOf.has(card) ? card : null;
   const cardRegion = cardAt ? regionOf.get(cardOf.get(cardAt)!.wallId) : undefined;
   const belt = useMemo(() => {
     if (!cardRegion) return null;
@@ -925,8 +945,8 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (job.state === 'open' && !sel && !ask && !takenBy) hint = job.kind === 'fill' ? 'Tap bare wall to add more' : job.who.includes(null) ? 'Tap an open section to take it' : null;
     if (cutOff) hint = 'It went up before you finished. Take it back to keep setting.';
   } else {
-    status = MOCK && wall ? nameOf(cardAt ? cardOf.get(cardAt)!.wallId : wall) : 'Tap a climb to change or strip';
-    if (MOCK && wall) {
+    status = beltOn && wall ? nameOf(cardAt ? cardOf.get(cardAt)!.wallId : wall) : 'Tap a climb to change or strip';
+    if (beltOn && wall) {
       const on = cardAt ? cardOf.get(cardAt)!.wallId : wall;
       const l = [...cardOf.values()].filter((c) => c.wallId === on);
       const k = l.findIndex((c) => c.id === cardAt);
@@ -952,7 +972,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const publishing = (j: SetterJob) => {
     const ready = doneOf(j) === j.spots.length;
     const why = ready ? null : whyNot(j, me, short);
-    const button = main(`Publish ${boulders(j.spots.length)}`, () => (why ? setNote(why) : publish(j)), ready || lateHere);
+    const button = main(`Publish ${boulders(j.spots.length)}`, () => (why ? setNote(why) : publish(j)), ready);
     return why ? (
       <div className="flex flex-col items-center gap-2">
         <span data-why className="max-w-[calc(100vw-24px)] rounded-[18px] px-4 py-[9px] text-center text-[14px] leading-snug font-medium" style={{ background: '#1C1C20' }}>{why}</span>
@@ -971,7 +991,8 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       <div aria-hidden className="w-2 shrink-0" />
     </div>
   );
-  const colorW = desktop ? 52 : Math.min(44, Math.floor(352 / Math.max(1, colors.length)));
+  // On a phone the row fits the screen less 8 px a side and the bar's 22 px of ends; a screen wider than 390 px sizes as 390 does.
+  const colorW = desktop ? 52 : Math.min(44, Math.floor((Math.min(innerWidth, 390) - 38) / Math.max(1, colors.length)));
   const dotW = Math.min(33, colorW - 10);
   const dot = (hex: string) => <span data-keep className="block rounded-full" style={{ width: dotW, height: dotW, background: holdLook(hex).background, boxShadow: `inset 0 0 0 1px ${holdLook(hex).edge}` }} />;
   const colorRow = <LensRow kind="colors" barClass="vekt-glass g6-nav" height={ROW_H} pad={11} itemW={colorW} selected={lit?.colorId ?? null} items={colors.map((c) => ({ key: c.id, label: c.name, face: dot(c.hex) }))} onPick={(id) => put({ colorId: id })} />;
@@ -1143,7 +1164,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
           <RemixIcon name="calendar" className="size-[20px]" />
         </button>
       )}
-      <motion.div initial={false} animate={{ top }} transition={{ duration: reduced ? 0 : 0.25 }} className="pointer-events-none absolute left-4 z-20 mt-[env(safe-area-inset-top)] flex flex-col items-start" style={{ textShadow: HALO, maxWidth: `calc(100% - ${acts.length || desktop ? 140 : 86}px)` }}>
+      <motion.div initial={false} animate={{ y: top - 14 }} transition={{ duration: reduced ? 0 : 0.25 }} className="pointer-events-none absolute left-4 z-20 mt-[env(safe-area-inset-top)] flex flex-col items-start" style={{ top: 14, textShadow: HALO, maxWidth: `calc(100% - ${acts.length || desktop ? 140 : 86}px)` }}>
         <div data-day-line className="text-[17px] leading-tight font-semibold tabular-nums">{status}</div>
         {said && <div data-note role="status" className="mt-1 text-[14px]" style={{ color: note || offline || lateHere || cutOff ? INK : '#A9A8B0' }}>{said}</div>}
         {link && (

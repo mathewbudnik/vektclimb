@@ -65,7 +65,7 @@ export function GlassWhen({ value, onChange, min, max }: { value: LogWhen; onCha
         {/* The native date input lies over the whole row, transparent, so the row taps it (as LogWhenPicker's chip). */}
         <label data-row="when-pick" className="vekt-glass-row relative flex h-[50px] cursor-pointer items-center gap-3 px-4">
           <span className="flex-1 text-[16px]">{picked ? whenLabel(value) : 'Another day'}</span>
-          <span className={`grid size-[22px] place-items-center rounded-full ${picked ? 'bg-fg text-[#121214]' : 'border border-white/25'}`}>{picked && <RemixIcon name="check" className="size-4" />}</span>
+          <span className={`grid size-[22px] place-items-center rounded-full ${picked ? 'bg-fg text-bg' : 'border border-white/25'}`}>{picked && <RemixIcon name="check" className="size-4" />}</span>
           <input
             type="date"
             data-log-when="pick"

@@ -1,11 +1,12 @@
 // The setting day's work, shared by every phone on the crew. A change shows at once and is sent in order behind it; the
 // answer replaces what is shown. With no connection it waits and is sent again (each change is safe to send twice, see
 // packages/shared/src/setterJobs.ts). Others' changes arrive every 3 seconds.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { editJob, JobsReadSchema, sectionsIn, swapDocs, swapStands, type DownClimb, type GymPayload, type JobEdit, type JobsRead, type NewJob, type SetClimb, type SetterJob, type Swap } from '@vekt/shared';
 import { KEYS, SetterError, call } from '../api';
 import { isNoConnection } from '../live/offlineQueue';
+import { BehindContext } from '../frame';
 
 export type Change =
   | { do: 'new'; job: string; body: NewJob; climbs: DownClimb[] }
@@ -86,6 +87,15 @@ async function readJobs(qc: QueryClient, slug: string): Promise<JobsRead> {
 }
 
 const RETRY_MS = 2500;
+/** A change that didn't go: send it again after `wait` ms, stop until the setter signs in again, or drop it. `tries`: the server's answers to it so far. */
+export function afterFail(e: unknown, tries: number): { wait: number } | 'signin' | 'drop' {
+  if (isNoConnection(e)) return { wait: RETRY_MS };
+  if (!(e instanceof SetterError)) return 'drop';
+  if (e.status === 401) return 'signin';
+  // A busy or stumbling server: no limit, so a deploy or a database blip loses nothing; the wait doubles up to 30 s.
+  if (e.status === 429 || e.status >= 500) return { wait: Math.min(RETRY_MS * 2 ** Math.max(0, tries - 1), 30_000) };
+  return 'drop';
+}
 /** What has not been sent yet, kept on the phone so a reload with no signal loses nothing. A day-old leftover is dropped. */
 const keptKey = (slug: string) => `vekt:setting-day:${slug}`;
 const keep = (slug: string, me: string | undefined, list: Change[]) => {
@@ -105,7 +115,8 @@ const kept = (slug: string, me: string): Change[] => {
   }
 };
 
-export function useJobs(slug: string, onRefused: (c: Change, code: string, holder: string | undefined) => void) {
+/** `poll`: off, the jobs are read once and not every 3 seconds. */
+export function useJobs(slug: string, onRefused: (c: Change, code: string, holder: string | undefined) => void, poll = true) {
   const qc = useQueryClient();
   const key = KEYS.jobs(slug);
   const [waiting, setWaiting] = useState<Change[]>([]);
@@ -115,7 +126,8 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
   const me = useRef<string | undefined>(undefined);
   const refused = useRef(onRefused);
   refused.current = onRefused;
-  const query = useQuery({ queryKey: key, queryFn: () => readJobs(qc, slug), retry: false, refetchInterval: waiting.length ? false : 3000, refetchIntervalInBackground: false });
+  const behind = useContext(BehindContext);
+  const query = useQuery({ queryKey: key, queryFn: () => readJobs(qc, slug), retry: false, refetchInterval: waiting.length || behind || !poll ? false : 3000, refetchIntervalInBackground: false });
 
   const drop = (f: (c: Change) => boolean) => {
     queue.current = queue.current.filter((c) => !f(c));
@@ -133,7 +145,19 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
       const c = queue.current[0]!;
       try {
         await qc.cancelQueries({ queryKey: key }); // a read already out would put the old state back
-        const fresh = JobsReadSchema.parse(await send(slug, c));
+        const answer = JobsReadSchema.safeParse(await send(slug, c));
+        if (!answer.success) {
+          // The server took it, but its answer can't be read (an app older or newer than the server): it went, so it is not
+          // reported as refused, and the jobs are read again.
+          console.error(answer.error);
+          drop((x) => x === c);
+          await qc.refetchQueries({ queryKey: key }).catch(() => {});
+          if (c.do === 'climb' || c.do === 'swap') readGym();
+          setOffline(false);
+          tries = 0;
+          continue;
+        }
+        const fresh = answer.data;
         await qc.cancelQueries({ queryKey: key });
         qc.setQueryData(key, fresh);
         const onMap = c.do === 'climb' || (c.do === 'swap' && !!(c.live.a ?? c.live.b));
@@ -147,10 +171,17 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
         setOffline(false);
         tries = 0;
       } catch (e) {
-        // No signal, or the server stumbled: the change stays first in line and goes again.
-        if (isNoConnection(e) || (e instanceof SetterError && e.status >= 500 && ++tries < 4)) {
+        if (e instanceof SetterError) tries += 1;
+        const next = afterFail(e, tries);
+        // The sign-in ran out: the changes stay on the phone (sent again once signed back in), and reading who is signed in sends the shell to sign-in.
+        if (next === 'signin') {
+          void qc.invalidateQueries({ queryKey: KEYS.me });
+          break;
+        }
+        // No signal, or the server stumbled or asked to slow down: the change stays first in line and goes again.
+        if (next !== 'drop') {
           if (isNoConnection(e)) setOffline(true);
-          await new Promise((r) => setTimeout(r, RETRY_MS));
+          await new Promise((r) => setTimeout(r, next.wait));
           continue;
         }
         tries = 0;

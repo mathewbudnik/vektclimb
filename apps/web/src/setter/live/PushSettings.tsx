@@ -33,17 +33,58 @@ async function turnOnWeb(key: string): Promise<SetterPushSettings | null> {
   return saveSubscription(endpoint, { p256dh: keys.p256dh, auth: keys.auth });
 }
 
+/** The APNs token setter push was turned on with on this phone, so turning it off can name it. Its own key: climber push keeps its own. */
+const TOKEN_KEY = 'vekt.setterPushToken';
+const savedToken = (): string | null => {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+};
+const saveToken = (token: string | null) => {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // storage blocked: turning off registers again to learn the token
+  }
+};
+
+/** Registers with APNs and resolves this phone's token; both listeners are removed after. */
+async function registerToken(): Promise<string> {
+  const { PushNotifications: push } = await import('@capacitor/push-notifications');
+  const handles: { remove(): Promise<void> }[] = [];
+  try {
+    return await new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('apns registration timed out')), 10_000);
+      const done = (fn: () => void) => (clearTimeout(timer), fn());
+      void (async () => {
+        handles.push(await push.addListener('registration', (t) => done(() => resolve(t.value))));
+        handles.push(await push.addListener('registrationError', (e) => done(() => reject(new Error(e.error)))));
+        await push.register();
+      })().catch((err) => done(() => reject(err)));
+    });
+  } finally {
+    for (const h of handles) void h.remove().catch(() => {});
+  }
+}
+
 /** In the iOS app: asks iOS, registers with APNs and saves the token for this setter. */
-async function turnOnNative(): Promise<SetterPushSettings | null> {
+export async function turnOnNative(): Promise<SetterPushSettings | null> {
   const { PushNotifications: push } = await import('@capacitor/push-notifications');
   if ((await push.requestPermissions()).receive !== 'granted') return null;
-  const token = await new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('apns registration timed out')), 10_000);
-    void push.addListener('registration', (t) => (clearTimeout(timer), resolve(t.value)));
-    void push.addListener('registrationError', (e) => (clearTimeout(timer), reject(new Error(e.error))));
-    void push.register();
-  });
-  return saveNativeToken(token);
+  const token = await registerToken();
+  const next = await saveNativeToken(token);
+  saveToken(token);
+  return next;
+}
+
+/** In the iOS app: takes this phone's token off this setter's list. The APNs registration stays, for climber push. */
+export async function turnOffNative(): Promise<SetterPushSettings> {
+  const next = await dropSubscription({ token: savedToken() ?? (await registerToken()) });
+  saveToken(null);
+  return next;
 }
 
 /** What the sheet says about this device, from what the browser allows and whether this setter's list has it. */
@@ -93,7 +134,7 @@ export function PushSettings({ onClose }: { onClose: () => void }) {
     });
   const turnOff = () =>
     act(async () => {
-      put(await dropSubscription(here && here !== 'native' ? { endpoint: here } : {}));
+      put(state === 'native' ? await turnOffNative() : await dropSubscription(here ? { endpoint: here } : {}));
       setHere(null);
     });
   const toggle = (kind: NoticeKind) =>

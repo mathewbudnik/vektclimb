@@ -6,7 +6,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { SetterClimb } from '@vekt/shared';
-import { SetterError, call } from '../api';
+import { SetterError, call, useSetterMe } from '../api';
 
 export type QueuedSave = {
   id: string;
@@ -23,8 +23,10 @@ export type QueuedSave = {
   state: 'waiting' | 'failed';
   /** A failed save's answer from the server: 409 someone changed the climb, 403 it isn't theirs. */
   status?: number;
+  /** The email of the setter who made it: only their sign-in sends it or shows it. None on a save kept before this was. */
+  owner?: string;
 };
-export type NewSave = Omit<QueuedSave, 'id' | 'at' | 'state' | 'status'>;
+export type NewSave = Omit<QueuedSave, 'id' | 'at' | 'state' | 'status' | 'owner'>;
 
 export type Store = { all(): Promise<QueuedSave[]>; put(item: QueuedSave): Promise<void>; delete(id: string): Promise<void> };
 
@@ -63,12 +65,22 @@ function idbStore(): Store {
 
 let store: Store = typeof indexedDB === 'undefined' ? memoryStore() : idbStore();
 let items: QueuedSave[] = [];
+/** Who is signed in on this phone. */
+let owner: string | null = null;
+/** A save with no owner, kept before saves had one, goes with whoever is signed in, as it did then. */
+const mine = (x: QueuedSave) => x.owner === undefined || x.owner === owner;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const reload = async () => {
-  items = (await store.all()).sort((a, b) => a.at - b.at);
+  items = (await store.all()).filter(mine).sort((a, b) => a.at - b.at);
   emit();
 };
+
+/** Who is signed in (null: nobody): only their saves are shown and sent. */
+export function setOwner(email: string | null): Promise<void> {
+  owner = email;
+  return reload();
+}
 
 /** Tests swap the store. */
 export function setStore(next: Store): Promise<void> {
@@ -88,7 +100,7 @@ export async function sendOrQueue<T>(save: NewSave): Promise<{ queued: true } | 
       if (!isNoConnection(e)) throw e;
     }
   }
-  await store.put({ ...save, id: crypto.randomUUID(), at: Date.now(), state: 'waiting' });
+  await store.put({ ...save, ...(owner ? { owner } : {}), id: crypto.randomUUID(), at: Date.now(), state: 'waiting' });
   await reload();
   return { queued: true };
 }
@@ -111,12 +123,24 @@ export function replay(): Promise<number> {
       const versions = new Map<string, number>();
       // climbs with a save that has to wait: their later saves wait behind it
       const held = new Set<string>();
-      for (const item of (await store.all()).filter((x) => x.state === 'waiting').sort((a, b) => a.at - b.at)) {
+      const list = (await store.all()).filter((x) => x.state === 'waiting' && mine(x)).sort((a, b) => a.at - b.at);
+      // Kept on the phone too, so a replay that stops before a later save on the climb still sends it with this version.
+      const carry = async (at: number, climbId: string, version: number) => {
+        versions.set(climbId, version);
+        for (const x of list.slice(at + 1)) if (x.climbId === climbId && 'version' in x.body) await store.put({ ...x, body: { ...x.body, version } });
+      };
+      for (const [at, item] of list.entries()) {
         if (held.has(item.climbId)) continue;
         const body = versions.has(item.climbId) && 'version' in item.body ? { ...item.body, version: versions.get(item.climbId) } : item.body;
         try {
-          const res = await call<{ version?: number }>(item.method, item.path, body);
-          if (typeof res?.version === 'number') versions.set(item.climbId, res.version);
+          const res = await call<{ version?: number; skipped?: { id: string; reason: string }[] }>(item.method, item.path, body);
+          // A tag tap the server passed over (someone changed the climb, it isn't theirs, it's gone) didn't go.
+          const skip = res?.skipped?.find((x) => x.id === item.climbId);
+          if (skip) {
+            await store.put({ ...item, state: 'failed', status: skip.reason === 'stale' ? 409 : skip.reason === 'not_yours' ? 403 : 404 });
+            continue;
+          }
+          if (typeof res?.version === 'number') await carry(at, item.climbId, res.version);
           await store.delete(item.id);
           sent += 1;
         } catch (e) {
@@ -130,7 +154,7 @@ export function replay(): Promise<number> {
           if (e instanceof SetterError && e.status === 409 && item.method === 'PUT') {
             const now = await call<Record<string, unknown>>('GET', `/climbs/${item.climbId}`).catch(() => null);
             if (now && Object.entries(fieldsOf(item.body)).every(([k, v]) => same(now[k], v))) {
-              if (typeof now.version === 'number') versions.set(item.climbId, now.version);
+              if (typeof now.version === 'number') await carry(at, item.climbId, now.version);
               await store.delete(item.id);
               sent += 1;
               continue;
@@ -175,15 +199,16 @@ const sendAndRefresh = async (qc: ReturnType<typeof useQueryClient>) => {
 /** The queue as the shell shows it; sends what waits when the connection comes back (and every 15 s while something waits). */
 export function useOfflineQueue() {
   const qc = useQueryClient();
+  const email = useSetterMe().data?.email ?? null;
   const list = useSyncExternalStore(subscribe, snapshot, snapshot);
   const waiting = list.filter((x) => x.state === 'waiting');
   const failed = list.filter((x) => x.state === 'failed');
   useEffect(() => {
     const go = () => void sendAndRefresh(qc);
-    void reload().then(go);
+    void setOwner(email).then(go);
     window.addEventListener('online', go);
     return () => window.removeEventListener('online', go);
-  }, [qc]);
+  }, [qc, email]);
   useEffect(() => {
     if (!waiting.length) return;
     const t = setInterval(() => navigator.onLine && void sendAndRefresh(qc), 15_000);

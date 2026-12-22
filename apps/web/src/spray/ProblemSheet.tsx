@@ -106,7 +106,7 @@ type Props = {
   p: SprayProblem | null;
   card: SprayProblemCard | null;
   offline: boolean;
-  go: (href: string) => void;
+  go: (href: string, opts?: { replace?: boolean }) => void;
   /** Close: leaves the problem, as back does. */
   onClose: () => void;
   detent: Detent;
@@ -318,7 +318,7 @@ function Loaded({ p, top, nav, still, push, pop, pageKey, offline, go, onClose, 
 
   // ----- body -----
   let body: ReactNode;
-  if (top) body = <Page sub={top} p={p} social={social} pending={pending} done={done} setDone={setDone} listData={listData} offline={offline} busy={busy} error={error} go={go} pop={pop} onDelete={() => void run(async () => { await actions.remove(p.id); go(wallHref); })} />;
+  if (top) body = <Page sub={top} p={p} social={social} pending={pending} done={done} setDone={setDone} listData={listData} offline={offline} busy={busy} error={error} go={go} pop={pop} onDelete={() => void run(async () => { await actions.remove(p.id); go(wallHref, { replace: true }); })} />;
   else {
     const logLabel = flashed ? 'Flashed' : sent ? 'Sent' : 'Log a send';
     const crowd = social && social.crowd.grade !== null ? gradeLabelOf(social.crowd.grade, 'boulder') : null;

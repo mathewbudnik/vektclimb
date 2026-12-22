@@ -25,6 +25,7 @@ import { HeadContext, SettingsContext } from './frame';
 import { useNoticeWatch } from './live/Bell';
 import { preloadSetterScreens } from './routes';
 import { OfflineBar } from './live/OfflineBar';
+import { safeNext } from './next';
 import '../design/glass.css';
 import '../design/sheet.css';
 import './setter.css';
@@ -262,6 +263,7 @@ export function SetterShell({ gym: given, title, back: ownBack, close, action, b
   const [foot, setFoot] = useState<HTMLDivElement | null>(null);
   const [headEnd, setHeadEnd] = useState<HTMLDivElement | null>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const href = useRouterState({ select: (s) => s.location.href });
   const gym = useKnownGym(given, pathname);
   const sections = useSections(gym);
   const unread = useNoticeWatch(gym?.slug);
@@ -281,7 +283,8 @@ export function SetterShell({ gym: given, title, back: ownBack, close, action, b
     return { under: at('under'), action: at('action'), side: at('side') };
   }, []);
   // Signed out (or the session ran out) anywhere past the sign-in screen: back to sign-in.
-  if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" replace />;
+  // The page asked for goes along, so sign-in comes back to it.
+  if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" search={safeNext(href) ? { next: href } : {}} replace />;
   // A Settings page on a phone: its title, Back and button go in the sheet's head, and its content is the sheet's.
   if (settings?.sheet)
     return (

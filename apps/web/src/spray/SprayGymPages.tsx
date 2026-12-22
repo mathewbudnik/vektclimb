@@ -4,7 +4,7 @@ import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { browseKey, gradeLabelOf, gymInfo, isGymSlug, type SprayLeaderboard, type SprayLeaderboardPeriod, type SprayWallListItem } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
-import { SprayFrame, sprayTextButton, useSprayGlass } from './glass';
+import { GLASS_TAP, SprayFrame, sprayTextButton, useSprayGlass } from './glass';
 import { Segmented } from '../design/Segmented';
 import { AvatarChip, SheetRows } from '../design/sheetKit';
 import { GlassClimbRow } from './ProblemBrowser';
@@ -41,7 +41,7 @@ function SignIn({ go, finish }: { go: (href: string) => void; finish: boolean })
   return (
     <Quiet>
       <p className="text-[17px] leading-[1.4]">Sign in to see this page.</p>
-      <ListLink href="/onboarding" go={go} className="vekt-cta text-[15px]">{finish ? 'Finish profile' : 'Sign in'}</ListLink>
+      <ListLink href="/onboarding" go={go} className={sprayTextButton('vekt-cta text-[15px]')}>{finish ? 'Finish profile' : 'Sign in'}</ListLink>
     </Quiet>
   );
 }
@@ -148,7 +148,7 @@ function WallClimbs({ wall, show, go }: { wall: SprayWallListItem; show: GymShow
             disabled={q.isFetchingNextPage}
             // The list changed under the cursor: start again from page 1.
             onClick={() => void (refused ? qc.resetQueries({ queryKey: sprayBrowseKey(photoId, key) }) : q.fetchNextPage())}
-            className={`${pill} ${FOCUS_RING}`}
+            className={`${glass ? GLASS_TAP : pill} ${FOCUS_RING}`}
           >
             {refused ? copy.tryAgain : copy.showMore}
           </button>

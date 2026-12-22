@@ -24,9 +24,12 @@ export type ClimbCardData = {
 
 type Props = {
   climb: ClimbCardData;
-  onOpen: () => void;
-  onStatus: () => void;
-  onMenu: (at: HTMLElement) => void;
+  /** Without it (a look-only card) the date, grade and wall are only shown. */
+  onOpen?: () => void;
+  /** Without it the status is only shown, not a button. */
+  onStatus?: () => void;
+  /** Without it there is no ⋮. */
+  onMenu?: (at: HTMLElement) => void;
   /** Tapping the setter's avatar; without it the avatar is only shown. */
   onSetter?: () => void;
   /** Select mode: a checkbox before the card. */
@@ -87,6 +90,20 @@ export function SetterAvatar({ setterName, onSetter, label }: { setterName: stri
 
 export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectable = false, selected = false, onSelect, selectLabel }: Props) {
   const name = `${climb.grade} on ${climb.wallName}`;
+  const face = (
+    <>
+      <span className="text-[13px] tabular-nums text-fg-muted">{climb.setAt == null ? 'Not up yet' : shortDate(climb.setAt)}</span>
+      <span className="text-[22px] leading-tight font-[800] tabular-nums">{climb.grade}</span>
+      <span className="mt-1 truncate text-[15px] text-fg-muted">{climb.wallName}</span>
+    </>
+  );
+  const status = (
+    <>
+      {/* Plastic's status button leads with a square in the accent colour. */}
+      <span aria-hidden="true" className="size-3.5 rounded-[3px] bg-[var(--setter-accent)]" />
+      {climb.statusLabel}
+    </>
+  );
   return (
     <article aria-label={name} data-climb-card={climb.id} className={`relative flex gap-3 rounded-[16px] bg-white/[0.06] p-3 pl-2.5 ${selected ? 'ring-2 ring-[color:var(--setter-accent)]' : ''}`}>
       {selectable && (
@@ -100,14 +117,18 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectabl
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start gap-2">
           {/* The card's tap area: date, grade and wall. The buttons sit beside it, not inside it. */}
-          <button type="button" onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 flex-col items-start text-left">
-            <span className="text-[13px] tabular-nums text-fg-muted">{climb.setAt == null ? 'Not up yet' : shortDate(climb.setAt)}</span>
-            <span className="text-[22px] leading-tight font-[800] tabular-nums">{climb.grade}</span>
-            <span className="mt-1 truncate text-[15px] text-fg-muted">{climb.wallName}</span>
-          </button>
-          <button type="button" aria-haspopup="menu" onClick={(e) => onMenu(e.currentTarget)} aria-label={`More for ${name}`} className="-mt-1 -mr-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg-muted active:bg-white/[0.08]">
-            <RemixIcon name="moreVertical" className="size-5" />
-          </button>
+          {onOpen ? (
+            <button type="button" onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 flex-col items-start text-left">
+              {face}
+            </button>
+          ) : (
+            <div className="flex min-h-11 min-w-0 flex-1 flex-col items-start text-left">{face}</div>
+          )}
+          {onMenu && (
+            <button type="button" aria-haspopup="menu" onClick={(e) => onMenu(e.currentTarget)} aria-label={`More for ${name}`} className="-mt-1 -mr-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg-muted active:bg-white/[0.08]">
+              <RemixIcon name="moreVertical" className="size-5" />
+            </button>
+          )}
         </div>
         <div className="mt-1 flex justify-end gap-2.5">
           <Mark name="tag" on={climb.hasTags} label={climb.hasTags ? 'Has tags' : 'No tags'} />
@@ -116,16 +137,18 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectabl
         </div>
         <div className="mt-2 flex items-center gap-3">
           <SetterAvatar setterName={climb.setterName} onSetter={onSetter} label={`Change setter for ${name}`} />
-          <button
-            type="button"
-            onClick={onStatus}
-            aria-label={`Status: ${climb.statusLabel}`}
-            className="vekt-glass vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold"
-          >
-            {/* Plastic's status button leads with a square in the accent colour. */}
-            <span aria-hidden="true" className="size-3.5 rounded-[3px] bg-[var(--setter-accent)]" />
-            {climb.statusLabel}
-          </button>
+          {onStatus ? (
+            <button
+              type="button"
+              onClick={onStatus}
+              aria-label={`Status: ${climb.statusLabel}`}
+              className="vekt-glass vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold"
+            >
+              {status}
+            </button>
+          ) : (
+            <span className="ml-auto inline-flex min-h-11 items-center gap-2 px-4 text-[15px] font-semibold">{status}</span>
+          )}
         </div>
       </div>
     </article>

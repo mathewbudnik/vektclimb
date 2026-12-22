@@ -293,7 +293,7 @@ function SetterRow({ p, go }: { p: SprayProblem; go: (href: string) => void }) {
 }
 
 /** The page keys it by problem, so Next and Previous start fresh. */
-function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayProblem; go: (href: string) => void; steps: Steps | null; offline: boolean; menu: boolean; onCloseMenu: () => void; glass?: { dim: boolean; setDim: (on: boolean) => void } }) {
+function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayProblem; go: Go; steps: Steps | null; offline: boolean; menu: boolean; onCloseMenu: () => void; glass?: { dim: boolean; setDim: (on: boolean) => void } }) {
   const published = p.status === 'published';
   const open = published && !p.hidden;
   const actions = useProblemActions();
@@ -396,7 +396,7 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayP
         onHide={(hidden) => void run(() => actions.hide(p.id, hidden))}
         onDelete={() => void run(async () => {
           await actions.remove(p.id);
-          go(wallHref);
+          go(wallHref, { replace: true });
         })}
       />
   );

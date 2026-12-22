@@ -370,7 +370,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
         </details>
       )}
 
-      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-3 bg-[#121214]/90 px-4 py-3 backdrop-blur-xl lg:px-8">
+      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-3 bg-bg/90 px-4 py-3 backdrop-blur-xl lg:px-8">
         {removedNames.length > 0 && <p className="w-full text-[15px]">Removes the plan for {removedNames.join(' and ')}</p>}
         {error && (
           <div className="flex w-full flex-wrap items-center gap-3" role="alert">

@@ -14,7 +14,7 @@ export const useProblem = (id: string, enabled = true, live = true) =>
 /** Every write refreshes the problem and the lists it shows in: the wall's problem lists and the gym sheet's counts. Each throws the ProblemError for problemsCopy.ts to word. */
 export function useProblemActions() {
   const qc = useQueryClient();
-  const lists = () => Promise.all([qc.invalidateQueries({ queryKey: ['spray', 'browse'] }), qc.invalidateQueries({ queryKey: ['spray', 'list'] })]);
+  const lists = () => Promise.all([qc.invalidateQueries({ queryKey: ['spray', 'browse'] }), qc.invalidateQueries({ queryKey: ['spray', 'list'] }), qc.invalidateQueries({ queryKey: ['spray', 'walls'] })]);
   const stored = (p: SprayProblem) => {
     qc.setQueryData(sprayProblemKey(p.id), p);
     return lists();

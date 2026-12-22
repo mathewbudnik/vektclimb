@@ -151,7 +151,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const [tapper] = useState(() => createTapper((body) => sendTap(body, aboutTap.current(body)), { onSaved: (res) => writeSavedTags(qc, res.saved) }));
   // The wall is re-read every 10 seconds, except while something is open or being picked: the list mustn't move under a tap.
   const wallKind = useWallKind(slug, wallId);
-  const still = entry === null && !tagging && !selecting && !editingSet && statusFor === null && !menuAt !== null && !filtering && stripBy === null && cardMenu === null && !deleting;
+  const still = entry === null && !tagging && !selecting && !editingSet && statusFor === null && menuAt === null && !filtering && stripBy === null && cardMenu === null && !deleting;
   const wall = useSetterWall(wallId, set, { poll: still });
   const { kind, shown } = shownOf(wall.data, set);
   const shownClimbs = useWithWaiting(shown?.climbs ?? []);
@@ -558,7 +558,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
                   selectedId={swiping && !picking ? walkAt : undefined}
                   // While picking, the finished checks step aside so pink means picked and nothing else.
                   swipe={swiping ? { done: picking ? new Set() : new Set(climbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).map((c) => c.id)), spots, picked: picking ? pickedSet : undefined } : undefined}
-                  onSelect={picking ? pickOne : swiping ? setSwipeAt : tagMode ? showCard : selecting ? (id) => setPicked(toggleId(picked, id)) : open}
+                  onSelect={picking ? pickOne : swiping ? setSwipeAt : tagMode ? showCard : selecting ? (id) => setPicked(toggleId(picked, id)) : g.runByVekt ? open : undefined}
                 />
                 {swiping && walkAt && (
                   <WallSwipe
@@ -618,8 +618,6 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
             const color = colors.get(c.colorId ?? '');
             const setters = c.setterIds.map((id) => staff.get(id)).filter((x): x is string => !!x);
             const pick = () => setPicked(toggleId(picked, c.id));
-            // A gym Plastic still runs is read only: its cards' buttons do nothing.
-            const idle = () => undefined;
             return (
               <li key={c.id} id={`climb-card-${c.id}`} className="scroll-mt-32">
                 <ClimbCard
@@ -638,9 +636,9 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
                   }}
                   // In select mode a tap anywhere on the card picks it, as the checkbox does.
                   // In tag mode a tap puts the picked tag on or takes it off (before a tag is picked, it does nothing).
-                  onOpen={tagMode ? () => tapTag(c) : selecting ? pick : g.runByVekt ? () => open(c.id) : idle}
-                  onStatus={editable ? () => setStatusFor(c.id) : idle}
-                  onMenu={g.runByVekt ? (at) => setCardMenu({ id: c.id, at }) : idle}
+                  onOpen={tagMode ? () => tapTag(c) : selecting ? pick : g.runByVekt ? () => open(c.id) : undefined}
+                  onStatus={editable ? () => setStatusFor(c.id) : undefined}
+                  onMenu={g.runByVekt ? (at) => setCardMenu({ id: c.id, at }) : undefined}
                   // Tag mode shows a checkbox only once a tag is picked.
                   // The avatar opens the climb page on its Setter row, only where a tap would open the full editor.
                   onSetter={g.runByVekt && !selecting && !tagMode && !quick(c) ? () => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row: 'setter' } }) : undefined}
@@ -656,7 +654,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
         {shown && climbs.length === 0 && <Note>No climbs on this set.</Note>}
         {!swiping && shown && climbs.length > 0 && filtered.length === 0 && <Note>No climb matches the filter.</Note>}
         {!swiping && shown && filtered.length > 0 && rows.length === 0 && <Note>Every climb here is completed. Turn off Hide completed to see them.</Note>}
-        {!shown && <Note>Nothing is up on this wall. Plan a reset to set it.</Note>}
+        {!shown && <Note>{g.runByVekt ? 'Nothing is up on this wall. Plan a reset to set it.' : 'Nothing is up on this wall.'}</Note>}
         {stripped.length > 0 && <p className="px-4 pb-4 text-[13px] text-fg-muted lg:px-0">{stripped.length} stripped</p>}
       </div>
 

@@ -147,7 +147,7 @@ function FinishedButton({ ready, done, onFinished }: { ready: boolean; done: boo
       aria-disabled={!ready}
       aria-pressed={done}
       onClick={press}
-      className={`vekt-press flex h-[34px] items-center gap-1 rounded-full px-[13px] text-[14px] font-medium shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] ${done ? 'bg-[#F2F2F3] text-[#121214]' : 'bg-white/10'} ${ready ? '' : 'opacity-40'} ${shake ? 'vekt-shake' : ''}`}
+      className={`vekt-press flex h-[34px] items-center gap-1 rounded-full px-[13px] text-[14px] font-medium shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] ${done ? 'bg-fg text-bg' : 'bg-white/10'} ${ready ? '' : 'opacity-40'} ${shake ? 'vekt-shake' : ''}`}
     >
       {done && <RemixIcon name="check" className="size-[16px]" />}
       Finished

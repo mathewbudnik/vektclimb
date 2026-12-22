@@ -855,7 +855,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
               style={{ left: at[0], top: at[1], textShadow: HALO, zIndex: id === selectedWallId ? 6 : 5, opacity: anyLit && !litIds.has(id) ? 0.45 : 1 }}
             >
               {litIds.has(id) && anyLit ? (
-                <span data-lit-name className="flex items-center gap-1 rounded-full bg-fg px-2 py-[3px] text-[12px] font-semibold text-[#121214]" style={{ textShadow: 'none', boxShadow: '0 1px 6px rgb(0 0 0 / 0.6)' }}>
+                <span data-lit-name className="flex items-center gap-1 rounded-full bg-fg px-2 py-[3px] text-[12px] font-semibold text-bg" style={{ textShadow: 'none', boxShadow: '0 1px 6px rgb(0 0 0 / 0.6)' }}>
                   {on && !selectedWallId && <RemixIcon name="check" className="size-[13px]" />}
                   {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}
                   {tag?.node}

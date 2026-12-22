@@ -1,5 +1,5 @@
 // /setter: sign in with Google or an emailed code (whichever the server has on), then pick a gym. Only people a gym's admin has added get past this screen.
-import { Link, Navigate } from '@tanstack/react-router';
+import { Link, Navigate, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { ApiError, googleSignIn, sendEmailCode, signInWithCode, useProviders } from '../session';
@@ -30,19 +30,19 @@ function DevSignInForm() {
   );
 }
 
-export function SignInForm() {
+export function SignInForm({ next }: { next?: string }) {
   const providers = useProviders();
   if (providers.data?.devSignIn) return <DevSignInForm />;
   // Emailed codes are off on the live site (no email sender yet), so Google is the way in there.
-  if (providers.data?.google && !providers.data.emailOtp) return <GoogleSignInForm />;
+  if (providers.data?.google && !providers.data.emailOtp) return <GoogleSignInForm next={next} />;
   return <CodeSignInForm />;
 }
 
-function GoogleSignInForm() {
+function GoogleSignInForm({ next }: { next?: string }) {
   return (
     <div className="mx-auto flex max-w-[400px] flex-col gap-4 px-4 py-8">
       <p className="text-[15px] text-fg-muted">For route setters. Your head setter adds you by email. Sign in with the Google account for that email.</p>
-      <button type="button" className={primary} onClick={() => void googleSignIn('/setter')}>
+      <button type="button" className={primary} onClick={() => void googleSignIn(next ?? '/setter')}>
         Continue with Google
       </button>
     </div>
@@ -127,9 +127,12 @@ function CodeSignInForm() {
 
 export function SetterHome() {
   const me = useSetterMe();
+  const { next } = useSearch({ strict: false }) as { next?: string };
   if (me.isPending) return <SetterShell title="VEKT Setter"><Note>Loading…</Note></SetterShell>;
   if (me.isError) return <SetterShell title="VEKT Setter"><Note>Couldn’t reach VEKT. Check your connection and reload.</Note></SetterShell>;
-  if (!me.data) return <SetterShell title="Sign in"><SignInForm /></SetterShell>;
+  if (!me.data) return <SetterShell title="Sign in"><SignInForm next={next} /></SetterShell>;
+  // Signed in with a code or a test account here: on to the page that was asked for (href, with its search, wins over to).
+  if (next) return <Navigate to="/setter" href={next} replace />;
   const gyms = me.data.gyms;
   if (gyms.length === 1) return <Navigate to="/setter/$gym" params={{ gym: gyms[0]!.slug }} replace />;
   return (

@@ -12,8 +12,14 @@ import { RowThumb } from './RowThumb';
 import { SetPhotos } from './SetPhotos';
 import { fitWithin } from './downscale';
 
+const native = vi.hoisted(() => ({ on: false }));
+vi.mock('../../native/platform', () => ({ isNative: () => native.on, API_BASE: 'https://vektclimb.com' }));
+
 beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 }))));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  native.on = false;
+});
 
 const climb = { id: 'c1', setId: 's1', wallId: 'w' } as SetterClimb;
 const other = { id: 'c2', setId: 's1', wallId: 'w' } as SetterClimb;
@@ -113,5 +119,17 @@ describe('with media on', () => {
     expect(render(<RowThumb slug="sst" climb={climb} />, { enabled: true, setItems })).toContain('<img');
     expect(render(<RowThumb slug="sst" climb={other} />, { enabled: true, setItems })).toMatch(/^<span aria-hidden="true"/);
     expect(render(<RowThumb slug="sst" climb={climb} />, { enabled: true, setItems: [] })).toBe('');
+  });
+
+  it('in the phone app, photos and the video load from the API’s full address, not capacitor://localhost', () => {
+    native.on = true;
+    const full = 'https://vektclimb.com/api/setter/media/m1/file?exp=1&amp;sig=s';
+    expect(render(<RowThumb slug="sst" climb={climb} />, { enabled: true, setItems: [item({})] })).toContain(`src="${full}"`);
+    const html = render(<ClimbMedia slug="sst" climb={climb} readOnly />, {
+      enabled: true,
+      climbItems: [item({}), item({ id: 'v1', kind: 'climb_video', contentType: 'video/mp4', durationS: 20, url: '/v' })],
+    });
+    expect(html).toContain(`src="${full}"`);
+    expect(html).toContain('<video src="https://vektclimb.com/v"');
   });
 });
