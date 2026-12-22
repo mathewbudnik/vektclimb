@@ -1161,7 +1161,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
           <RemixIcon name="calendar" className="size-[20px]" />
         </button>
       )}
-      <motion.div initial={false} animate={{ top }} transition={{ duration: reduced ? 0 : 0.25 }} className="pointer-events-none absolute left-4 z-20 mt-[env(safe-area-inset-top)] flex flex-col items-start" style={{ textShadow: HALO, maxWidth: `calc(100% - ${acts.length || desktop ? 140 : 86}px)` }}>
+      <motion.div initial={false} animate={{ y: top - 14 }} transition={{ duration: reduced ? 0 : 0.25 }} className="pointer-events-none absolute left-4 z-20 mt-[env(safe-area-inset-top)] flex flex-col items-start" style={{ top: 14, textShadow: HALO, maxWidth: `calc(100% - ${acts.length || desktop ? 140 : 86}px)` }}>
         <div data-day-line className="text-[17px] leading-tight font-semibold tabular-nums">{status}</div>
         {said && <div data-note role="status" className="mt-1 text-[14px]" style={{ color: note || offline || lateHere || cutOff ? INK : '#A9A8B0' }}>{said}</div>}
         {link && (
