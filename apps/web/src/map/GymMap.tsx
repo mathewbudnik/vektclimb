@@ -23,7 +23,7 @@ import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { IDLE_DRAW_MS, STAGE_REST, stageTransform, useCamera, type CameraHandle } from './useCamera';
 import { GLIDE_EASE, cameraForSize, glideSeconds } from './camera';
 import { pinSpot, placeWall, type PlacedWall } from './viewWalls';
-import { LiveOverlay } from './liveOverlay';
+import { GLIDE_MS, LiveOverlay } from './liveOverlay';
 import { metricsFor, type PlacedLabel } from './labels';
 import { StateGlyph } from './StateGlyph';
 import { placeTags } from './tags';
@@ -197,6 +197,8 @@ const HALF_DEGREES = 360 / Math.PI;
 /** How far a selected (or tapped) wall lifts on screen, px: what sits on it (its climb marks) lifts with it. */
 export const LIFT_PX = -6;
 const SHADOW: Pt = [4, 4];
+/** A zoom that changed the scale by less than this lands without the crossfade: its lines hardly changed. */
+const GHOST_FROM = 0.05;
 const CELL = 2;
 /** Clear space around a wall the camera glides to, px. */
 const PAD = 24;
@@ -439,6 +441,9 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const stageB = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<SVGSVGElement>(null);
   const liftRef = useRef<SVGSVGElement>(null);
+  /** Hold the drawing as a zoom left it, over the sharp one that replaces it, while it fades (see leaveGhost). */
+  const ghostA = useRef<HTMLDivElement>(null);
+  const ghostB = useRef<HTMLDivElement>(null);
 
   const [size, setSize] = useState<[number, number] | null>(null);
   /** The view the SVG is drawn at, and the angle it was projected at. Mid-gesture the stages move by CSS transform instead. */
@@ -546,6 +551,45 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     onMovingRef.current?.(m, !m && view !== undefined && at !== undefined && awayRef.current(view, at), m ? undefined : view?.k);
   }, []);
 
+  /** The lifted wall and its shadow rise by a few screen px; inside a stage scaled by `s` that would grow with the zoom and drop back on landing. */
+  const unscaleLift = (s: number) => {
+    for (const el of [liftRef.current, shadowRef.current]) {
+      if (!el?.parentElement) continue;
+      const [x, y] = s === 1 || !liftRef.current?.dataset.wall ? [0, 0] : [Number(gsap.getProperty(el, 'x')), Number(gsap.getProperty(el, 'y'))];
+      el.parentElement.style.transform = `translate(${x * (1 / s - 1)}px, ${y * (1 / s - 1)}px)`;
+    }
+  };
+  const clearGhost = useCallback(() => {
+    for (const g of [ghostA.current, ghostB.current]) {
+      g?.getAnimations().forEach((a) => a.cancel());
+      g?.replaceChildren();
+    }
+  }, []);
+  /**
+   * A zoom scales the drawing, its line widths too, and landing swaps it for a sharp one: in one frame the lines went from
+   * thick to thin. A copy of the scaled drawing stays on top and fades instead, which costs one more paint, not one per
+   * frame. Flat walls only: a print screen in the copy would take the new drawing's dots.
+   */
+  const leaveGhost = useCallback(
+    (to: View, from: View) => {
+      clearGhost();
+      const base = baseRef.current;
+      if (reduced || !flat || !base || Math.abs(to.k / base.k - 1) < GHOST_FROM) return;
+      const copy = (el: Element | null, into: HTMLDivElement | null, transform: string) => {
+        if (!el || !into) return;
+        const box = document.createElement('div');
+        box.style.cssText = `position:absolute;inset:0;transform-origin:0 0;transform:${transform}`;
+        box.append(el.cloneNode(true));
+        // Not a wall to tap or to look up.
+        for (const e of box.querySelectorAll('[data-wall-id], [data-layer]')) for (const a of ['data-wall-id', 'data-layer', 'role', 'tabindex']) e.removeAttribute(a);
+        into.append(box);
+      };
+      copy(stageA.current?.firstElementChild ?? null, ghostA.current, stageTransform(to, base));
+      if (liftRef.current?.dataset.wall) copy(liftRef.current.parentElement, ghostB.current, stageTransform(to, from));
+    },
+    [clearGhost, reduced, flat],
+  );
+
   const draw = useCallback(() => {
     raf.current = 0;
     const p = pending.current;
@@ -553,6 +597,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (!p) return;
     const before = drawn.current;
     drawn.current = { view: p.view, angle: p.angle };
+    if (p.settled && before) leaveGhost(p.view, before.view);
     const keepBase = p.settled && before !== null && before.angle === p.angle;
     const set = () => {
       if (p.settled) setSettledView(p.view);
@@ -569,7 +614,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       set();
       setMoving(false, p.view, p.angle);
     } else flushSync(set);
-  }, []);
+  }, [leaveGhost]);
 
   /** Stages follow the camera by CSS transform, each relative to the view its SVG was last drawn at. */
   const baseRef = useRef<View | null>(null);
@@ -584,15 +629,23 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (!d) return;
     if (stageA.current) stageA.current.style.transform = stageTransform(v, baseRef.current ?? d.view);
     if (stageB.current) stageB.current.style.transform = stageTransform(v, d.view);
+    unscaleLift(v.k / d.view.k);
     if (follow) live.frame({ view: v, angle: d.angle }, { to: v, from: d.view }, () => paintedRef.current);
   }, [live]);
 
-  /** One turn frame: project the walls at the camera's angle and write them into the SVG. */
+  /**
+   * One turn frame: the stages, the walls and the overlay go to the camera together. It asks for the next frame itself, and
+   * stops once the camera has: asked for by the camera's own frame instead, it ran every other one, and in between the
+   * stages had zoomed on without the walls and names (names fluttered in size).
+   */
   const turnFrame = useCallback(() => {
     const t = turnDom.current;
-    if (!t?.cam) return;
+    if (!t) return;
     t.raf = 0;
     const c = t.cam;
+    if (!c) return;
+    t.cam = null;
+    t.raf = requestAnimationFrame(turnFrame);
     t.ix ??= indexWalls(viewportRef.current!);
     const placedNow = payload.walls.map((w) => placeWall(w, { angle: c.angle }, { all: true }));
     if (t.ix) writeTurn(t.ix, placedNow, { angle: c.angle });
@@ -602,11 +655,12 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     const d = drawn.current;
     if (sz && d) {
       const v = viewOf(c, sz);
+      moveStages(v, false);
       const byId = new Map(placedNow.map((p) => [p.wall.id, p]));
       let order: PlacedWall[] | null = null;
       live.frame({ view: v, angle: c.angle }, { to: v, from: d.view }, () => (order ??= paintOrder(placedNow.map((p) => p.wall), { angle: c.angle }).map((w) => byId.get(w.id)!)));
     }
-  }, [payload, live]);
+  }, [payload, live, moveStages]);
 
   /** Leave in-place mode: write the final frame, and hand React the DOM in the order it expects. */
   const endTurn = (final?: Camera) => {
@@ -633,7 +687,10 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       const v = viewOf(c, size);
       const d = drawn.current;
       clearTimeout(idleDraw.current);
-      if (!settled) setMoving(true);
+      if (!settled) {
+        setMoving(true);
+        clearGhost();
+      }
       if (settled && idle && !turnDom.current && d && Math.abs(c.angle - d.angle) < 1e-5 && v.k !== d.view.k) {
         // A pinch or wheel zoom let go: the scaled stages already show it, a little soft. The sharp redraw is the
         // costly part (Safari repaints every halftone at the new zoom), so it waits for a pause; a gesture that
@@ -664,7 +721,6 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       const t = turnDom.current;
       if (t) {
         // Mid-turn: the SVG is rewritten in place, at most once per frame.
-        moveStages(v, false);
         t.cam = c;
         if (!t.raf) t.raf = requestAnimationFrame(turnFrame);
       } else if (d && Math.abs(c.angle - d.angle) < 1e-5) {
@@ -676,7 +732,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
         turnDom.current = { ix: null, cam: c, raf: requestAnimationFrame(turnFrame) };
       }
     },
-    [size, payload, draw, moveStages, turnFrame],
+    [size, payload, draw, moveStages, turnFrame, clearGhost],
   );
   useEffect(() => () => {
     cancelAnimationFrame(raf.current);
@@ -690,6 +746,11 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   useLayoutEffect(() => {
     if (stageA.current) stageA.current.style.transform = committed && baseView ? stageTransform(committed, baseView) : STAGE_REST;
     if (stageB.current) stageB.current.style.transform = STAGE_REST;
+    unscaleLift(1);
+    // Opacity alone: shown by `visibility`, every copied node was restyled inside this commit (a 66-73 ms task on a phone at 4x; 52-59 this way).
+    for (const g of [ghostA.current, ghostB.current]) {
+      if (g?.firstChild) g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: GLIDE_MS, easing: 'ease-out' }).onfinish = () => g.replaceChildren();
+    }
   }, [committed, baseView]);
   // After every render: the overlay's anchors are read afresh, and a settle glides it from where it was to its new layout.
   useLayoutEffect(() => {
@@ -1422,9 +1483,11 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
               </g>
             </svg>
           </div>
+          <div ref={ghostA} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-bg opacity-0" />
           <div ref={stageB} data-stage className="pointer-events-none absolute inset-0 origin-top-left will-change-transform">
             {/* Focus: everything but the lifted wall and the climb's chip falls back under a scrim. */}
             <div data-focus-scrim aria-hidden="true" className="absolute inset-0 bg-bg transition-opacity duration-200" style={{ opacity: focusIndex >= 0 ? 0.72 : 0 }} />
+            <div className="absolute inset-0">
             <svg ref={shadowRef} data-shadow aria-hidden="true" className="absolute inset-0 size-full overflow-visible opacity-0" style={worldStyle}>
               <g data-react="shadow">
               <g transform={transformOf(committed)}>
@@ -1434,6 +1497,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
               </g>
               </g>
             </svg>
+            </div>
+            <div className="absolute inset-0">
             <svg
               ref={liftRef}
               data-layer="lift"
@@ -1465,6 +1530,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
               </g>
               </g>
             </svg>
+            </div>
+            <div ref={ghostB} aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-0" />
             <Callouts labels={climbTile ? labels.filter((l) => l.id !== selectedWallId) : labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
