@@ -982,7 +982,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
               data-wall-id={secKey(l.wallId, l.n)}
               data-section={l.kind}
               aria-hidden="true"
-              className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-medium whitespace-nowrap ${l.kind === 'you' ? 'bg-[#F2F2F3] text-[#121214]' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(l.wallId, l.n)) ? 'vekt-shake' : ''}`}
+              className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-medium whitespace-nowrap ${l.kind === 'you' ? 'bg-fg text-bg' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(l.wallId, l.n)) ? 'vekt-shake' : ''}`}
               style={{ left: l.x, top: l.y, minWidth: 32 }}
             >
               {l.text}
