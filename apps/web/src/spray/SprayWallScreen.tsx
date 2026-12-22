@@ -25,6 +25,7 @@ import { PhotoViewer } from './PhotoViewer';
 import { ProblemBrowser } from './ProblemBrowser';
 import { StaffPhotoPanel } from './StaffPhotoPanel';
 import { MenuRows, MoreButton, type MenuRow } from './OverflowMenu';
+import { navigateOptions } from './problemNav';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayWall } from './useSpray';
 import './glassSheet.css';
@@ -71,6 +72,8 @@ function A({ href, go, className, children, ...rest }: { href: string; go: (href
 const Quiet = ({ children }: { children: ReactNode }) => <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
 
 type PhotoUrl = ReturnType<typeof usePhotoUrl>;
+/** `replace` swaps this entry out, so a deleted or retired page isn't left one Back away. */
+type Go = (href: string, opts?: { replace?: boolean }) => void;
 
 function Photo({ page, photoUrl: { url, failed, retry }, onShowProblems }: { page: SprayWallPage; photoUrl: PhotoUrl; onShowProblems: (holdId: string) => void }) {
   const { wall, gym } = page;
@@ -152,7 +155,7 @@ function GlassWall({
 }: {
   page: SprayWallPage;
   photoUrl: PhotoUrl;
-  go: (href: string) => void;
+  go: Go;
   back: ReactNode;
   more: ReactNode;
   detent: Detent;
@@ -215,7 +218,7 @@ function GlassWall({
   );
 }
 
-function Loaded({ page, go, offline, panel, setPanel, glass }: { page: SprayWallPage; go: (href: string) => void; offline: boolean; panel: Panel; setPanel: (p: Panel) => void; glass?: { back: ReactNode; more: ReactNode } }) {
+function Loaded({ page, go, offline, panel, setPanel, glass }: { page: SprayWallPage; go: Go; offline: boolean; panel: Panel; setPanel: (p: Panel) => void; glass?: { back: ReactNode; more: ReactNode } }) {
   const userId = useMe().data?.id;
   const { wall, gym } = page;
   // One photo fetch for the page: the wall photo and the hold picker use this URL, and a problem opened offline finds it loaded.
@@ -263,7 +266,7 @@ function Loaded({ page, go, offline, panel, setPanel, glass }: { page: SprayWall
                   {angleLine(wall.angleDeg)} · {gym.name}
                 </CloseRow>
                 <FootPresets wallId={wall.id} />
-                <StaffPhotoPanel page={page} go={go} onRetired={() => go('/')} />
+                <StaffPhotoPanel page={page} go={go} onRetired={() => go('/', { replace: true })} />
               </div>
             )}
             <ProblemBrowser wall={wall} photo={live} url={photoUrl.url} go={go} userId={userId} holdRequest={holdRequest} filterSlot={slot} />
@@ -296,7 +299,7 @@ function Loaded({ page, go, offline, panel, setPanel, glass }: { page: SprayWall
             </CloseRow>
           )}
           <FootPresets wallId={wall.id} />
-          <StaffPhotoPanel page={page} go={go} onRetired={() => go('/')} />
+          <StaffPhotoPanel page={page} go={go} onRetired={() => go('/', { replace: true })} />
         </div>
       )}
       {live && (
@@ -319,7 +322,7 @@ function Loaded({ page, go, offline, panel, setPanel, glass }: { page: SprayWall
 }
 
 /** The screen for one wall id. Router-free: links go through `go`, the back control comes in as `back`. */
-export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href: string) => void; back?: ReactNode }) {
+export function SprayWallView({ wallId, go, back }: { wallId: string; go: Go; back?: ReactNode }) {
   const me = useMe();
   const user = me.data ?? undefined;
   const ok = user?.profileComplete === true;
@@ -437,6 +440,6 @@ export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href:
 export function SprayWallScreen() {
   const router = useRouter();
   const { wallId } = useParams({ from: '/spray/$wallId' });
-  const go = (href: string) => void router.navigate({ href });
+  const go: Go = (href, opts) => void router.navigate(navigateOptions(href, opts));
   return <SprayWallView key={wallId} wallId={wallId} go={go} back={<BackButton go={go} />} />;
 }
