@@ -445,10 +445,15 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   dirtyRef.current = dirty;
   const guard = useGuard(() => dirtyRef.current && !savedRef.current);
 
-  // Work kept from a refused save (signed out) comes back once; it is cleared as soon as it is on screen.
+  // Unsaved work is kept on this phone shortly after each change, so it comes back if the app is closed mid-way; it is dropped
+  // once there is nothing unsaved, once it is saved, and when the person chooses Leave.
   useEffect(() => {
-    if (backup) clearBackup(scope);
-  }, [backup, scope]);
+    if (!dirty) return clearBackup(scope);
+    const t = setTimeout(() => {
+      if (!savedRef.current) writeBackup(scope, { form: f, picks: pickedHolds(pk) });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [dirty, f, pk, scope]);
 
   // The wall's holds can change while this is open (staff save the holds again): drop any picked hold that has gone, and say so.
   useEffect(() => {
@@ -570,7 +575,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
       {/* Fixed at the top of the scrolling screen, so the question is in view whatever step or scroll position it comes up at. */}
       {guard.blocked && (
         <div data-leave-prompt className="sticky top-0 z-20 bg-bg shadow-[0_1px_0_var(--hair)]">
-          <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" onYes={guard.proceed} onNo={guard.stay} />
+          <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" onYes={() => { clearBackup(scope); guard.proceed(); }} onNo={guard.stay} />
         </div>
       )}
       {backup && <p data-restored role="status" className="px-4 pt-3 text-[15px] leading-[1.4]">Your unsaved problem is back, as you left it.</p>}
