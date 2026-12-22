@@ -53,11 +53,15 @@ async function closeWeek(db: D1Database, gymId: string, weekStart: number, tz: s
     if (paid.length) {
       await db.batch(
         paid.map((p) => {
-          // No tier in the id: it is derived from data that can change between re-runs of a close, and must not pay twice.
+          // No tier and no user in the id: both come from data that can change between re-runs of a close, and a place must not pay twice.
+          // The ref_id test also catches a place paid under the older `${ref}:${userId}` id.
           const ref = `podium:${gymId}:${weekStart}:${p.regionId}:${p.place}`;
           return db
-            .prepare("INSERT OR IGNORE INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) VALUES (?, ?, ?, ?, 'podium', ?, ?)")
-            .bind(`${ref}:${p.userId}`, p.userId, gymId, p.xp, ref, endsAt - 1);
+            .prepare(
+              `INSERT OR IGNORE INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at)
+               SELECT ?1, ?2, ?3, ?4, 'podium', ?5, ?6 WHERE NOT EXISTS (SELECT 1 FROM xp_ledger WHERE kind = 'podium' AND ref_id = ?5)`,
+            )
+            .bind(ref, p.userId, gymId, p.xp, ref, endsAt - 1);
         }),
       );
     }
@@ -68,10 +72,13 @@ async function closeWeek(db: D1Database, gymId: string, weekStart: number, tz: s
     if (pieces.length) {
       await db.batch(
         pieces.map((p) => {
-          const ref = `hold:${gymId}:${weekStart}:${p.wallId}`; // one holder per wall; no tier, as for the podium
+          const ref = `hold:${gymId}:${weekStart}:${p.wallId}`; // one holder per wall; no tier or user in the id, as for the podium
           return db
-            .prepare("INSERT OR IGNORE INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) VALUES (?, ?, ?, ?, 'hold', ?, ?)")
-            .bind(`${ref}:${p.userId}`, p.userId, gymId, cfg.xpPerHeldPiece, ref, endsAt - 1);
+            .prepare(
+              `INSERT OR IGNORE INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at)
+               SELECT ?1, ?2, ?3, ?4, 'hold', ?5, ?6 WHERE NOT EXISTS (SELECT 1 FROM xp_ledger WHERE kind = 'hold' AND ref_id = ?5)`,
+            )
+            .bind(ref, p.userId, gymId, cfg.xpPerHeldPiece, ref, endsAt - 1);
         }),
       );
     }
