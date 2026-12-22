@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import pkg from '../package.json';
 import { appleCode, authHandler, enabled, isServedAuthRoute, nativeCors, originCheck, previewLogin, devSignIn } from './auth';
 import { GymRoom } from './gym-room';
@@ -228,6 +229,14 @@ app.post('/api/auth/apple/code', appleCode);
 app.on(['GET', 'POST'], '/api/auth/*', (c) =>
   isServedAuthRoute(c.req.method, c.req.path) ? authHandler(c) : c.json({ error: 'not_found' }, 404),
 );
+
+// Unknown paths and uncaught throws answer JSON like every other refusal, never the cause.
+app.notFound((c) => c.json({ error: 'not_found' }, 404));
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return err.getResponse();
+  console.error(`unhandled error on ${c.req.method} ${c.req.path}`, err);
+  return c.json({ error: 'server_error' }, 500);
+});
 
 // Every 10 minutes: roll each gym's league week (idempotent; signed-in league reads also roll it lazily), lock scouted climbs
 // that timed out, then purge accounts deleted more than 30 days ago.
