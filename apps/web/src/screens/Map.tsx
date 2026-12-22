@@ -111,7 +111,9 @@ export function MapScreen() {
     [navigate],
   );
   const qc = useQueryClient();
-  const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing });
+  // 60 s like the climb screens: a quick look at another app does not pull the whole gym again. A return after a minute
+  // still refetches, which is how a game-off gym (no live socket) shows a new set.
+  const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing, staleTime: 60_000 });
   const live = useGymLive(slug, { enabled: gameOn });
   const bundled = bundledFloorFor(slug);
   const me = useMe();
