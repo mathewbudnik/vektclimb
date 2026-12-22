@@ -445,27 +445,39 @@ function PillAction({ onClick, red = false, children }: { onClick: () => void; r
   );
 }
 
+/** What the queue pill says, most important first: refused sends, sends held for sign-in, another player's, offline (with any waiting), waiting. */
+export function pillLine(q: { dropped: number; waiting: number; blocked: Blocked; others: number }, offline: boolean): 'dropped' | 'blocked' | 'others' | 'offline' | 'waiting' | null {
+  if (q.dropped > 0) return 'dropped';
+  if (q.waiting > 0 && q.blocked) return 'blocked';
+  if (q.others > 0) return 'others';
+  if (offline) return 'offline';
+  if (q.waiting > 0) return 'waiting';
+  return null;
+}
+
 /**
  * Map-first (owner 2026-12-14): the queue in one glass pill above the map's dock, only when there is something to say.
  * It says the one thing that matters most: sends the server refused (and to log them again), sends that cannot sync
- * until you sign in (or finish your profile), another player's sends left on this device, then sends waiting for a
- * connection. The old strip (QueueBanner) stays as it was with the switch off.
+ * until you sign in (or finish your profile), another player's sends left on this device, that the connection is down
+ * (`offline`, with any sends waiting for it), then sends waiting for a connection. The old strip (QueueBanner) stays as
+ * it was with the switch off.
  */
-export function QueuePill() {
+export function QueuePill({ offline = false }: { offline?: boolean }) {
   const { waiting, others, dropped, blocked, discardOthers, dismissDropped } = useLogQueue();
   const navigate = useNavigate();
   let attr: Record<string, string>;
   let text: string;
   let action: ReactNode = null;
-  if (dropped > 0) {
+  const line = pillLine({ dropped, waiting, blocked, others }, offline);
+  if (line === 'dropped') {
     attr = { 'data-queue-dropped': '' };
     text = `${plural(dropped)} not saved. Log ${dropped === 1 ? 'it' : 'them'} again.`;
     action = <PillAction onClick={dismissDropped}>Dismiss</PillAction>;
-  } else if (waiting > 0 && blocked) {
+  } else if (line === 'blocked') {
     attr = { 'data-queue-banner': '' };
     text = `${plural(waiting)} waiting`;
     action = <PillAction onClick={() => void navigate({ to: '/onboarding' })}>{blocked === 'signin' ? 'Sign in to sync' : 'Finish profile to sync'}</PillAction>;
-  } else if (others > 0) {
+  } else if (line === 'others') {
     attr = { 'data-queue-others': '' };
     text = `${plural(others)} from another player`;
     action = (
@@ -473,7 +485,11 @@ export function QueuePill() {
         Discard
       </PillAction>
     );
-  } else if (waiting > 0) {
+  } else if (line === 'offline') {
+    // No retry: the map refetches on reconnect and on focus.
+    attr = waiting > 0 ? { 'data-offline-pill': '', 'data-queue-banner': '' } : { 'data-offline-pill': '' };
+    text = waiting > 0 ? `Offline · ${plural(waiting)} waiting to sync` : 'Offline';
+  } else if (line === 'waiting') {
     attr = { 'data-queue-banner': '' };
     text = `${plural(waiting)} waiting to sync`;
   } else return null;

@@ -28,6 +28,7 @@ import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
 import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
 import { PARKED } from '../parked';
 import { MapFirstHud } from '../map/MapFirstHud';
+import { networkDown, useOnline } from '../map/useOnline';
 import { SheetHost, useClimbTap, type ZoneAsk } from '../mapfirst/SheetHost';
 import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
@@ -611,6 +612,9 @@ export function MapScreen() {
   // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
   const missing = gym.error instanceof GymNotFoundError;
   const offline = (gym.isError && !missing) || (gameOn && live.failed);
+  // Map-first's Offline pill: only a dropped connection (not a server error), and only over a map already drawn.
+  const online = useOnline();
+  const netDown = Boolean(payload) && networkDown(online, gym.isError ? gym.error : null);
   // Losing the connection puts the sheet up: the offline notice and its retry live there.
   useEffect(() => {
     // Map-first has no offline notice yet: the old gym sheet must not open on it (it also takes the controls away).
@@ -992,6 +996,7 @@ export function MapScreen() {
               onLayer={(l) => { setOnlyOf(null); mapLayers.setLayer(l); }}
               onMenu={mapLayers.menuOpened}
               place={place && { ...place, onOpen: (anchor) => setZoneAsk({ wallId: place.id, anchor }) }}
+              offline={netDown}
             />
           )}
           {/* Every destination opens here as a glass sheet over the map, picked by the address (mapfirst/README.md). */}

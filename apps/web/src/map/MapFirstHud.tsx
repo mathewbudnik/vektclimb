@@ -42,6 +42,7 @@ export function MapFirstHud({
   onLayer,
   onMenu,
   place,
+  offline = false,
 }: {
   calm?: boolean;
   away?: boolean;
@@ -56,6 +57,8 @@ export function MapFirstHud({
   onLayer?: (l: MapLayer | null) => void;
   /** The menu was opened. */
   onMenu?: () => void;
+  /** The connection is down: the queue pill says Offline (D24). */
+  offline?: boolean;
   /** Close in, the wall being looked at: the button at the top names it in place of the gym, and opens its zone card. */
   place?: { name: string; detail: string; /** Territory: who holds it, with their points. */ score: ReturnType<typeof wallScore>; onOpen: (anchor: DOMRect) => void };
 }) {
@@ -152,7 +155,7 @@ export function MapFirstHud({
         transition={fade}
         inert={sheetUp}
       >
-        <QueuePill />
+        <QueuePill offline={offline} />
       </motion.div>
       <motion.div
         data-dock-bar
