@@ -28,18 +28,8 @@ import { Belt } from './Belt';
 import { BeltInfo } from './BeltInfo';
 import './day.css';
 
-/** In a build without VITE_BELT (development, staging), ?belt=1 turns the belt on for this browser. Blocked storage leaves it off. */
-const switchBelt = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  try {
-    if (new URLSearchParams(location.search).get('belt') === '1') localStorage.setItem('vekt.mock.cards', '1');
-    return !!localStorage.getItem('vekt.mock.cards');
-  } catch {
-    return false;
-  }
-};
-/** The card belt: on in the live and app builds (VITE_BELT), which never read the switch. */
-export const BELT = import.meta.env.VITE_BELT === '1' || switchBelt();
+/** The card belt: on in the builds that set VITE_BELT (live, staging, the apps), and nowhere else. */
+export const BELT = import.meta.env.VITE_BELT === '1';
 type Pt = [number, number];
 const PINK = '#FF4FA3';
 const TAKEN = '#FF5A4F';

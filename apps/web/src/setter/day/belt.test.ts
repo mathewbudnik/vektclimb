@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// The belt switch: VITE_BELT turns it on in the live and app builds; a build without it (staging) takes ?belt=1.
+// The belt switch: VITE_BELT alone turns it on (the live, staging and app builds). No address or storage switch.
 const load = async (search: string, storage: Pick<Storage, 'getItem' | 'setItem'>) => {
   vi.resetModules();
   vi.stubGlobal('window', {});
@@ -8,9 +8,12 @@ const load = async (search: string, storage: Pick<Storage, 'getItem' | 'setItem'
   vi.stubGlobal('localStorage', storage);
   return (await import('./DayBoard')).BELT;
 };
-const memory = () => {
+const untouched = { getItem: () => { throw new Error('read'); }, setItem: () => { throw new Error('written'); } };
+/** Working storage that remembers every touch. */
+const watched = () => {
   const m = new Map<string, string>();
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  const touched: string[] = [];
+  return { touched, getItem: (k: string) => (touched.push(k), m.get(k) ?? null), setItem: (k: string, v: string) => (touched.push(k), void m.set(k, v)) };
 };
 
 afterEach(() => {
@@ -19,23 +22,18 @@ afterEach(() => {
 });
 
 describe('BELT', () => {
-  it('is on with ?belt=1 in a build without VITE_BELT', async () => {
+  it('stays off with ?belt=1 in a build without VITE_BELT, and never touches storage', async () => {
     vi.stubEnv('VITE_BELT', '');
-    vi.stubEnv('DEV', false);
-    expect(await load('?belt=1', memory())).toBe(true);
+    const storage = watched();
+    expect(await load('?belt=1', storage)).toBe(false);
+    expect(storage.touched).toEqual([]);
   });
-  it('stays off without the switch', async () => {
+  it('stays off without VITE_BELT', async () => {
     vi.stubEnv('VITE_BELT', '');
-    expect(await load('', memory())).toBe(false);
-  });
-  it('stays off when storage is blocked', async () => {
-    vi.stubEnv('VITE_BELT', '');
-    const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
-    expect(await load('?belt=1', blocked)).toBe(false);
+    expect(await load('', untouched)).toBe(false);
   });
   it('is on from VITE_BELT without reading storage', async () => {
     vi.stubEnv('VITE_BELT', '1');
-    const blocked = { getItem: () => { throw new Error('read'); }, setItem: () => { throw new Error('written'); } };
-    expect(await load('?belt=1', blocked)).toBe(true);
+    expect(await load('', untouched)).toBe(true);
   });
 });
