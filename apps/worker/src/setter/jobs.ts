@@ -137,6 +137,16 @@ async function checkSpots(c: C, gym: GymRef, spots: Partial<Pick<JobSpot, 'wallI
   if (k!.n !== colors.length) fail(c, 400, 'bad_color');
 }
 
+/** New boulders' ids are the client's: one some climb already has, here or at another gym, is refused. */
+async function checkFresh(c: C, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const taken = await c.env.DB.prepare(`SELECT 1 AS x FROM setter_climbs WHERE id ${IN} UNION ALL SELECT 1 FROM climbs WHERE source_id ${IN} LIMIT 1`).bind(list(ids), list(ids)).first();
+  if (taken) fail(c, 409, 'invalid');
+}
+/** This gym's climbs on the climber map, and on the setter side. */
+const OUR_SETS = (n: number) => `set_id IN (SELECT s.id FROM sets s JOIN walls w ON w.id = s.wall_id WHERE w.gym_id = ?${n})`;
+const OUR_WALLS = (n: number) => `wall_id IN (SELECT id FROM walls WHERE gym_id = ?${n})`;
+
 // ----- starting -----
 
 jobRoutes.post('/gyms/:slug/jobs', async (c) => {
@@ -149,6 +159,7 @@ jobRoutes.post('/gyms/:slug/jobs', async (c) => {
   await checkSpots(c, gym, j.spots);
   const there = await db.prepare('SELECT gym_id FROM setter_jobs WHERE id = ?').bind(j.id).first<{ gym_id: string }>();
   if (there) return there.gym_id === gym.id ? answer(c, gym, me) : fail(c, 409, 'invalid');
+  await checkFresh(c, j.spots.map((s) => s.id));
   const at = Date.now();
   const who = j.kind === 'fill' ? j.spots.map(() => me.staffId) : Array.from({ length: sectionsIn(j.spots.length) }, () => null);
   const doc: JobDoc = { kind: j.kind, down: j.down, setters: j.setters, spots: j.spots, who };
@@ -188,6 +199,8 @@ jobRoutes.post('/jobs/:id/edit', async (c) => {
   if (e.op === 'resize') await checkSpots(c, gym, e.spots);
   if (e.op === 'add') await checkSpots(c, gym, [e.spot]);
   if (e.op === 'set' && e.colorId) await checkSpots(c, gym, [{ colorId: e.colorId }]);
+  const had = new Set(docOf(first).spots.map((s) => s.id));
+  if (e.op === 'resize' || e.op === 'add') await checkFresh(c, (e.op === 'add' ? [e.spot] : e.spots).map((s) => s.id).filter((id) => !had.has(id)));
   let row = first;
   // Another setter's edit may land between the read and the write: read again and apply this one to that.
   for (let go = 0; go < 12; go++) {
@@ -210,8 +223,8 @@ jobRoutes.post('/jobs/:id/edit', async (c) => {
           ...turn(db, row, 'up', at, { upAt: row.up_at! }),
           db.prepare('UPDATE setter_jobs SET doc_json = ? WHERE id = ?').bind(doc, row.id),
           ...rows.flatMap(({ s, hex, hex2 }) => [
-            db.prepare('UPDATE climbs SET grade_label = ?, grade_numeric = ?, hold_color = ?, hold_color2 = ? WHERE source_id = ? AND removed_at IS NULL').bind(gameGrade(s.grade, null).label, s.grade, hex, hex2 ?? hex, s.id),
-            db.prepare('UPDATE setter_climbs SET grade = ?, color_id = ?, version = version + 1, updated_at = ? WHERE id = ?').bind(s.grade, s.colorId, at, s.id),
+            db.prepare(`UPDATE climbs SET grade_label = ?1, grade_numeric = ?2, hold_color = ?3, hold_color2 = ?4 WHERE source_id = ?5 AND removed_at IS NULL AND ${OUR_SETS(6)}`).bind(gameGrade(s.grade, null).label, s.grade, hex, hex2 ?? hex, s.id, gym.id),
+            db.prepare(`UPDATE setter_climbs SET grade = ?1, color_id = ?2, version = version + 1, updated_at = ?3 WHERE id = ?4 AND ${OUR_WALLS(5)}`).bind(s.grade, s.colorId, at, s.id, gym.id),
           ]),
         ]);
       } catch (err) {
@@ -448,8 +461,8 @@ jobRoutes.post('/jobs/:id/open', async (c) => {
         gym.id,
         list(spots),
       ),
-      db.prepare(`UPDATE climbs SET removed_at = ? WHERE removed_at IS NULL AND source_id ${IN}`).bind(at, list(spots)),
-      db.prepare(`UPDATE setter_climbs SET deleted_at = ?1, updated_at = ?1 WHERE deleted_at IS NULL AND id ${IN.replace('?', '?2')}`).bind(at, list(spots)),
+      db.prepare(`UPDATE climbs SET removed_at = ?1 WHERE removed_at IS NULL AND source_id ${IN.replace('?', '?2')} AND ${OUR_SETS(3)}`).bind(at, list(spots), gym.id),
+      db.prepare(`UPDATE setter_climbs SET deleted_at = ?1, updated_at = ?1 WHERE deleted_at IS NULL AND id ${IN.replace('?', '?2')} AND ${OUR_WALLS(3)}`).bind(at, list(spots), gym.id),
     ];
   }
   try {
@@ -509,8 +522,8 @@ async function putUp(env: Env, gym: GymRef, row: JobRow, doc: JobDoc, wallId: st
   }
   // Up once, taken back, then swapped onto this wall: the same climb comes along, with its sends.
   const { results: moved } = await db
-    .prepare(`SELECT c.id, c.source_id FROM climbs c JOIN sets s ON s.id = c.set_id WHERE s.wall_id != ? AND s.ended_at IS NULL AND s.status != 'archived' AND c.source_id ${IN}`)
-    .bind(wallId, list(spots.map((s) => s.id)))
+    .prepare(`SELECT c.id, c.source_id FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id WHERE s.wall_id != ? AND w.gym_id = ? AND s.ended_at IS NULL AND s.status != 'archived' AND c.source_id ${IN}`)
+    .bind(wallId, gym.id, list(spots.map((s) => s.id)))
     .all<{ id: string; source_id: string }>();
   if (!setId) {
     ({ setId } = await startNewSet(
@@ -568,6 +581,9 @@ jobRoutes.post('/jobs/:id/publish', async (c) => {
   // A set goes up whole (owner, 2026-12-20): never half of it.
   if (ready.length < doc.spots.length) return fail(c, 409, 'not_finished');
   const db = c.env.DB;
+  // A boulder whose id another gym's climb has would pull that climb into this set: never.
+  const theirs = await db.prepare(`SELECT 1 AS x FROM setter_climbs sc JOIN walls w ON w.id = sc.wall_id WHERE sc.id ${IN} AND w.gym_id != ? LIMIT 1`).bind(list(ready.map((s) => s.id)), gym.id).first();
+  if (theirs) return fail(c, 409, 'invalid');
   const at = Date.now();
   // The lease: a second press, or an edit, stands back until this one is done or a minute has passed.
   const lease = await db
