@@ -666,6 +666,18 @@ describe('rate limits (counted in D1, per user)', () => {
     expect(count('xp_ledger where user_id = ?', id)).toBe(0);
     expect(applied).toEqual([]);
   });
+
+  it('a CHECK failure that is not the cap is an error, not rate_limited', async () => {
+    const { cookie, id } = await player();
+    const batch = env.DB.batch.bind(env.DB);
+    env.DB.batch = (async () => {
+      env.DB.batch = batch;
+      throw new Error('D1_ERROR: CHECK constraint failed: tier IN (...)');
+    }) as typeof env.DB.batch;
+    const res = await post('/api/log', { gym: 'sst', sends: [send('v1')] }, cookie);
+    expect(res.status).toBe(500);
+    expect(count('ascents where user_id = ?', id)).toBe(0);
+  });
 });
 
 describe('fresh-set bar (spec §5.5)', () => {

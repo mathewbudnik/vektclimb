@@ -513,6 +513,13 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     await db.batch(statements);
   } catch (e) {
     if (!(e instanceof Error && /CHECK constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`))) throw e;
+    // If the hour still has room for these sends, some other CHECK failed: a real error, not rate_limited.
+    if (ledger.length === 0) throw e;
+    const { n: since } = (await db
+      .prepare('SELECT count(*) AS n FROM ascents WHERE user_id = ? AND logged_at > ?')
+      .bind(userId, now - HOUR_MS)
+      .first<{ n: number }>())!;
+    if (since + ledger.length <= cfg.limits.sendsPerHour) throw e;
     const dropped = new Set(ledger.map((l) => l.id));
     for (const a of accepted) if (dropped.has(a.ascentId)) rejected.push({ clientId: a.clientId, reason: 'rate_limited' });
     return {
