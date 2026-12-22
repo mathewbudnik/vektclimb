@@ -124,6 +124,22 @@ describe('my profile: the You sheet', () => {
     expect(half).not.toContain('data-you-signed-out');
   });
 
+  it('offers Try again in place of the numbers and chart when sessions or progress fail, not zeros', () => {
+    for (const key of [SESSIONS_KEY, PROGRESS_KEY]) {
+      const qc = full();
+      qc.removeQueries({ queryKey: key });
+      // The failure as the open sheet holds it: a server render would otherwise read it as loading again.
+      qc.setQueryDefaults(key, { retryOnMount: false });
+      qc.getQueryCache().build(qc, { queryKey: key }).setState({ status: 'error', error: new Error('500'), fetchStatus: 'idle' } as never);
+      const html = render(<ProfileBody {...NAV} />, qc);
+      expect(html).toContain('data-sheet-retry');
+      expect(text(html)).toContain('Try again');
+      for (const part of ['data-you-stat=', 'data-you-chart', 'this week']) expect(html).not.toContain(part);
+      // The rest of the sheet stays.
+      expect(html).toContain('data-row="you-projects"');
+    }
+  });
+
   it('shows dashes while progress and sessions load', () => {
     const t = text(render(<ProfileBody {...NAV} />, client()));
     expect(t).toContain('– Sends this month');

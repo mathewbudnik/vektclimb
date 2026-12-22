@@ -225,15 +225,24 @@ function MyProfile({ nav }: { nav: SessionNav }) {
   const unread = inbox.data?.unread ?? 0;
   return (
     <div data-profile-page="me" data-you-view>
-      <BigNumbers
-        kind="you"
-        items={[
-          { key: 'month', value: list ? String(sendsThisMonth(list, gymToday(GYM_TZ))) : '–', label: 'Sends this month' },
-          { key: 'hardest', value: p ? gradeLabel(p.pyramid.all.hardest) : '–', label: 'Hardest' },
-          { key: 'walls', value: walls === null ? '–' : String(walls), label: 'Walls climbed' },
-        ]}
-      />
-      <WeeksChart weeks={sessions.data?.weeks} />
+      {/* A failed read is not zero: the Sessions page's Try again in place of the numbers and chart. */}
+      {sessions.isError ? (
+        <Retry name="sessions" what="Couldn't load your sessions." onRetry={() => void Promise.all([sessions.refetch(), progress.isError && progress.refetch()])} />
+      ) : progress.isError ? (
+        <Retry name="progress" what="Couldn't load your progress." onRetry={() => void progress.refetch()} />
+      ) : (
+        <>
+          <BigNumbers
+            kind="you"
+            items={[
+              { key: 'month', value: list ? String(sendsThisMonth(list, gymToday(GYM_TZ))) : '–', label: 'Sends this month' },
+              { key: 'hardest', value: p ? gradeLabel(p.pyramid.all.hardest) : '–', label: 'Hardest' },
+              { key: 'walls', value: walls === null ? '–' : String(walls), label: 'Walls climbed' },
+            ]}
+          />
+          <WeeksChart weeks={sessions.data?.weeks} />
+        </>
+      )}
       {/* The approved 3D cable helix, as is. Its height is held so the rows below do not jump while it loads. */}
       <section data-helix-frame data-you-helix className={`mx-5 mt-6 min-h-[440px] rounded-[16px] bg-white/[0.04] px-4 pt-4 pb-2 lg:min-h-[520px] ${DNA_FRAME}`}>
         <ClimberDna />
