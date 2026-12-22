@@ -78,6 +78,7 @@ The one look every screen is built to, climber and setter, signed in and signed 
 - One section head: 17 / 600 (`sectionTitle` in `setter/fields.tsx`; 20 / 800 until 2026-12-22).
 - A page title sits at the left beside Back, in `.type-title`, once (the spray screens since 2026-12-22).
 - One Try again: an ordinary 44 px glass pill as wide as its words, under the line that says what failed (`design/TryAgain.tsx`), on the map, the inbox, You and the feed.
+- One confirm: `design/confirm.tsx` (D16). A question line over two 50 px glass tiles, Yes first. The answer that takes something away is red; otherwise Yes is the pink fill; with one answer it is one wide tile. `ask()` answers with a promise and can be called from anywhere; the one `ConfirmHost`, drawn by the app shell for climber and setter alike, shows it over everything. No browser confirm or alert boxes. The setting day board's own question bar stays as it is.
 
 **Icons**
 - Remix Line only (`design/remixIcons.tsx`, `RemixIcon`). Remix Fill only for the active tab. Game marks stay `VektGlyph`. No emoji, no other icon set, no hand-drawn SVG panels.
@@ -108,7 +109,7 @@ Answer yes or no for each screen, at 390 px wide. Any "no" is a bug to fix or a 
 4. Is there at most one pink main action (`--indigo` `#FF4FA3`, aubergine words, 48 px), with no glow? (Exceptions, under Colours: the climb sheet's Log a send tile and the setting day board.)
 5. Does wall colour appear only on ticks, stars, checks, the grabber and icons (and the climb sheet's Log a send tile)?
 6. Is every button, chip, tab and icon button from the kit (`GlassButton`, `GlassTile`, `.vekt-cta`, `SheetHeadButton`), not drawn on the screen?
-7. Are button heights 48 (main), 44 (ordinary) or 40 (chip), and shapes round or pill only? (The setting day board's 50 px main button is a written exception.)
+7. Are button heights 48 (main), 44 (ordinary) or 40 (chip), and shapes round or pill only? (The setting day board's 50 px main button and the confirm's 50 px tiles are written exceptions.)
 8. Does glass sit on controls only, and is it a plain fill (white 0.1, no blur, no rim, no lift) inside sheets, menus and setter pages?
 9. Does each control tip toward the finger on press and spring back, and does reduced motion drop the lean?
 10. Are lists `SheetRows`, with no wall of pills and no card inside a card?
