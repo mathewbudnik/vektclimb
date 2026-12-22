@@ -146,6 +146,14 @@ app.use('/api/*', async (c, next) => {
   // A route's own policy (the media routes' sandbox CSP) is kept.
   for (const [k, v] of SECURITY_HEADERS) if (!c.res.headers.has(k)) c.res.headers.set(k, v);
 });
+// D39: live answers /api only on its own address (AUTH_URL). The workers.dev and preview addresses skip the zone's
+// rules, so they get a 404; index.html still forwards their pages. Staging and local runs (other ENVIRONMENTs) are untouched.
+app.use('/api/*', async (c, next) => {
+  if (c.env.ENVIRONMENT === 'production' && c.env.AUTH_URL && new URL(c.req.url).host !== new URL(c.env.AUTH_URL).host) {
+    return c.json({ error: 'not_found' }, 404);
+  }
+  return next();
+});
 app.use('/api/*', nativeCors, originCheck);
 
 // A deploy check: D1 must answer, and the live commit and newest applied migration are named.

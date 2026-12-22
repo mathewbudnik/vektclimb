@@ -29,7 +29,8 @@
   "durable_objects": { "bindings": [{ "name": "GYM_ROOM", "class_name": "GymRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GymRoom"] }],
   // vektclimb.com is the public address (registered on Cloudflare); www and the old workers.dev
-  // address forward to it from apps/web/index.html. workers.dev stays on for version previews.
+  // address forward to it from apps/web/index.html, so workers.dev stays on for those pages. The Worker
+  // refuses /api on any host but AUTH_URL's in production, and there are no version preview URLs.
   "routes": [
     { "pattern": "vektclimb.com", "custom_domain": true },
     { "pattern": "www.vektclimb.com", "custom_domain": true }
@@ -37,7 +38,7 @@
   // Workers Logs: server errors (app.onError) and the app's own crash reports (/api/client-error) are kept there.
   "observability": { "enabled": true },
   "workers_dev": true,
-  "preview_urls": true,
+  "preview_urls": false,
   // The second trigger is the Plastic set sync (SYNC_CRON in src/sync/scheduled.ts): one gym per run.
   "triggers": { "crons": ["*/10 * * * *", "5,35 * * * *"] },
   // ENVIRONMENT "production" hides the key-gated preview login (Google sign-in is live); "preview" brings it back.
