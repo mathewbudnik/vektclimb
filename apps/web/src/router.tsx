@@ -10,6 +10,7 @@ import { readGym, readWelcomed } from './gym/storage';
 import { GymProvider } from './gym/GymContext';
 import { ErrorPage } from './missing/ErrorPage';
 import { NotFoundPage } from './missing/NotFoundPage';
+import { pageTitle } from './pageTitle';
 import { prefetchProfileIfSignedIn } from './profile/useProfile';
 import { CheckInProvider } from './log/CheckInStatus';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
@@ -212,6 +213,10 @@ function Shell() {
   // than through the outlet, so the map and its camera stay put while sheets open and close. Providers and gates stay.
   const mapFirst = mapFirstOn();
   const onMap = mapFirst && (pathname === '/' || sheetOf(pathname) !== null);
+  // Each address names its browser tab (pageTitle.ts), the TV and setter pages too.
+  useEffect(() => {
+    document.title = pageTitle(pathname);
+  }, [pathname]);
   // Hooks sit above the TV early return, so the TV check reads the path at mount: a wall display never preloads.
   useEffect(() => {
     const { pathname: atMount } = window.location;
