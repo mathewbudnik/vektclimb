@@ -1128,6 +1128,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
         outline={{ ids: new Set(job ? wallsFor(job) : wall ? [wall] : []), color: PINK }}
         wallInset={desktop ? DESK : PHONE}
         cornerTop={12}
+        compact={!desktop}
         hold={viewOnly ? undefined : hold}
         onReady={(api) => (pan.current = api.panBy)}
         className="h-full"

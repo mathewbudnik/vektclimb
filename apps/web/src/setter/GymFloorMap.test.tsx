@@ -181,6 +181,27 @@ describe('the map-first layer over the climber map', () => {
     expect(overlayLayout(edge, stood, opts).labels.map((l) => l.id)).not.toContain('a');
     expect(overlayLayout(edge, stood, { ...opts, selectedWallId: 'a' }).labels.map((l) => l.id)).toContain('a');
   });
+
+  // Wall a's long name has no room near the left edge; its short name ("a") does.
+  const tight = { ...o, view: { ...view, x: view.x - (toScreen(view, tops[0]!)[0] - 20) } };
+  const long = { ...opts, nameOf: (n: string) => (n === 'Wall a' ? 'Hummingbird Long Wall a' : n) };
+
+  it('falls back to a wall’s short name where its full name has no room', () => {
+    expect(overlayLayout(tight, stood, long).labels.find((l) => l.id === 'a')?.short).toBe(true);
+  });
+
+  it('compact (a phone at the whole gym): names alone on one line, and no wall shown as a bare number', () => {
+    const { labels } = overlayLayout(tight, stood, { ...long, compact: true });
+    expect(labels.map((l) => l.id)).toEqual(['b']);
+    expect(labels.map((l) => l.lines)).toEqual([1]);
+    expect(overlayLayout(o, stood, { ...opts, compact: true }).labels.map((l) => l.lines)).toEqual([1, 1]);
+  });
+
+  it('noShort (a phone, zoomed in): a name with no room is left off, not shortened; the others keep their date and age', () => {
+    const { labels } = overlayLayout(tight, stood, { ...long, noShort: true });
+    expect(labels.map((l) => l.id)).toEqual(['b']);
+    expect(labels[0]!.lines).toBe(3);
+  });
 });
 
 describe('initialsOf', () => {
