@@ -37,6 +37,13 @@ describe('the one confirm (D16)', () => {
     expect(pink).not.toContain('var(--red)');
   });
 
+  it('a question with no destructive flag answers in the pink fill, not red (the reset plan\'s one-answer statements)', () => {
+    const h = renderToStaticMarkup(<ConfirmQuestion question={{ text: 'A head setter has to reset that one.', yes: 'OK', resolve: noop }} />);
+    expect(h).toMatch(/data-control="confirm-yes"[^>]*class="vekt-glass vekt-glass-fill/);
+    expect(h).not.toContain('var(--red)');
+    expect(h).not.toContain('confirm-no');
+  });
+
   it('with no No it is one wide answer (what a browser alert said)', () => {
     const h = renderToStaticMarkup(<GlassConfirm yes="OK" destructive={false} onYes={noop} />);
     expect(h).toContain('grid-cols-1');

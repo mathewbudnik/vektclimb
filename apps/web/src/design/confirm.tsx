@@ -86,7 +86,7 @@ export function ConfirmQuestion({ id, question: a }: { id?: string; question: Re
         {a.text}
       </p>
       <div className="mt-4">
-        <GlassConfirm yes={a.yes} no={a.no} destructive={a.destructive} onYes={() => answerAsk(true)} onNo={() => answerAsk(false)} />
+        <GlassConfirm yes={a.yes} no={a.no} destructive={a.destructive ?? false} onYes={() => answerAsk(true)} onNo={() => answerAsk(false)} />
       </div>
     </>
   );
