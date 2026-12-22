@@ -142,10 +142,11 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (c.do === 'new' || c.do === 'off') calm();
     setNote(code === 'taken' ? 'Someone else has that section now.' : (REFUSED[code] ?? 'That didn’t go through. Try again.'));
   };
-  const { data, waiting, failed, change, offline } = useJobs(slug, refused);
+  // Plastic runs the gym: any job left open is only in the way, as every change to it is refused. None is shown or polled.
+  const { data, waiting, failed, change, offline } = useJobs(slug, refused, !viewOnly);
   const gym = useMemo(() => waiting.reduce(applyToGym, gymRead), [waiting, gymRead]);
   const me = data?.me ?? '';
-  const jobs = useMemo(() => data?.jobs ?? [], [data]);
+  const jobs = useMemo(() => (viewOnly ? [] : (data?.jobs ?? [])), [data, viewOnly]);
   const short = useMemo(() => shortNames(data?.names ?? {}), [data?.names]);
   const hexOf = useMemo(() => new Map(colors.map((c) => [c.id, c.hex])), [colors]);
 

@@ -106,7 +106,8 @@ const kept = (slug: string, me: string): Change[] => {
   }
 };
 
-export function useJobs(slug: string, onRefused: (c: Change, code: string, holder: string | undefined) => void) {
+/** `poll`: off, the jobs are read once and not every 3 seconds. */
+export function useJobs(slug: string, onRefused: (c: Change, code: string, holder: string | undefined) => void, poll = true) {
   const qc = useQueryClient();
   const key = KEYS.jobs(slug);
   const [waiting, setWaiting] = useState<Change[]>([]);
@@ -117,7 +118,7 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
   const refused = useRef(onRefused);
   refused.current = onRefused;
   const behind = useContext(BehindContext);
-  const query = useQuery({ queryKey: key, queryFn: () => readJobs(qc, slug), retry: false, refetchInterval: waiting.length || behind ? false : 3000, refetchIntervalInBackground: false });
+  const query = useQuery({ queryKey: key, queryFn: () => readJobs(qc, slug), retry: false, refetchInterval: waiting.length || behind || !poll ? false : 3000, refetchIntervalInBackground: false });
 
   const drop = (f: (c: Change) => boolean) => {
     queue.current = queue.current.filter((c) => !f(c));
