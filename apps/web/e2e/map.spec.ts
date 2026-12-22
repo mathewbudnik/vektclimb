@@ -1187,7 +1187,14 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
   await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
-  await page.waitForTimeout(400);
+  // Opening Zones on a phone slides the map up out of the sheet's way; the starting place is where that slide ends.
+  await expect
+    .poll(async () => {
+      const a = await shownAt(page);
+      await page.waitForTimeout(200);
+      return a === (await shownAt(page));
+    })
+    .toBe(true);
   const before = await stageView(page);
   const shownBefore = await shownAt(page);
   const outside = gym.walls.find((w) => w.regionId !== BIG)!;
