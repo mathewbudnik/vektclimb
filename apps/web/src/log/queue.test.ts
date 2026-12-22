@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import type { LogRequest, LogResponse, LogSend } from '@vekt/shared';
 import { openDB } from 'idb';
 import { describe, expect, it, vi } from 'vitest';
-import { GEO_WAIT_MS, LogPostError, backoffMs, createQueue, queuedClimbIds, submit, type LogQueue, type QueuedSend } from './queue';
+import { GEO_WAIT_MS, LogPostError, backoffMs, acceptedClimbs, createQueue, queuedClimbIds, submit, type LogQueue, type QueuedSend } from './queue';
 
 let n = 0;
 const fresh = () => createQueue(`vekt-log-test-${++n}`);
@@ -301,6 +301,18 @@ describe('backoffMs', () => {
 describe('queuedClimbIds', () => {
   it("is the climbs of this player's queued sends, at every gym, and none of another player's", () => {
     const ids = queuedClimbIds([send({ climbId: 'a' }), send({ climbId: 'b', gym: 'memorial' }), send({ climbId: 'c', userId: 'u2' }), send({ climbId: 'a' })], ME);
+    expect([...ids].sort()).toEqual([
+      ['a', 'sst'],
+      ['b', 'memorial'],
+    ]);
+  });
+});
+
+describe('acceptedClimbs', () => {
+  // A send that leaves the queue keeps its climb ticked on the map until the sent list has refetched (fe-climber-4).
+  it('is the climbs of the sends the server accepted, from what was queued before the flush', () => {
+    const before = [send({ clientId: 'k1', climbId: 'a' }), send({ clientId: 'k2', climbId: 'b', gym: 'memorial' }), send({ clientId: 'k3', climbId: 'c' }), send({ clientId: 'k4', climbId: 'd', userId: 'u2' })];
+    const ids = acceptedClimbs(before, [{ clientId: 'k1' }, { clientId: 'k2' }, { clientId: 'k4' }, { clientId: 'gone' }], ME);
     expect([...ids].sort()).toEqual([
       ['a', 'sst'],
       ['b', 'memorial'],

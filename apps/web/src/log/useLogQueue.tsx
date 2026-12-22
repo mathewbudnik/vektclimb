@@ -16,7 +16,7 @@ import { SENT_KEY } from '../sent/useSent';
 import { MY_CLIMBS_KEY } from '../projects/useClimbState';
 import { PROJECTS_KEY } from '../projects/useProjects';
 import { WEEKS_KEY } from '../sessions/useWeeks';
-import { LogPostError, backoffMs, logQueue, queuedClimbIds, submit, type FlushResult, type LogQueue } from './queue';
+import { LogPostError, acceptedClimbs, backoffMs, logQueue, queuedClimbIds, submit, type FlushResult, type LogQueue } from './queue';
 import { noteQueue } from './noteQueue';
 import { rateQueue } from './rateQueue';
 import { sprayLogQueue } from '../spray/logQueue';
@@ -91,7 +91,7 @@ type Ctx = {
   waiting: number;
   /** Sends queued on this device by another player, held until they sign back in. */
   others: number;
-  /** Climbs the signed-in player has sends queued for, each with its gym: sent here, though the server's list may not say so yet. */
+  /** Climbs the signed-in player has sends queued for (or just synced, until the sent list refetches), each with its gym: sent here, though the server's list may not say so yet. */
   queuedSent: ReadonlyMap<string, GymSlug>;
   /** Sends the server refused as malformed and that were dropped, until dismissed. */
   dropped: number;
@@ -140,13 +140,18 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const triesTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const triesAttempt = useRef(0);
+  /**
+   * Climbs whose sends a flush just took off the queue, one map per flush: they stay in queuedSent until the sent list
+   * has refetched, so the map's mark does not read unsent in between.
+   */
+  const leaving = useRef(new Set<ReadonlyMap<string, GymSlug>>());
 
   const refresh = useCallback(async () => {
     try {
       const all = await queue.pending();
       const mine = me.data ? all.filter((s) => s.userId === me.data!.id).length : all.length;
       setCounts({ waiting: mine, others: all.length - mine });
-      const ids = me.data ? queuedClimbIds(all, me.data.id) : NONE;
+      const ids = me.data ? new Map([...[...leaving.current].flatMap((m) => [...m]), ...queuedClimbIds(all, me.data.id)]) : NONE;
       setQueuedSent((prev) => (prev.size === ids.size && [...ids].every(([id, g]) => prev.get(id) === g) ? prev : ids));
     } catch {
       setCounts({ waiting: 0, others: 0 }); // no IndexedDB: nothing is ever queued
@@ -204,12 +209,14 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
     // Tries first: a send closes its climb's tries, so a try replayed after its send would be refused.
     await syncTries();
     try {
+      const before = await queue.pending();
       const res = await queue.flush(postLog, userId);
+      let sentFresh: Promise<void> | null = null;
       if (res) {
         qc.invalidateQueries({ queryKey: ME_KEY }); // the tier may have moved
         qc.invalidateQueries({ queryKey: PROFILE_KEY }); // XP, level and history on You
         qc.invalidateQueries({ queryKey: LEAGUE_KEY }); // veks move the league board
-        qc.invalidateQueries({ queryKey: SENT_KEY }); // sent climbs come off the map's chips
+        sentFresh = qc.invalidateQueries({ queryKey: SENT_KEY }); // sent climbs come off the map's chips
         qc.invalidateQueries({ queryKey: PROGRESS_KEY }); // personal bests, for the tick moment's Best rows
         qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY] }); // a send closes the climb's tries and project
         qc.invalidateQueries({ queryKey: PROJECTS_KEY }); // a sent project moves to Sent
@@ -225,6 +232,15 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       }
       if (res?.dropped.length) setDropped((n) => n + res.dropped.length);
       const left = (await queue.pending()).filter((s) => s.userId === userId).length;
+      const held = res ? acceptedClimbs(before, res.accepted, userId) : NONE;
+      if (held.size > 0 && sentFresh) {
+        leaving.current.add(held);
+        // Not awaited: the LOG's outcome doesn't wait on the refetch.
+        void sentFresh.finally(() => {
+          leaving.current.delete(held);
+          void refresh();
+        });
+      }
       await refresh();
       const limited = res ? res.rejected.filter((r) => r.reason === 'rate_limited').length : 0;
       const progressed = res !== null && res.accepted.length + res.rejected.length + res.dropped.length > limited;
