@@ -5,7 +5,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { COMMENT_MAX, type ClimbComment, type GymClimb, type GymSlug } from '@vekt/shared';
+import { COMMENT_MAX, MISSING_CLIMB_NOTE_MAX, type ClimbComment, type GymClimb, type GymSlug } from '@vekt/shared';
 import { BetaStrip } from '../beta/BetaStrip';
 import { commentErrorFor, counterText, editedComposer, loadErrorLine, menuActions, type CommentAction } from '../climb/comments';
 import { useClimbComments } from '../climb/useClimbComments';
@@ -15,8 +15,11 @@ import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { AvatarChip, GlassTile, GradeChip, SheetRow, SheetRows } from '../design/sheetKit';
 import { age, GYM_TZ } from '../feed/cards/parts';
 import { ListRows } from '../lists/AddToList';
+import { NOTE_LABEL, NOTE_PLACEHOLDER, ROW, THANKS, intro } from '../missing/copy';
+import { attempt, requestFor } from '../missing/MissingClimbSheet';
 import { useTry } from '../projects/useClimbState';
 import { onboardingHref } from '../screens/Onboarding';
+import { FillButton, fieldInput, fieldLabel } from '../settings/rows';
 import { colourName, gradeText } from './climbFacts';
 import { BlockForm, FIELD, PAIR, RED, ReportForm } from './forms';
 
@@ -281,15 +284,78 @@ export function ClimbRow({ climb, status, onTap, data }: { climb: Pick<GymClimb,
   return <SheetRow title={colourName(climb.holdColor)} value={status} onTap={onTap} data={data} leading={chip} attrs={{ 'data-climb-row': climb.id }} />;
 }
 
-export function OthersPage({ climbs, sent, flashed, onOpen }: { climbs: GymClimb[]; sent: ReadonlySet<string>; flashed: ReadonlySet<string> | undefined; onOpen: (climbId: string) => void }) {
-  if (climbs.length === 0) return <p className={`${QUIET} px-5 pt-2`}>No other climbs on this wall.</p>;
+/** `onMissing`: the last row, A climb is missing (signed in with a finished profile only). */
+export function OthersPage({ climbs, sent, flashed, onOpen, onMissing }: { climbs: GymClimb[]; sent: ReadonlySet<string>; flashed: ReadonlySet<string> | undefined; onOpen: (climbId: string) => void; onMissing?: () => void }) {
+  const missing = onMissing && <SheetRow title={ROW} onTap={onMissing} data="missing-climb" attrs={{ 'data-missing-climb': '' }} />;
+  if (climbs.length === 0)
+    return (
+      <>
+        <p className={`${QUIET} px-5 pt-2`}>No other climbs on this wall.</p>
+        {missing && (
+          <div className="mt-3">
+            <SheetRows>{missing}</SheetRows>
+          </div>
+        )}
+      </>
+    );
   return (
     <div data-other-climbs>
       <SheetRows>
         {climbs.map((c) => (
           <ClimbRow key={c.id} climb={c} status={flashed?.has(c.id) ? 'Flashed' : sent.has(c.id) ? 'Sent' : undefined} onTap={() => onOpen(c.id)} data={`climb-${c.id}`} />
         ))}
+        {missing}
       </SheetRows>
+    </div>
+  );
+}
+
+/** Tell the gym team a climb on this wall isn't in the app: one optional note, Send, then the thanks line. Online only. */
+export function MissingPage({ gym, wallId, wallName, onDone }: { gym: string; wallId: string; wallName: string; onDone: () => void }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+
+  async function send() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    const result = await attempt(requestFor(gym, wallId, note));
+    if (result.ok) {
+      haptic('commit');
+      setSent(true);
+    } else setError(result.message);
+    setBusy(false);
+  }
+
+  if (sent)
+    return (
+      <div data-missing-sent className="px-5 pt-1">
+        <p role="status" className="text-[17px] leading-[1.4]">
+          {THANKS}
+        </p>
+        <div className="mt-4 grid">
+          <GlassTile name="missing-done" label="Done" onTap={onDone} className={PAIR}>
+            Done
+          </GlassTile>
+        </div>
+      </div>
+    );
+
+  return (
+    <div data-missing-form className="mx-4 mt-2 flex flex-col gap-2">
+      <p className="px-1 text-[15px] leading-[1.45]">{intro(wallName)}</p>
+      <label className="mt-2 flex flex-col gap-1.5">
+        <span className={fieldLabel}>{NOTE_LABEL}</span>
+        <input className={fieldInput} value={note} maxLength={MISSING_CLIMB_NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder={NOTE_PLACEHOLDER} />
+      </label>
+      <p role="alert" className="min-h-5 px-1 text-[15px] font-medium">
+        {error}
+      </p>
+      <FillButton disabled={busy} onTap={() => void send()} name="missing-send" className="w-full">
+        Send
+      </FillButton>
     </div>
   );
 }

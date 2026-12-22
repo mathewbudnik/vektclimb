@@ -31,7 +31,8 @@ import { SENT_KEY, useSent } from '../sent/useSent';
 import { useMe } from '../session';
 import { StackPage } from '../settings/sheetStack';
 import { climbStats, colourName, gradeText, otherClimbs, setAgo, youStatus } from './climbFacts';
-import { AttemptsPage, BetaPage, CommentStepPage, CommentsPage, ListsPage, OthersPage, ReportPage, type CommentStep } from './pages';
+import { AttemptsPage, BetaPage, CommentStepPage, CommentsPage, ListsPage, MissingPage, OthersPage, ReportPage, type CommentStep } from './pages';
+import { TITLE as MISSING_TITLE } from '../missing/copy';
 import { SendLine, type SheetNote } from './SendLine';
 import { hashPushesTake, opensOnTake, rateEvent, takeRow } from './take';
 import { TakePage } from './TakePage';
@@ -53,6 +54,7 @@ export type Sub =
   | { kind: 'beta' }
   | { kind: 'lists' }
   | { kind: 'report' }
+  | { kind: 'missing' }
   | { kind: 'senders' }
   | { kind: 'person'; userId: string; allSessions?: boolean; allSends?: boolean }
   | { kind: 'people'; userId: string; side: FollowSide }
@@ -63,7 +65,7 @@ export type Sub =
 const TAKE: Sub = { kind: 'take' };
 
 /** Pages that end in a control that commits (Your take's grade rows sit low on the page too), and the two long lists. */
-const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'comments', 'others', 'lists', 'report', 'comment', 'senders', 'person', 'people', 'session', 'safety']);
+const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'comments', 'others', 'lists', 'report', 'missing', 'comment', 'senders', 'person', 'people', 'session', 'safety']);
 
 /** What the header and tiles need: the page's answer, else the cached gym payload's copy, so the header shows at once. */
 type Facts = Pick<ClimbPage, 'id' | 'gymSlug' | 'wallId' | 'wallName' | 'grade' | 'gradeNumeric' | 'holdColor' | 'holdColor2' | 'setDate'>;
@@ -101,6 +103,8 @@ const titleOf = (s: Sub, comments: number | null): string => {
       return 'Add to a list';
     case 'report':
       return 'Report a problem';
+    case 'missing':
+      return MISSING_TITLE;
     case 'senders':
       return 'Who sent it';
     case 'person':
@@ -650,7 +654,9 @@ function SubPage(p: SubProps) {
     case 'comment':
       return <CommentStepPage climbId={p.id} comment={p.sub.comment} step={p.sub.step} onDone={p.pop} onStep={(step) => p.sub.kind === 'comment' && p.replace({ ...p.sub, step })} />;
     case 'others':
-      return <OthersPage climbs={p.others} sent={p.sentSet} flashed={p.flashedSet} onOpen={p.openClimb} />;
+      return <OthersPage climbs={p.others} sent={p.sentSet} flashed={p.flashedSet} onOpen={p.openClimb} onMissing={p.canLog && p.facts ? () => p.push({ kind: 'missing' }) : undefined} />;
+    case 'missing':
+      return p.facts ? <MissingPage gym={p.gym} wallId={p.facts.wallId} wallName={p.facts.wallName} onDone={p.pop} /> : null;
     case 'beta':
       return <BetaPage climbId={p.id} name={name} signedIn={p.signedIn} sentHere={p.isSent} />;
     case 'lists':
