@@ -227,6 +227,13 @@ describe('POST /api/log: scoring a send', () => {
     expect(count('xp_ledger where user_id = ?', id)).toBe(1);
   });
 
+  it('a tap time before the climb\'s set started (tappedAt 0, a phone clock far behind) is filed at the set start, never 1970', async () => {
+    const { cookie } = await player();
+    const s = send('v1', { tappedAt: 0 });
+    await log(cookie, [s]);
+    expect(ascent(s.clientId)).toMatchObject({ effective_at: NOW - 20 * 24 * HOUR });
+  });
+
   it('an outlier send ≥ 2 tiers above placement is held for 24 h (nominal stretch points)', async () => {
     const { cookie } = await player();
     const s = send('v5');

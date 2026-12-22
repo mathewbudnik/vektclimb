@@ -137,6 +137,13 @@ describe('projects and tries routes', () => {
     expect(f.db.prepare('select tries from climb_tries order by day').all()).toEqual([{ tries: 1 }, { tries: 0 }]);
   });
 
+  it('a try tapped before the climb\'s set started (at 0) counts on the set\'s first day, never 1970', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    expect((await call('POST', '/api/climbs/c1/tries', { delta: 1, at: 0 }, me.cookie)).status).toBe(200);
+    expect(f.db.prepare('select day from climb_tries').all()).toEqual([{ day: '2026-11-13' }]);
+  });
+
   it('a replayed try counts on the day it was tapped, and a tap time in the future counts as now', async () => {
     const me = await player('Mat');
     climb('c1');

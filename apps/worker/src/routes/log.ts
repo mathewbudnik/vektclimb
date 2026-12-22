@@ -284,8 +284,9 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   };
   const today = localDay(now, gym.timezone);
   // A send that names an earlier gym day (`day`) is back-dated: filed at that day's gym noon, never proven by a position.
+  // A live tap is never later than now, nor earlier than its climb's set started (a phone clock far behind, or tappedAt 0).
   const timeOf = (s: LogSend, climb: ClimbRow): { effectiveAt: number; backDated: boolean } | null => {
-    if (s.day === undefined || s.day === today) return { effectiveAt: Math.min(s.tappedAt, now), backDated: false };
+    if (s.day === undefined || s.day === today) return { effectiveAt: Math.max(Math.min(s.tappedAt, now), climb.set_started_at), backDated: false };
     const effectiveAt = backdatedAt(s.day, gym.timezone, climb, today);
     return effectiveAt === null ? null : { effectiveAt, backDated: true };
   };
