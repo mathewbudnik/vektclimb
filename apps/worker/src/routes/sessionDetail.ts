@@ -5,6 +5,7 @@ import {
   CommentBodySchema,
   parseSessionId,
   sessionId,
+  textProblem,
   type FeedPerson,
   type GymSlug,
   type SessionCard,
@@ -207,7 +208,7 @@ sessionDetailRoutes.post('/:userId/:gym/:day/comments', async (c) => {
   const player = await requirePlayer(c);
   c.header('Cache-Control', 'no-store');
   const parsed = CommentBodySchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: 'invalid', field: 'body', max: COMMENT_MAX }, 400);
+  if (!parsed.success || textProblem('comment', parsed.data.body) !== null) return c.json({ error: 'invalid', field: 'body', max: COMMENT_MAX }, 400);
   const refused = await guardCommentPost(c, player.id, parsed.data.body);
   if (refused) return refused;
   const target = targetOf(c.req.param('userId'), c.req.param('gym'), c.req.param('day'));

@@ -294,6 +294,13 @@ describe('session comments', () => {
     expect((await comment(a, a, { body: 'x'.repeat(COMMENT_MAX) })).status).toBe(201);
   });
 
+  it('a comment of many lines, stacked marks or a link is 400', async () => {
+    const a = await player('Ada');
+    send(a.id, NOW - HOUR);
+    for (const body of ['a\n'.repeat(250), 'a\n\n\nb', 'a' + '\u0301'.repeat(40), 'see www.example.com']) expect((await comment(a, a, { body })).status, body).toBe(400);
+    expect((await comment(a, a, { body: 'Strong day\n\nproud of it' })).status).toBe(201);
+  });
+
   it('the 31st comment within an hour is 429; an hour later it works again', async () => {
     const a = await player('Ada');
     const b = await player('Bo');

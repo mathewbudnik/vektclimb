@@ -157,6 +157,15 @@ describe('text rules', () => {
     for (const t of ['ｈｔｔｐｓ：／／x.io', 'w\u034Fww.spam', 'ｗｗｗ．ｘ．ｃｏｍ', 'https:\u200b//evil.com', 'w\u200cww.x', 'see www.x.io', 'ftp:\u2060//a']) expect(hasLink(t), t).toBe(true);
     for (const t of ['Awww. so close', 'V4.no', 'awww.', 'a:b']) expect(hasLink(t), t).toBe(false);
   });
+  it('a comment holds at most 10 line breaks and never 3 in a row; a description is unchanged', () => {
+    expect(textProblem('comment', Array(11).fill('a').join('\n'))).toBeNull();
+    expect(textProblem('comment', Array(12).fill('a').join('\n'))).toBe('control');
+    expect(textProblem('comment', 'a\n\nb')).toBeNull();
+    expect(textProblem('comment', 'a\n\n\nb')).toBe('control');
+    expect(textProblem('comment', 'a\n \n\t\nb')).toBe('control');
+    expect(textProblem('comment', 'a\n'.repeat(250))).toBe('control');
+    expect(textProblem('description', Array(12).fill('a').join('\n'))).toBeNull();
+  });
   it('textProblem names the rule that failed, and agrees with the schemas', () => {
     expect(textProblem('name', 'Crimp line')).toBeNull();
     expect(textProblem('name', '   ')).toBe('empty');

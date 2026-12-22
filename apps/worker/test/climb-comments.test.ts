@@ -96,6 +96,25 @@ describe('POST /api/climbs/:id/comments', () => {
     expect(rows()).toEqual([]);
   });
 
+  it.each([
+    ['250 lines', 'a\n'.repeat(250)],
+    ['three line breaks in a row', 'top\n\n\nout'],
+    ['stacked marks', 'a' + '\u0301'.repeat(40)],
+    ['a link', 'beta at https://example.com'],
+    ['a direction mark', 'nice\u200e'],
+  ])('%s is 400 invalid', async (_n, body) => {
+    const me = await player('Mat');
+    const res = await post('c1', { body }, me.cookie);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'invalid' });
+    expect(rows()).toEqual([]);
+  });
+
+  it('a few lines with one blank line still post', async () => {
+    const me = await player('Mat');
+    expect((await post('c1', { body: 'Start low\n\nmatch the jug\nthen big move' }, me.cookie)).status).toBe(201);
+  });
+
   it('500 characters is fine', async () => {
     const me = await player('Mat');
     expect((await post('c1', { body: 'x'.repeat(COMMENT_MAX) }, me.cookie)).status).toBe(201);
