@@ -134,7 +134,7 @@ test.describe('Log from anywhere', () => {
       await expect(sheet.locator('[data-climbs] button').first()).toBeVisible(); // climbs to log, one tap away
       await expect(page).toHaveURL((u) => u.pathname === '/');
       await page.waitForTimeout(700); // the camera settles on the piece
-      await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/take-it-back-opens-piece-${scheme}-${info.project.name}.png` });
+      if (process.env.SHOTS) await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/take-it-back-opens-piece-${scheme}-${info.project.name}.png` });
     }
     expect(errors).toEqual([]);
   });

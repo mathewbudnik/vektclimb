@@ -265,7 +265,7 @@ test.describe('the tag step', () => {
     const tops = await row.getByRole('button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(new Set(tops).size, 'one line').toBe(1);
     await expect(row.getByRole('button', { name: 'More' })).toBeVisible();
-    await page.screenshot({ path: 'docs/screenshots/tag-step/long-names-light-375.png' });
+    if (process.env.SHOTS) await page.screenshot({ path: 'docs/screenshots/tag-step/long-names-light-375.png' });
     expect(errors).toEqual([]);
   });
 
@@ -326,7 +326,7 @@ test.describe('the tag step', () => {
     await chip(page, 'Crimp').click();
     await expect(chip(page, 'Crimp')).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => events).toContain('tag offline');
-    if (info.project.name === 'mobile') await page.screenshot({ path: 'docs/screenshots/tag-step/queued-light-390.png' });
+    if (process.env.SHOTS && info.project.name === 'mobile') await page.screenshot({ path: 'docs/screenshots/tag-step/queued-light-390.png' });
     // The network is back: the send syncs, then the tag follows it.
     down = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -389,12 +389,12 @@ test.describe('the tag step', () => {
       await chip(page, 'Heel hook').click();
       await page.waitForTimeout(1500); // the slide-in and count-ups settle
       const dir = 'docs/screenshots/tag-step';
-      await page.screenshot({ path: `${dir}/step-${theme}-${info.project.name}.png` });
+      if (process.env.SHOTS) await page.screenshot({ path: `${dir}/step-${theme}-${info.project.name}.png` });
       await tagStep(page).getByRole('button', { name: 'Skip' }).click();
-      await page.screenshot({ path: `${dir}/next-${theme}-${info.project.name}.png` });
+      if (process.env.SHOTS) await page.screenshot({ path: `${dir}/next-${theme}-${info.project.name}.png` });
       await moment.getByRole('button', { name: 'Continue' }).click();
       await expect(moment).toHaveCount(0);
-      await page.screenshot({ path: `${dir}/after-continue-${theme}-${info.project.name}.png` });
+      if (process.env.SHOTS) await page.screenshot({ path: `${dir}/after-continue-${theme}-${info.project.name}.png` });
       expect(errors).toEqual([]);
     });
   }

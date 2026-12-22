@@ -333,7 +333,7 @@ for (const shot of SHOTS) {
       expect(await captionLines(page)).toBe(1);
       expect((await banner(page).boundingBox())!.height).toBeLessThanOrEqual(57);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
-      await page.screenshot({ path: `docs/screenshots/check-in-2026-12-03/state-${shot.state}-map-light-mobile.png` });
+      if (process.env.SHOTS) await page.screenshot({ path: `docs/screenshots/check-in-2026-12-03/state-${shot.state}-map-light-mobile.png` });
 
       const sheet = await markOne(page);
       const status = sheet.locator(`[data-checkin-place="sheet"][data-checkin="${shot.state}"]`);
@@ -344,7 +344,7 @@ for (const shot of SHOTS) {
       expect(box.x + box.width).toBeLessThanOrEqual(390);
       expect(await sheet.locator('[data-log-when-row]').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
-      await page.screenshot({ path: `docs/screenshots/check-in-2026-12-03/state-${shot.state}-sheet-light-mobile.png` });
+      if (process.env.SHOTS) await page.screenshot({ path: `docs/screenshots/check-in-2026-12-03/state-${shot.state}-sheet-light-mobile.png` });
     });
   });
 }
@@ -361,7 +361,7 @@ test.describe('location refused, on the Individual map', () => {
     await waitForMapReady(page);
     await expect(page.locator('[data-checkin-place="map"][data-checkin="location_off"]')).toHaveText('Location is off');
     await expect(page.locator('[data-map-hud] [data-map-header]')).toBeVisible();
-    await page.screenshot({ path: 'docs/screenshots/check-in-2026-12-03/walk5-location-off-light-mobile.png' });
+    if (process.env.SHOTS) await page.screenshot({ path: 'docs/screenshots/check-in-2026-12-03/walk5-location-off-light-mobile.png' });
   });
 });
 
@@ -428,7 +428,7 @@ test.describe('dark mode', () => {
     await page.goto('/');
     await waitForMapReady(page);
     await expect(caption(page)).toHaveText('Not checked in · Check in');
-    await page.screenshot({ path: 'docs/screenshots/check-in-2026-12-03/state-can_ask-map-dark-mobile.png' });
+    if (process.env.SHOTS) await page.screenshot({ path: 'docs/screenshots/check-in-2026-12-03/state-can_ask-map-dark-mobile.png' });
   });
 });
 

@@ -140,7 +140,7 @@ test('Traffic heat', async ({ page }, info) => {
   }
   await page.waitForTimeout(700);
   for (let turn = 0; turn < 4; turn++) {
-    await page.screenshot({ path: `${dir}-gym-${await vp.getAttribute('data-angle')}.png` });
+    if (process.env.SHOTS) await page.screenshot({ path: `${dir}-gym-${await vp.getAttribute('data-angle')}.png` });
     await quarterTurn(page);
   }
   const close: [string, string][] = [
@@ -153,7 +153,7 @@ test('Traffic heat', async ({ page }, info) => {
   for (const [name, wallId] of close) {
     await openTraffic(page);
     await closeIn(page, wallId);
-    await page.screenshot({ path: `${dir}-${name}.png` });
+    if (process.env.SHOTS) await page.screenshot({ path: `${dir}-${name}.png` });
   }
   expect(errors).toEqual([]);
 });

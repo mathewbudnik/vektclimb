@@ -7,7 +7,7 @@ import { ME as PROFILE_ME, mockGameOn, mockProfile } from './profile.fixture';
 import { areaLayers, crewMapState, mockAreas } from './areas.fixture';
 import { waitForMapReady } from './ready';
 
-// Every screen off the map, in both modes, against mocked data. Writes docs/screenshots/theme-modes/<screen>-<theme>-<project>.png.
+// Every screen off the map, in both modes, against mocked data. With SHOTS=1 it writes docs/screenshots/theme-modes/<screen>-<theme>-<project>.png.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
 const SST = { latitude: 29.7712244, longitude: -95.3774621 };
@@ -18,7 +18,7 @@ const shot = async (page: Page, screen: string, theme: string) => {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
   const project = test.info().project.name;
-  await page.screenshot({ path: `docs/screenshots/theme-modes/${screen}-${theme}-${project}.png`, fullPage: true });
+  if (process.env.SHOTS) await page.screenshot({ path: `docs/screenshots/theme-modes/${screen}-${theme}-${project}.png`, fullPage: true });
 };
 
 const bg = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
