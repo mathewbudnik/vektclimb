@@ -24,8 +24,8 @@ import './setter.css';
 
 /** A field's caption: the mock-up's stat keys, a step larger. Also the header above a group of rows. */
 export const caption = 'text-[13px] font-semibold text-fg-muted';
-/** A section's title inside a screen: 20 px at the type scale's 800 (sheet titles use .type-title). */
-export const sectionTitle = 'text-[20px] leading-[1.2] font-[800] tracking-[-0.01em]';
+/** A section's title inside a screen: the app's one section head, 17/600 (sheet titles use .type-title). */
+export const sectionTitle = 'text-[17px] leading-[1.3] font-semibold';
 /** The app's one text field (design/field.ts), for selects, inputs and note boxes (a note box adds h-auto). */
 export const select = fieldInput;
 export const input = fieldInput;
