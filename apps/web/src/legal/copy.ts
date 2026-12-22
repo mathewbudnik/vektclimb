@@ -50,7 +50,6 @@ export const PRIVACY: LegalDoc = {
         'Google or Apple handles sign-in if you choose “Continue with Google” or “Sign in with Apple”. That company then knows you used VEKT.',
         'If you sign in by email, the sign-in email is sent through our email provider.',
         'Push notifications pass through your browser’s or phone’s push service, run by Apple, Google or Mozilla, which delivers them to your device.',
-        'On the website, the typeface is loaded from Google Fonts, so Google sees your IP address when the page opens. The iPhone app does not do this.',
         'Wall and climb data comes from the gym’s setting tools. It is about the walls, not about you.',
       ],
     },
