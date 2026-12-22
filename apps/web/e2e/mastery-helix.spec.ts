@@ -5,6 +5,8 @@ import { ME, mockGameOn, mockProfile } from './profile.fixture';
 // (port E2E_DEV_PORT, default 5173, which playwright.config.ts starts) instead of the production preview the other specs use.
 // The picked gym is saved per address, so it is set again here; without it the gym question covers the page.
 const HELIX_BASE = process.env.HELIX_BASE_URL ?? `http://localhost:${process.env.E2E_DEV_PORT ?? 5173}`;
+// Run it with HELIX=1 (playwright.config.ts then starts the dev server), or point HELIX_BASE_URL at one already running.
+test.skip(process.env.HELIX !== '1' && !process.env.HELIX_BASE_URL, 'needs the dev server: run with HELIX=1');
 test.use({ baseURL: HELIX_BASE, storageState: { cookies: [], origins: [{ origin: HELIX_BASE, localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] } });
 
 test.describe('Mastery Helix prototype (/mastery-proto)', () => {

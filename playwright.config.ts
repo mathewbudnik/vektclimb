@@ -38,8 +38,7 @@ export default defineConfig({
       env: { VITE_EXTRAS_DEFAULT: '1' },
       timeout: 120_000,
     },
-    // mastery-helix.spec.ts needs dev-only routes.
-    // E2E_NO_DEV=1 leaves it out (the CI smoke set has no spec that needs it).
-    ...(process.env.E2E_NO_DEV === '1' ? [] : [{ command: `npm run dev -w apps/web -- --port ${devPort} --strictPort`, url: `http://localhost:${devPort}`, reuseExistingServer: reuse, env: { VITE_EXTRAS_DEFAULT: '1' }, timeout: 120_000 }]),
+    // Only mastery-helix.spec.ts needs the dev server (dev-only routes), so it starts only with HELIX=1; without it that spec is skipped.
+    ...(process.env.HELIX !== '1' ? [] : [{ command: `npm run dev -w apps/web -- --port ${devPort} --strictPort`, url: `http://localhost:${devPort}`, reuseExistingServer: reuse, env: { VITE_EXTRAS_DEFAULT: '1' }, timeout: 120_000 }]),
   ],
 });
