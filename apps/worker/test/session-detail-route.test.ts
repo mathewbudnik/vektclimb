@@ -289,6 +289,27 @@ describe('session comments', () => {
     expect(forA.comments).toEqual([{ ...posted, own: false, author: { ...posted.author, followable: true } }]); // followable is from Ada's side
   });
 
+  it('a retry with the same id gives back the stored comment and uses no hourly room; a different body is 409 duplicate_id', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const c = await player('Cy');
+    send(a.id, NOW - HOUR);
+    const id = '8E1C1C0E-3A52-4F3E-9C55-2A1A5B0F8C11';
+    const first = await comment(b, a, { id, body: 'Strong day' });
+    expect(first.status).toBe(201);
+    const posted = SessionCommentSchema.parse(await first.json());
+    expect(posted.id).toBe(id.toLowerCase());
+    const stored = () => (f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n;
+    const acts = () => (f.db.prepare("select count(*) n from act_requests where kind = 'session_comment'").get() as { n: number }).n;
+    const again = await comment(b, a, { id, body: 'Strong day' });
+    expect(again.status).toBe(200);
+    expect(SessionCommentSchema.parse(await again.json())).toEqual(posted);
+    expect([stored(), acts()]).toEqual([1, 1]);
+    expect(await (await comment(b, a, { id, body: 'Weak day' })).json()).toEqual({ error: 'duplicate_id' });
+    expect((await comment(c, a, { id, body: 'Strong day' })).status).toBe(409);
+    expect(stored()).toBe(1);
+  });
+
   it('a NEVER word is 400 comment_not_allowed: no row, no echo, the hourly count does not move; swearing still posts', async () => {
     const a = await player('Ada');
     const b = await player('Bo');

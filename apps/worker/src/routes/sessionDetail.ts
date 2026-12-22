@@ -221,25 +221,48 @@ sessionDetailRoutes.post('/:userId/:gym/:day/comments', async (c) => {
   // Nobody comments on a private session, its owner included, nor on one with no scored send (nobody else could ever see it).
   if (!open || open.isPrivate || open.group.scored === 0) return notFound();
 
+  const answer = async (id: string, at: number, status: 200 | 201) => {
+    const { people, hidden } = await feedPeople(db, open.ctx, [player.id]);
+    const author = people.get(player.id)!;
+    await fillGrades(db, player.id, [author], hidden, now);
+    const comment: SessionComment = { id, author, body: parsed.data.body, at, own: true };
+    return c.json(comment, status);
+  };
+  // A retry whose answer was lost: the stored comment again, taking no hourly room. A deleted comment's row is gone, so its retry posts anew.
+  type Had = { owner_id: string; gym_slug: string; day: string; author_id: string; body: string; created_at: number };
+  const byId = (id: string) => db.prepare('SELECT owner_id, gym_slug, day, author_id, body, created_at FROM session_comments WHERE id = ?').bind(id).first<Had>();
+  const replayOf = (id: string, r: Had) =>
+    r.author_id === player.id && r.owner_id === target.userId && r.gym_slug === target.gym && r.day === target.day && r.body === parsed.data.body
+      ? answer(id, r.created_at, 200)
+      : c.json({ error: 'duplicate_id' }, 409);
+  const given = parsed.data.id;
+  if (given) {
+    const had = await byId(given);
+    if (had) return replayOf(given, had);
+  }
+
   // A deleted comment's row is gone, so every post is also counted where a delete can't take it back.
   if (!(await takeAct(db, player.id, 'session_comment', now))) return c.json({ error: 'rate_limited' }, 429);
   // The hourly count and the insert are one statement, so parallel posts can't slip past the limit.
-  const id = crypto.randomUUID();
-  const r = await db
-    .prepare(
-      `INSERT INTO session_comments (id, owner_id, gym_slug, day, author_id, body, created_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
-       WHERE (SELECT count(*) FROM session_comments WHERE author_id = ?5 AND created_at > ?8) < ?9`,
-    )
-    .bind(id, target.userId, target.gym, target.day, player.id, parsed.data.body, now, now - HOUR_MS, COMMENTS_PER_HOUR)
-    .run();
+  const id = given ?? crypto.randomUUID();
+  let r: D1Result;
+  try {
+    r = await db
+      .prepare(
+        `INSERT INTO session_comments (id, owner_id, gym_slug, day, author_id, body, created_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+         WHERE (SELECT count(*) FROM session_comments WHERE author_id = ?5 AND created_at > ?8) < ?9`,
+      )
+      .bind(id, target.userId, target.gym, target.day, player.id, parsed.data.body, now, now - HOUR_MS, COMMENTS_PER_HOUR)
+      .run();
+  } catch (e) {
+    // the same id landed in between (two retries at once)
+    const won = given && /UNIQUE/i.test(`${String(e)} ${String((e as { cause?: unknown }).cause ?? '')}`) ? await byId(given) : null;
+    if (won) return replayOf(given!, won);
+    throw e;
+  }
   if (r.meta.changes === 0) return c.json({ error: 'rate_limited' }, 429);
-
-  const { people, hidden } = await feedPeople(db, open.ctx, [player.id]);
-  const author = people.get(player.id)!;
-  await fillGrades(db, player.id, [author], hidden, now);
-  const comment: SessionComment = { id, author, body: parsed.data.body, at: now, own: true };
-  return c.json(comment, 201);
+  return answer(id, now, 201);
 });
 
 export const commentRoutes = new Hono<{ Bindings: Env }>();
