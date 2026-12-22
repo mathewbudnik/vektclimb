@@ -45,7 +45,8 @@ export function TerritoryBar({ shares, show, picked, onPick }: { shares: Shares;
             data-share-name={p.id}
             aria-pressed={picked === p.id}
             onClick={() => onPick(picked === p.id ? null : p.id)}
-            className={`flex h-8 min-w-0 cursor-pointer items-center gap-1.5 whitespace-nowrap ${p.own ? 'shrink-0 font-semibold text-fg' : ''}`}
+            // A 44 px touch target without changing the look: the hidden after: area reaches 6 px past each side (half the gap).
+            className={`relative flex h-8 min-w-0 cursor-pointer items-center gap-1.5 whitespace-nowrap after:absolute after:-inset-1.5 after:content-[''] ${p.own ? 'shrink-0 font-semibold text-fg' : ''}`}
             style={{ opacity: picked && picked !== p.id ? 0.4 : 1 }}
           >
             <i aria-hidden="true" className="size-[7px] shrink-0 rounded-full" style={{ background: p.hex }} />
