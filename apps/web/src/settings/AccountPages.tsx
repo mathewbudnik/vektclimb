@@ -2,6 +2,7 @@
 // the sheet's look: name, height and reach, and deleting the account.
 import type { BodySize } from '@vekt/shared';
 import { useState, type FormEvent } from 'react';
+import { ask } from '../design/confirm';
 import { haptics } from '../design/haptics';
 import { SheetRows } from '../design/sheetKit';
 import { openInBrowser } from '../native/feel';
@@ -159,7 +160,11 @@ export const GOES = ['Your name', 'Your sends', 'Your crew membership', 'Your re
 export const goesFor = (mapFirst: boolean, inCrew: boolean): string[] =>
   mapFirst && PARKED.crews && !inCrew ? GOES.filter((g) => g !== 'Your crew membership') : GOES;
 
-/** Delete account (the sheet's page and /settings/delete): what goes, the 30 days, an export first, then the red button. */
+/** The one confirm (D16) before the account goes: true once Delete is tapped. */
+export const confirmDelete = (): Promise<boolean> =>
+  ask('Delete your account? You can restore it within 30 days.', { yes: 'Delete', no: 'Cancel', destructive: true, name: 'delete-account' });
+
+/** Delete account (the sheet's page and /settings/delete): what goes, the 30 days, an export first, then the red button and its question. */
 export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | void }) {
   const me = useMe();
   const mapFirst = mapFirstOn();
@@ -184,6 +189,7 @@ export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | voi
   }
 
   async function remove() {
+    if (!(await confirmDelete())) return;
     setBusy(true);
     setError('');
     try {

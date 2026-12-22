@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SettingsSheet, heldByGate, settingsStart } from '../mapfirst/sheets/SettingsSheet';
 import { signOutFlow } from './signOut';
 import { ME_KEY } from '../session';
-import { GOES, bodySummary, goesFor } from './AccountPages';
+import { GOES, bodySummary, confirmDelete, goesFor } from './AccountPages';
+import { answerAsk, openAsk } from '../design/confirm';
 import { fetchAccountEmail } from './hooks';
 import { gameKinds, pushBlocker, pushSummary } from './NotificationsPage';
 import { FactRow, SwitchRow } from './rows';
@@ -188,5 +191,24 @@ describe('sign out', () => {
     expect(await signOutFlow(fail, async () => void calls.push('me'), () => true)).toBe(true);
     expect(calls).toEqual(['me']);
     expect(await signOutFlow(fail, async () => {}, () => false)).toBe(false);
+  });
+});
+
+describe('delete account asks first (D16)', () => {
+  it('the red button asks the one confirm, and only Delete goes on', async () => {
+    const asked = confirmDelete();
+    expect(openAsk()).toMatchObject({ text: 'Delete your account? You can restore it within 30 days.', yes: 'Delete', no: 'Cancel', destructive: true });
+    answerAsk(false);
+    expect(await asked).toBe(false);
+    const sure = confirmDelete();
+    answerAsk(true);
+    expect(await sure).toBe(true);
+  });
+
+  it('nothing is deleted before the answer is Delete', () => {
+    const src = readFileSync(join(__dirname, 'AccountPages.tsx'), 'utf8');
+    const remove = src.slice(src.indexOf('async function remove()'));
+    expect(remove).toMatch(/^async function remove\(\) \{\s*if \(!\(await confirmDelete\(\)\)\) return;/);
+    expect(remove.indexOf('confirmDelete()')).toBeLessThan(remove.indexOf('deleteAccount()'));
   });
 });

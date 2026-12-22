@@ -62,7 +62,14 @@ test('Settings → Delete account → Delete my account lands signed out', async
   await expect(page.getByText('You have 30 days to change your mind by signing back in.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Export first' })).toBeVisible();
 
+  // One question first (D16): Cancel keeps the account, Delete goes on.
+  const question = page.getByRole('alertdialog', { name: 'Delete your account? You can restore it within 30 days.' });
   await page.getByRole('button', { name: 'Delete my account' }).click();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  expect(s.posts).toEqual([]);
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  await question.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   expect(s.posts).toEqual(['delete']);
   await page.goto('/profile');
