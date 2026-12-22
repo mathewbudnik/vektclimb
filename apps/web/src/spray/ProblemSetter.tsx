@@ -29,7 +29,7 @@ import { Segmented } from '../design/Segmented';
 import { pill } from '../design/pill';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
-import { SprayBack } from './SprayBack';
+import { SprayBack, useSprayDone } from './SprayBack';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
 import { CHIP } from './chipStyle';
 import { HoldPicker } from './HoldPicker';
@@ -432,6 +432,9 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const [saving, setSaving] = useState(false);
   const once = useRef(makeOnce()).current;
   const savedRef = useRef(false);
+  const leaveTo = useSprayDone(go);
+  // To the saved problem: a new one takes the editor's place; an edit goes back to the page it was opened from, so Back doesn't show it twice.
+  const openSaved = (id: string) => (problem ? leaveTo(`/spray/problem/${encodeURIComponent(id)}`) : go(`/spray/problem/${encodeURIComponent(id)}`, { replace: true }));
   const lastKind = useRef<SaveKind>('draft');
   const [error, setError] = useState<unknown>(null);
   const [asking, setAsking] = useState(false);
@@ -517,7 +520,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
           setUnsavedId(saved.id);
           return;
         }
-        go(`/spray/problem/${encodeURIComponent(saved.id)}`, { replace: true });
+        openSaved(saved.id);
       } catch (e) {
         const o = e as { status?: unknown; code?: unknown; reason?: unknown };
         if (o.status === 401) writeBackup(user, scope, { form: f, picks: picked });
@@ -643,7 +646,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
             unsavedId !== null ? (
               <div className="flex flex-col items-start gap-1 px-4 pt-3">
                 <p role="status" className="text-[15px] leading-[1.4]">{sentUnsaved}</p>
-                <SprayPill onClick={() => go(`/spray/problem/${encodeURIComponent(unsavedId)}`, { replace: true })} plain={BTN}>Open the problem</SprayPill>
+                <SprayPill onClick={() => openSaved(unsavedId)} plain={BTN}>Open the problem</SprayPill>
               </div>
             ) :
             error !== null &&

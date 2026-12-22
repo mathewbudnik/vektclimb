@@ -16,6 +16,15 @@ export function useSprayLeave(go: (href: string) => void, fallback: string): () 
   };
 }
 
+/** After a save or a delete: the app's earlier entry, else `fallback` in place of this one, so Back never shows the same page twice. */
+export function useSprayDone(go: (href: string, opts?: { replace?: boolean }) => void): (fallback: string) => void {
+  const router = useRouter({ warn: false });
+  return (fallback) => {
+    if (router && backTarget(router.history, fallback) === 'back') router.history.back();
+    else go(fallback, { replace: true });
+  };
+}
+
 export function SprayBack({ go, fallback }: { go: (href: string) => void; fallback: string }) {
   const glass = useSprayGlass();
   const back = useSprayLeave(go, fallback);

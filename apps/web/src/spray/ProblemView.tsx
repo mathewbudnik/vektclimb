@@ -15,7 +15,7 @@ import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
 import { anon, dateLine, moreBy, next as nextWord, offlineCached, prev as prevWord } from './browseCopy';
 import { DEFAULT_BROWSE } from './browseFilter';
 import { showSetter } from './browseSession';
-import { SprayBack, useSprayLeave } from './SprayBack';
+import { SprayBack, useSprayDone, useSprayLeave } from './SprayBack';
 import { signedOut } from './problemsApi';
 import { PhotoViewer } from './PhotoViewer';
 import { FOCUS_RING } from './chipStyle';
@@ -311,6 +311,7 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayP
   const [busy, setBusy] = useState(false);
   const removed = p.holds.filter((h) => h.removed).length;
   const wallHref = `/spray/${encodeURIComponent(p.wall.id)}`;
+  const leaveTo = useSprayDone(go);
 
   async function run(job: () => Promise<unknown>, message: (e: unknown) => string = saveError) {
     if (busy) return;
@@ -396,7 +397,7 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayP
         onHide={(hidden) => void run(() => actions.hide(p.id, hidden))}
         onDelete={() => void run(async () => {
           await actions.remove(p.id);
-          go(wallHref, { replace: true });
+          leaveTo(wallHref);
         })}
       />
   );
