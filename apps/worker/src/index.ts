@@ -34,7 +34,7 @@ import { meRoutes } from './routes/me';
 import { privacyRoutes } from './routes/privacy';
 import { sweepBeta } from './beta';
 import { purgeDeleted } from './purge';
-import { pushSweep } from './push/sweep';
+import { PUSH_CRON, pushSweep } from './push/sweep';
 import { pushRoutes } from './routes/push';
 import { reactionRoutes } from './routes/reactions';
 import { adminReportRoutes, reportRoutes } from './routes/reports';
@@ -257,12 +257,21 @@ app.onError((err, c) => {
 // Every 10 minutes: roll each gym's league week (idempotent; signed-in league reads also roll it lazily), lock scouted climbs
 // that timed out, then purge accounts deleted more than 30 days ago.
 // A second trigger (SYNC_CRON) reads Plastic for set changes, apart from the rest so neither can hold the other up.
+// A third (PUSH_CRON) sweeps pushes, so a slow sweep can't hold up automated reports or the export prune.
 const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) => {
   if (controller.cron === SYNC_CRON) {
     try {
       await syncTurn(env, controller.scheduledTime);
     } catch (err) {
       console.error('plastic sync turn failed', err); // the gym's next turn retries
+    }
+    return;
+  }
+  if (controller.cron === PUSH_CRON) {
+    try {
+      await pushSweep(env, controller.scheduledTime);
+    } catch (err) {
+      console.error('push sweep failed', err);
     }
     return;
   }
@@ -301,11 +310,6 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     await sweepBeta(env, controller.scheduledTime);
   } catch (err) {
     console.error('beta clip sweep failed', err); // the next tick retries
-  }
-  try {
-    await pushSweep(env, controller.scheduledTime);
-  } catch (err) {
-    console.error('push sweep failed', err);
   }
   try {
     await makeDueRuns(env, controller.scheduledTime);
