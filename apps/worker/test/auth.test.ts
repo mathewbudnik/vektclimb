@@ -93,6 +93,17 @@ describe('POST /api/auth/dev', () => {
       }
     });
 
+    it('stops guessing the passcode after 10 tries from one address, even a right one', async () => {
+      const ip = { 'cf-connecting-ip': '10.77.0.1' };
+      for (let i = 0; i < 10; i++) expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: 'q'.repeat(24) }, ip, staging())).status).toBe(403);
+      const res = await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: PASS }, ip, staging());
+      expect(res.status).toBe(429);
+      expect(await res.json()).toEqual({ error: 'rate_limited' });
+      expect(res.headers.getSetCookie()).toEqual([]);
+      // Another address is not held up.
+      expect((await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: PASS }, { 'cf-connecting-ip': '10.77.0.2' }, staging())).status).toBe(200);
+    });
+
     it('rejects any email outside @vekt.test, even with the passcode', async () => {
       for (const email of ['owner@example.com', 'sam@vekt.test.example.com']) {
         const res = await post('/api/auth/dev', { email, passcode: PASS }, {}, staging());

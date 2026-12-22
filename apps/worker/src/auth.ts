@@ -447,6 +447,7 @@ export async function appleCode(c: C) {
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
+const DEV_MAX_ATTEMPTS = 10; // staging passcode tries per IP per window
 
 /** Constant-time string comparison: hash both sides, then compare every byte. */
 async function safeEqual(a: string, b: string): Promise<boolean> {
@@ -516,6 +517,19 @@ export async function devSignIn(c: C) {
   if (!body.success) return c.json({ error: 'invalid', field: 'email' }, 400);
   if (c.env.ENVIRONMENT === 'staging') {
     if (!body.data.email.endsWith('@vekt.test')) return c.json({ error: 'test_accounts_only', field: 'email' }, 403);
+    // Per IP, like previewLogin; the 'dev:' prefix keeps these counts apart from the preview key's.
+    const db = c.env.DB;
+    const ip = `dev:${c.req.header('cf-connecting-ip') ?? 'unknown'}`;
+    const now = Date.now();
+    await db.prepare('DELETE FROM preview_login_attempts WHERE at < ?').bind(now - WINDOW_MS).run();
+    const recorded = await db
+      .prepare(
+        `INSERT INTO preview_login_attempts (ip, at)
+         SELECT ?1, ?2 WHERE (SELECT count(*) FROM preview_login_attempts WHERE ip = ?1 AND at >= ?3) < ?4`,
+      )
+      .bind(ip, now, now - WINDOW_MS, DEV_MAX_ATTEMPTS)
+      .run();
+    if (recorded.meta.changes === 0) return c.json({ error: 'rate_limited' }, 429);
     if (!(await safeEqual(body.data.passcode ?? '', c.env.STAGING_PASSCODE!))) return c.json({ error: 'wrong_passcode', field: 'passcode' }, 403);
   }
   const { headers } = await getAuth(c).api.devSession({ body: { email: body.data.email }, headers: c.req.raw.headers, returnHeaders: true });
