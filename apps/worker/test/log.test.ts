@@ -1383,12 +1383,20 @@ describe('logging a send: the same answer from fewer reads (D37b)', () => {
     await r.settle();
   });
 
-  it('reads the database 49 times before answering (53 before D37b), counting each batched statement', async () => {
+  it('reads the bounty rows of every claimable send in one query', async () => {
+    const { cookie } = await player();
+    const r = await logAs({ cookie }, batch());
+    expect(r.body.bounties).toHaveLength(3);
+    expect(r.pathSql.filter((q) => q.includes('FROM bounties') && q.includes('climb_id'))).toHaveLength(1);
+    await r.settle();
+  });
+
+  it('reads the database 47 times before answering (53 before D37b), counting each batched statement', async () => {
     const { cookie, id } = await player();
     addTries(id, 'v1', 3);
     addTries(id, 'v3a', 2);
     const r = await logAs({ cookie }, batch());
-    expect(r.pathReads).toBe(49);
+    expect(r.pathReads).toBe(47);
     await r.settle();
   });
 });
