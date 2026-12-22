@@ -12,7 +12,6 @@
     "test": "npm test --workspaces --if-present",
     "build": "npm run build -w apps/web && npm run build -w apps/worker",
     "dev": "npm run dev -w apps/web",
-    "deploy:preview": "npm run hold-model && npm run build -w apps/web && npm run deploy:preview -w apps/worker",
     "build:live": ". ./tools/build-flags.sh && npm run build -w apps/web",
     "deploy": "npm run hold-model && npm run build:live && npm run deploy -w apps/worker",
     "hold-model": "node tools/fetch-hold-model.mjs",
