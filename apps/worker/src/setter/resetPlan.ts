@@ -15,6 +15,7 @@ import { body, fail, gymOf, requireStaff, type GymRef, type Staff } from './acce
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { localDay } from './assignment';
 import { shortDay } from './claims';
+import { dropOrphanedMedia } from './media';
 import { afterResponse, boardLink, noticeInserts, pushNotices } from './notify';
 import { PUBLISH_HOLD_MS } from './publish';
 import { requireVektRun } from './sets';
@@ -225,6 +226,7 @@ resetPlanRoutes.post('/gyms/:slug/plans/reset', async (c) => {
       throw e;
     }
     afterResponse(c, pushNotices(c.env, told.ids));
+    await dropOrphanedMedia(c.env, gym.id, at); // the plans it dropped take their media
     for (const w of going) {
       if (!w.old) continue;
       await dropRecaps(c.env, w.old.setId);

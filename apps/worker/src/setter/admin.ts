@@ -30,6 +30,7 @@ import { validFloorLines } from '../db/snapshot';
 import { endSetAndBank } from '../sets/lifecycle';
 import { body, fail, gymOf, requireStaff, type C, type GymRef } from './access';
 import { DEFAULT_STRETCH } from './due';
+import { dropOrphanedMedia } from './media';
 import { requireVektRun } from './sets';
 import { listStaff, staffName } from './staff';
 import { wallOf } from './wall';
@@ -471,6 +472,7 @@ adminRoutes.post('/sets/:id/delete', async (c) => {
       db.prepare("DELETE FROM setter_sets WHERE id = ? AND status = 'pending' AND NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ?)").bind(set.id, set.id),
     ]);
     if (res[2]!.meta.changes === 0) return fail(c, 409, 'changed'); // taken or published since the read
+    await dropOrphanedMedia(c.env, set.gym_id, at);
     return c.json({ ok: true });
   }
 

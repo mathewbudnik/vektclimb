@@ -14,6 +14,7 @@ import { listStaff } from './staff';
 import { unreadOf } from './notices';
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { placeHeld, shortDay } from './claims';
+import { dropOrphanedMedia } from './media';
 import { afterResponse, boardLink, holderDrafts, noticeInserts, pushNotices, type NoticeDraft } from './notify';
 import { gymTargets, stampOf } from './targets';
 
@@ -354,6 +355,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     try {
       await db.batch(statements);
       afterResponse(c, pushNotices(c.env, pushIds));
+      await dropOrphanedMedia(c.env, gym.id, at); // the slots and sets this save deleted take their media
     } catch (e) {
       if (isSecondPending(e)) {
         // a pending set landed on a wall since the read; the batch rolled back. Say which of the new walls it was.

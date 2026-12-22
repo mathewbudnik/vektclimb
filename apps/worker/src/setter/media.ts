@@ -105,6 +105,22 @@ export async function dropDeletedClimbMedia(env: Env, where: { climbIds: string[
   await dropRows(env, results, at);
 }
 
+/**
+ * Remove the media whose climb or set row is gone: clearing a plan, dropping a wall from the day and deleting a planned
+ * set delete those rows outright, so there is nothing left to join on. Called after each of them.
+ */
+export async function dropOrphanedMedia(env: Env, gymId: string, at: number): Promise<void> {
+  if (!env.SETTER_MEDIA) return;
+  const { results } = await env.DB
+    .prepare(
+      `SELECT m.id, m.key FROM setter_media m LEFT JOIN setter_climbs sc ON sc.id = m.climb_id LEFT JOIN setter_sets ss ON ss.id = m.set_id
+       WHERE m.gym_id = ? AND m.deleted_at IS NULL AND ((m.climb_id IS NOT NULL AND sc.id IS NULL) OR (m.set_id IS NOT NULL AND ss.id IS NULL))`,
+    )
+    .bind(gymId)
+    .all<{ id: string; key: string }>();
+  await dropRows(env, results, at);
+}
+
 // ---- who may change what ----
 
 type ClimbRef = { id: string; set_id: string; gym_id: string; set_status: string; claimed_by: string | null; stripped_at: number | null; deleted_at: number | null };
