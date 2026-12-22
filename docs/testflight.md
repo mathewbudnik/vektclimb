@@ -34,7 +34,7 @@ Google in the app: the iOS client exists since 2026-12-19 ("VEKT iOS" in the VEK
 |---|---|
 | Bundle ID | `com.vektclimb.app` in `capacitor.config.ts` and in both build configs |
 | Watch (per PR #35, not built here) | `com.vektclimb.app.watchkitapp`, `WKCompanionAppBundleIdentifier` = `com.vektclimb.app`, HealthKit entitlement, embedded in the App target ("Embed Watch Content" + target dependency), so archiving App ships the Watch app |
-| Version / build | `MARKETING_VERSION 1.0`, `CURRENT_PROJECT_VERSION 1`. **Every upload needs a higher build number:** bump `CURRENT_PROJECT_VERSION` in Xcode (target → General → Build) on the App target, and on the Watch target to the same number |
+| Version / build | `MARKETING_VERSION 1.0`. **Every upload needs a higher build number:** no hand bumps. `npm run build:ios` runs `tools/ios-build-number.sh`, which sets `CURRENT_PROJECT_VERSION` on the App and the Watch to the commit count (`git rev-list --count HEAD`), so it only goes up. The change it makes to `project.pbxproj` needs no commit. `DEVELOPMENT_TEAM` is in the project for all four configs |
 | Entitlements (`App/App.entitlements`) | `aps-environment` (Xcode switches it to production when it exports for TestFlight), Sign in with Apple, HealthKit. No Associated Domains: none are used |
 | Info.plist usage strings | Location (when in use), Health share, Health update. No camera, photos or microphone: beta video is hidden until R2 |
 | Export compliance | `ITSAppUsesNonExemptEncryption = NO` (HTTPS only), so App Store Connect won't ask per build |
