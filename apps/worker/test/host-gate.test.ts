@@ -62,6 +62,12 @@ describe('production /api host gate', () => {
     }
   });
 
+  it('leaves a local wrangler dev alone even when ENVIRONMENT is still production', async () => {
+    for (const host of ['localhost:8787', '127.0.0.1:8787', '[::1]:8787', 'vekt.localhost:5173']) {
+      expect((await app.request(`http://${host}/api/health`, {}, live())).status).toBe(200);
+    }
+  });
+
   it('does nothing when AUTH_URL is unset', async () => {
     expect((await app.request('http://localhost/api/health', {}, base({ ENVIRONMENT: 'production' }))).status).toBe(200);
   });

@@ -148,8 +148,12 @@ app.use('/api/*', async (c, next) => {
 });
 // D39: live answers /api only on its own address (AUTH_URL). The workers.dev and preview addresses skip the zone's
 // rules, so they get a 404; index.html still forwards their pages. Staging and local runs (other ENVIRONMENTs) are untouched.
+// So is a local host: wrangler.jsonc says production, and `wrangler dev` without --var ENVIRONMENT keeps it. A deployed
+// Worker is never reached on these names.
+const isLocalHost = (h: string) => h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h.endsWith('.localhost');
 app.use('/api/*', async (c, next) => {
-  if (c.env.ENVIRONMENT === 'production' && c.env.AUTH_URL && new URL(c.req.url).host !== new URL(c.env.AUTH_URL).host) {
+  const url = new URL(c.req.url);
+  if (c.env.ENVIRONMENT === 'production' && c.env.AUTH_URL && !isLocalHost(url.hostname) && url.host !== new URL(c.env.AUTH_URL).host) {
     return c.json({ error: 'not_found' }, 404);
   }
   return next();
