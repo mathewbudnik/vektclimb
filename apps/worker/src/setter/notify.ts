@@ -57,14 +57,6 @@ export function afterResponse(c: C, p: Promise<unknown>): void {
   }
 }
 
-/** Writes notices on their own (an event with nothing else to write, such as a refused publish) and pushes them. */
-export async function notifyNow(c: C, gymId: string, actor: string, drafts: NoticeDraft[]): Promise<void> {
-  const { statements, ids } = noticeInserts(c.env.DB, gymId, actor, drafts, null, Date.now());
-  if (!statements.length) return;
-  await c.env.DB.batch(statements);
-  afterResponse(c, pushNotices(c.env, ids));
-}
-
 type Outgoing = { id: string; kind: NoticeKind; text: string; link: string; user_id: string | null };
 type Sub = { id: string; endpoint: string | null; p256dh: string | null; auth: string | null; apns_token: string | null };
 
