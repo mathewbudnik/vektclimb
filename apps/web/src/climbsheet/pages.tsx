@@ -4,10 +4,10 @@
 // report and block forms are in forms.tsx, shared with the feed's safety page; the list rows are lists/AddToList's).
 import { useRouter } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { COMMENT_MAX, MISSING_CLIMB_NOTE_MAX, type ClimbComment, type GymClimb, type GymSlug } from '@vekt/shared';
+import { useState, type ReactNode } from 'react';
+import { MISSING_CLIMB_NOTE_MAX, type ClimbComment, type GymClimb, type GymSlug } from '@vekt/shared';
 import { BetaStrip } from '../beta/BetaStrip';
-import { commentErrorFor, counterText, editedComposer, loadErrorLine, menuActions, type CommentAction } from '../climb/comments';
+import { commentErrorFor, loadErrorLine, menuActions, type CommentAction } from '../climb/comments';
 import { useClimbComments } from '../climb/useClimbComments';
 import { boxOf, GlassMenu, type Box } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
@@ -21,6 +21,7 @@ import { useTry } from '../projects/useClimbState';
 import { onboardingHref } from '../screens/Onboarding';
 import { FillButton, fieldInput, fieldLabel } from '../settings/rows';
 import { colourName, gradeText } from './climbFacts';
+import { CommentComposer } from './CommentComposer';
 import { BlockForm, PAIR, RED, ReportForm } from './forms';
 
 export type CommentStep = 'delete' | 'reportComment' | 'reportClimber' | 'block';
@@ -71,59 +72,6 @@ type Thread = ReturnType<typeof useClimbComments>;
 
 const ACTION_STEP: Record<CommentAction, CommentStep> = { Delete: 'delete', 'Report comment': 'reportComment', Block: 'block', 'Report climber': 'reportClimber' };
 const ACTION_ICON: Record<CommentAction, RemixName> = { Delete: 'deleteBin', 'Report comment': 'flag', Block: 'forbid', 'Report climber': 'errorWarning' };
-
-function Composer({ thread }: { thread: Thread }) {
-  const [{ text, error }, setComposer] = useState({ text: '', error: '' });
-  const [busy, setBusy] = useState(false);
-  const body = text.trim();
-  const counter = counterText(text.length);
-  const id = useId();
-
-  async function submit(e?: FormEvent) {
-    e?.preventDefault();
-    if (!body || busy) return;
-    setBusy(true);
-    setComposer((c) => ({ ...c, error: '' }));
-    try {
-      if (await thread.post(body)) {
-        setComposer({ text: '', error: '' });
-        haptic('commit');
-      }
-    } catch (err) {
-      setComposer((c) => ({ ...c, error: commentErrorFor(err) })); // the text stays in the box
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form data-climb-comment-composer onSubmit={(e) => void submit(e)} className="mx-4 mt-2 flex flex-col gap-2">
-      <label htmlFor={id} className="sr-only">
-        Add a comment
-      </label>
-      <textarea
-        id={id}
-        rows={2}
-        value={text}
-        maxLength={COMMENT_MAX}
-        placeholder="Add a comment"
-        onChange={(e) => setComposer((c) => editedComposer(c, e.target.value))}
-        className={`${fieldInput} h-auto resize-none py-3 leading-[1.4]`}
-      />
-      {error && (
-        <p role="alert" className="text-[13px]">
-          {error}
-        </p>
-      )}
-      <div className="flex items-center justify-end gap-3">
-        {counter && <span className="text-[13px] text-fg-muted tabular-nums">{counter}</span>}
-        <GlassTile name="post" label="Post comment" onTap={() => void submit()} className={`type-label h-10 rounded-full px-4 ${!body || busy ? 'opacity-40' : ''}`}>
-          Post
-        </GlassTile>
-      </div>
-    </form>
-  );
-}
 
 /** Not a SheetRow: it holds its own button (the "…"), and SheetRow is a button. A list item in SheetRows. */
 function CommentRow({ comment, now, onMore, onPerson }: { comment: ClimbComment; now: number; onMore: (from: Box) => void; onPerson: (userId: string) => void }) {
@@ -187,7 +135,7 @@ export function CommentsPage({ climbId, live, onPerson, onStep }: { climbId: str
   return (
     <div data-climb-comments>
       {live ? (
-        <Composer thread={thread} />
+        <CommentComposer marker="data-climb-comment-composer" post={thread.post} errorFor={commentErrorFor} />
       ) : (
         <p data-climb-comments-closed className={`${QUIET} px-5 pt-1`}>
           This climb is no longer on the wall. Comments are closed.

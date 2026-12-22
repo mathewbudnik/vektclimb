@@ -10,6 +10,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useMemo, useState } from 'react';
 import { STATUS_NAMES, ageTone, type SetterClimb, type SetterDue, type SetterGym } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
+import { fieldInput } from '../design/field';
 import { call, wallLabel, useRefreshSetter, useSetterDue, useSetterFloor, useSetterGym, useSetterWall, useTasks } from './api';
 import { useMediaEnabled, useSetMedia } from './apiMedia';
 import { kindOf, useSetterRopes } from './apiRopes';
@@ -78,7 +79,8 @@ export function cardOrder(climbs: SetterClimb[], sort: CardSort, asc: boolean, h
 
 type DueWall = SetterDue['walls'][number];
 
-const field = 'min-h-11 w-full rounded-[12px] bg-white/[0.08] px-3 text-[16px] font-normal tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--setter-accent)]/70';
+/** The app's one text field (design/field.ts), with plain-weight figures under a semibold label. */
+const field = `${fieldInput} font-normal tabular-nums`;
 
 function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall: DueWall; gymDefault: number; onClose: () => void }) {
   const refresh = useRefreshSetter();

@@ -7,10 +7,12 @@
 // More holds the private switch on your own session, and Unfollow, Report and Block on someone else's; Report and Block
 // push inside the same sheet, with the app's own safety steps (safety/) as their body.
 import { useQueryClient } from '@tanstack/react-query';
-import { COMMENT_MAX, NOTE_MAX, gymInfo, parseSessionId, type SessionComment, type SessionDetail } from '@vekt/shared';
+import { NOTE_MAX, gymInfo, parseSessionId, type SessionComment, type SessionDetail } from '@vekt/shared';
 import { AnimatePresence } from 'motion/react';
 import { useState, type FormEvent } from 'react';
+import { CommentComposer } from '../../climbsheet/CommentComposer';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
+import { fieldInput } from '../../design/field';
 import { haptic } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
 import { AvatarChip, GlassTile, SheetHeadButton, SheetRow, SheetRows } from '../../design/sheetKit';
@@ -223,7 +225,7 @@ function EditPanel({ c, sessionDay, busy, error, onSave, onCancel }: { c: Climb;
           rows={3}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Beta, how it felt, what to try next"
-          className="min-h-[88px] w-full resize-none rounded-[14px] bg-white/[0.08] px-4 py-3 text-[16px] text-fg outline-none placeholder:text-[#8E8D95] focus-visible:ring-2 focus-visible:ring-white/30"
+          className={`${fieldInput} h-auto resize-none py-3 leading-[1.4]`}
         />
       </label>
       <div className="flex items-center gap-2">
@@ -411,48 +413,8 @@ function CommentRow({ comment, now, onMore, open }: { comment: SessionComment; n
 
 function Composer({ sessionId }: { sessionId: string }) {
   const qc = useQueryClient();
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const body = text.trim();
-  async function submit(e?: FormEvent) {
-    e?.preventDefault();
-    if (!body || busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await addComment(qc, sessionId, body);
-      haptic('commit');
-      setText('');
-    } catch (err) {
-      setError(commentError(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <form data-comment-composer onSubmit={(e) => void submit(e)} className="mx-4 mt-3 flex flex-col gap-1.5">
-      <div className="flex items-center gap-2">
-        <input
-          aria-label="Add a comment"
-          placeholder="Add a comment"
-          value={text}
-          maxLength={COMMENT_MAX}
-          onChange={(e) => setText(e.target.value)}
-          className="h-11 min-w-0 flex-1 rounded-full bg-white/[0.08] px-4 text-[16px] text-fg outline-none placeholder:text-[#8E8D95] focus-visible:ring-2 focus-visible:ring-white/30"
-        />
-        {/* The glass climb sheet's Post; Enter in the field posts too (the form's one field). */}
-        <GlassTile name="post" label="Post comment" onTap={() => void submit()} className={`type-label h-11 shrink-0 rounded-full px-4 ${!body || busy ? 'opacity-40' : ''}`}>
-          Post
-        </GlassTile>
-      </div>
-      {error && (
-        <p role="alert" className="px-2 text-[13px]">
-          {error}
-        </p>
-      )}
-    </form>
-  );
+  // The climb sheet's comment box, so the two match.
+  return <CommentComposer marker="data-comment-composer" post={(body) => addComment(qc, sessionId, body).then(() => true)} errorFor={commentError} />;
 }
 
 function SessionComments({ detail, now, onSafety }: { detail: SessionDetail; now: number; onSafety: (s: Safety) => void }) {
