@@ -65,7 +65,7 @@ export function commentActions(comment: Pick<SessionComment, 'own'>, sessionOwn:
 
 // ---------- the ⋯ sheet ----------
 
-type Step = 'menu' | 'reportComment' | 'reportClimber' | 'block';
+type Step = 'menu' | 'confirmDelete' | 'reportComment' | 'reportClimber' | 'block';
 
 function CommentSheet({ comment, sessionId, sessionOwn, onClose }: { comment: SessionComment; sessionId: string; sessionOwn: boolean; onClose: () => void }) {
   const qc = useQueryClient();
@@ -93,12 +93,12 @@ function CommentSheet({ comment, sessionId, sessionOwn, onClose }: { comment: Se
   }
 
   const pick: Record<CommentAction, () => void> = {
-    Delete: () => void remove(),
+    Delete: () => setStep('confirmDelete'), // asks first, as a climb's comment does (climb/ClimbComments.tsx)
     'Report comment': () => setStep('reportComment'),
     Block: () => setStep('block'),
     'Report climber': () => setStep('reportClimber'),
   };
-  const title = step === 'block' ? `Block ${comment.author.name}?` : step === 'reportComment' ? 'Report comment' : step === 'reportClimber' ? `Report ${comment.author.name}` : name;
+  const title = step === 'confirmDelete' ? 'Delete comment' : step === 'block' ? `Block ${comment.author.name}?` : step === 'reportComment' ? 'Report comment' : step === 'reportClimber' ? `Report ${comment.author.name}` : name;
 
   return (
     <Sheet title={title} onClose={close}>
@@ -114,6 +114,25 @@ function CommentSheet({ comment, sessionId, sessionOwn, onClose }: { comment: Se
               {error}
             </p>
           )}
+        </div>
+      )}
+      {step === 'confirmDelete' && (
+        <div data-comment-confirm role="group" aria-label="Delete this comment" className="flex flex-col gap-1 pb-3">
+          <p className="text-[15px] font-semibold">Delete this comment?</p>
+          <p className="text-[13px] text-fg-muted">This can't be undone.</p>
+          {error && (
+            <p role="alert" className="text-[15px] font-medium">
+              {error}
+            </p>
+          )}
+          <div className="flex items-center gap-2 pt-1">
+            <button type="button" disabled={busy} onClick={() => void remove()} className="vekt-press inline-flex min-h-[44px] items-center rounded-full border border-red px-4 text-[15px] font-semibold text-red disabled:opacity-40">
+              Delete
+            </button>
+            <button type="button" disabled={busy} onClick={() => setStep('menu')} className="vekt-press min-h-[44px] px-3 text-[15px] font-medium underline underline-offset-4">
+              Keep
+            </button>
+          </div>
         </div>
       )}
       {step === 'reportComment' && <ReportSheet target={{ type: 'comment', id: comment.id }} onDone={close} onSent={() => setChanged(true)} />}
