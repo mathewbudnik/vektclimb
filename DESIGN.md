@@ -43,7 +43,7 @@ The one look every screen is built to, climber and setter, signed in and signed 
 
 **Type**
 - Family: Bricolage Grotesque, normal width, everywhere (`--font-sans`). Numbers are tabular.
-- Scale: `.type-title` 28 / 800, `.type-number` 44 / 800 (big numbers on You), `.type-body` 16 / 400, `.type-label` 13 / 600, `.type-caption` 12 / 400. Row text is 15 and 17 for stat values.
+- Scale: `.type-title` 22 / 800 (28 until 2026-12-20, so a title fits beside its buttons), `.type-number` 44 / 800 (big numbers on You), `.type-body` 16 / 400, `.type-label` 13 / 600, `.type-caption` 12 / 400. Row text is 15 and 17 for stat values.
 - Titles and big numbers are 800. Everything else is 400 to 600.
 - Words on buttons, tabs and selects are 500, set once in `glass.css`. A button that is a heading (`font-[800]`) keeps its weight.
 - No uppercase eyebrows, no spaced mono labels.
@@ -51,10 +51,10 @@ The one look every screen is built to, climber and setter, signed in and signed 
 **Glass**
 - Glass is for controls: buttons, round icon buttons, chips, tabs, tiles (`GlassButton`, `Glass`, `GlassTile`, `SheetHeadButton`, `GlassMenu`). Not for page backgrounds and not for cards.
 - Body is clear: `--gk-fill` white 0.03, `--gk-blur` blur 30 / saturate 300% / brightness 0.94 over the map, so it takes on the colour behind it. No grey gradient, no inner shadow, no coloured edge.
-- The specular rim is a 1 px gradient ring (`--gk-edge`), bright at the top left and bottom right. A picked chip is plain white with no rim.
+- The specular rim is a 1 px gradient ring (`--gk-edge`), bright at the top left and bottom right. A picked chip is plain white with no rim; on the setter side it is pink `--select` `#FF4FA3` with `--on-select` `#1A0B3D` words.
 - Press: the glass tips about 5 degrees toward the finger, scales to 0.97 and lights up under the finger (`design/tilt.ts`, `--gk-finger`). On release it springs back past flat (`--tilt-ease`, `--tilt-ms` 400 ms). Held 350 ms it stands up, grows to 1.14 and opens its menu. A light haptic goes with the press. Reduced motion: no lean or scale; the light stays.
-- Flat glass: inside a sheet or menu (`.vekt-glass-sheet`, `.vekt-glass-menu`) and on setter pages (`.setter-flat`) the fill is 0.07 and blur 14 px, with no lift shadow. The rim stays.
-- Sheets (`GlassSheet`): fill 0.9 (was 0.66 until 2026-12-16), blur 40, saturate 220%. Menus: `--gk-menu-*`.
+- Flat glass (owner 2026-12-20: glass only where it is standard): the full glass above is only on the layer floating over the content (`data-glass-layer`: the map's buttons and dock, the setter's tab bar, the buttons over a wall). Anywhere else, inside a sheet or menu (`.vekt-glass-sheet`, `.vekt-glass-menu`) and on setter pages (`.setter-flat`), a glass control is a plain fill: white 0.1 (0.18 pressed), no blur, no rim, no lift shadow.
+- Sheets (`GlassSheet`): fill `rgb(30 30 35 / 0.985)` (was 0.66 until 2026-12-16, then 0.9), blur 40, saturate 220%. Menus: `--gk-menu-*`.
 
 **Buttons**
 - Three steps: main action 48 px (16 px text), ordinary button 44 px, chip 40 px. A way to another list is words and a chevron, no capsule.
