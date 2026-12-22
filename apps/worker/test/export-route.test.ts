@@ -64,6 +64,18 @@ describe('export route', () => {
     expect(body.xp.map((x) => x.xp)).toEqual([30]);
   });
 
+  it('is limited to ten downloads an hour, shared with the CSV export', async () => {
+    const me = await player('Mat');
+    for (let i = 0; i < 9; i++) expect((await call(me.cookie)).status).toBe(200);
+    const csv = await app.request(`${ORIGIN}/api/me/export/ascents.csv`, { headers: { origin: ORIGIN, 'cf-connecting-ip': `10.7.3.${++ip}`, cookie: me.cookie } }, f.env);
+    expect(csv.status).toBe(200);
+    const res = await call(me.cookie);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    vi.setSystemTime(NOW + HOUR + 1);
+    expect((await call(me.cookie)).status).toBe(200);
+  });
+
   it('has the private account switch', async () => {
     const me = await player('Mat');
     const get = async () => ((await (await call(me.cookie)).json()) as { player: { privateAccount: boolean } }).player.privateAccount;

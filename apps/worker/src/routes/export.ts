@@ -15,6 +15,7 @@ exportRoutes.get('/', async (c) => {
   const player = await requirePlayer(c);
   const db = c.env.DB;
   const now = Date.now();
+  if (!(await takeExport(db, player.id, now))) return c.json({ error: 'rate_limited' }, 429); // shares the CSV's hourly ten
   const q = (sql: string) => db.prepare(sql).bind(player.id).all();
   // Walls read as climbers name them; the gym id was only selected to do that.
   const named = (rows: unknown[]) =>
