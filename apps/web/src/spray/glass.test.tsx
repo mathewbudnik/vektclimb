@@ -191,7 +191,7 @@ describe('a glass confirm', () => {
   it('is two glass capsules, the destructive one first and red', () => {
     const h = wrap(<GlassConfirm yes="Delete" no="Cancel" yesLabel="Delete comment" onYes={noop} onNo={noop} />);
     expect(h).toMatch(/data-glass-confirm/);
-    expect(h).toMatch(/<button[^>]*data-control="confirm-yes"[^>]*aria-label="Delete comment"[^>]*style="color:var\(--red\)"[^>]*>Delete<\/button>/);
+    expect(h).toMatch(/<button[^>]*data-control="confirm-yes"[^>]*aria-label="Delete comment"[^>]*style="color:var\(--ink-vermilion-text\)"[^>]*>Delete<\/button>/);
     expect(h).toMatch(/<button[^>]*data-control="confirm-no"[^>]*aria-label="Cancel"[^>]*>Cancel<\/button>/);
     expect(h).not.toContain('opacity-40');
   });

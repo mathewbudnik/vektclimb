@@ -79,7 +79,7 @@ describe('staff and own-list editors in glass', () => {
     expect(d).not.toMatch(OLD_PILL);
     const r = body({ confirmRetire: true });
     expect(r).toContain('data-glass-confirm');
-    expect(r).toMatch(/data-control="confirm-yes"[^>]*style="color:var\(--red\)"/);
+    expect(r).toMatch(/data-control="confirm-yes"[^>]*style="color:var\(--ink-vermilion-text\)"/);
     expect(r).not.toContain('border-red');
   });
 });
