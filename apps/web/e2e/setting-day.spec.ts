@@ -277,6 +277,8 @@ test('old plans are reset on the map, without leaving the setting day', async ({
   await expect(page.locator('[data-note]')).toHaveText('2 walls reset');
   expect(sent).toEqual([{ walls: [{ wallId: W, setId: `p-${W}`, boulders: 2, sections: 0, restoreId: null }, { wallId: 'sst-w4493', setId: 'p-sst-w4493', boulders: 0, sections: 0, restoreId: 's7' }] }]);
   expect(dialogs).toEqual([]);
+  // Nor the app's own confirm: the board's question bar asked (D16).
+  await expect(page.locator('[data-confirm]')).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/day/${DATE}$`));
   await page.waitForTimeout(800);
   await page.screenshot({ path: info.outputPath('after.png') });
