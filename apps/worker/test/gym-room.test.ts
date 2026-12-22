@@ -2,7 +2,7 @@
 // and fake sockets.
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CONFIG } from '@vekt/engine';
+import { DEFAULT_CONFIG, weekOf } from '@vekt/engine';
 import { CREW_MAX_MEMBERS, defaultInk, type LiveMessage } from '@vekt/shared';
 import { GymRoom } from '../src/gym-room';
 import type { Env } from '../src/index';
@@ -447,6 +447,17 @@ describe('GymRoom alarm: climb bounties for released holds', () => {
     vi.setSystemTime(T0 + 2 * HOUR);
     await r.alarm();
     expect(rows().map((x) => (x as { id: string }).id).sort()).toEqual([`bounty:${bounty}`, `bounty:${bounty}:ub`]);
+  });
+
+  it('a send whose league week closed while it was held is paid in the current week, not the closed one (be-data-10)', async () => {
+    const { endsAt } = weekOf(T0, 'America/Chicago');
+    vi.setSystemTime(endsAt - HOUR);
+    const r = room();
+    await r.alarm(); // first tick sets lastTick
+    insertAscent({ ...asc('held', 'ub', 'b'), effectiveAt: endsAt - 2 * HOUR }, { holdUntil: endsAt + HOUR });
+    vi.setSystemTime(endsAt + 2 * HOUR);
+    await r.alarm();
+    expect(rows()).toEqual([{ id: `bounty:${bounty}`, user_id: 'ub', xp: 50, created_at: endsAt + 2 * HOUR }]);
   });
 });
 

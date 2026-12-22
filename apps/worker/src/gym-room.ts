@@ -860,7 +860,7 @@ export class GymRoom extends DurableObject<Env> {
           .bind(user_id, ctx.gymId, next.tier, next.provisional ? 1 : 0, next.promotedAt)
           .run();
       }
-      await this.claimReleasedBounties(ctx.gymId, ctx.cfg, since, now);
+      await this.claimReleasedBounties(ctx.gymId, ctx.cfg, ctx.timeZone, since, now);
       const diffs = await this.recompute(!fresh);
       if (this.meta) {
         this.meta = { ...this.meta, lastTick: now };
@@ -872,8 +872,11 @@ export class GymRoom extends DurableObject<Env> {
     }
   }
 
-  /** Climb bounties for counting first sends whose outlier hold cleared in (since, now]; stamped at the send's own time. */
-  private async claimReleasedBounties(gymId: string, cfg: GymConfig, since: number, now: number): Promise<void> {
+  /**
+   * Climb bounties for counting first sends whose outlier hold cleared in (since, now]; stamped at the send's own time,
+   * unless that league week has already ended: then at `now`, so the XP lands in a week that still counts.
+   */
+  private async claimReleasedBounties(gymId: string, cfg: GymConfig, timeZone: string, since: number, now: number): Promise<void> {
     const db = this.env.DB;
     try {
       const { results } = await db
@@ -886,7 +889,8 @@ export class GymRoom extends DurableObject<Env> {
         .all<{ id: string; client_id: string; user_id: string; climb_id: string; tier_at_send: Tier; effective_at: number; logged_at: number }>();
       for (const a of results) {
         const send = { ascentId: a.id, clientId: a.client_id, userId: a.user_id, climbId: a.climb_id, tierAtSend: a.tier_at_send, effectiveAt: a.effective_at };
-        await claimClimbBounties(db, gymId, [send], a.logged_at, cfg);
+        const at = weekOf(a.logged_at, timeZone).start === weekOf(now, timeZone).start ? a.logged_at : now;
+        await claimClimbBounties(db, gymId, [send], at, cfg);
       }
     } catch (e) {
       console.error('claimReleasedBounties failed', e);
