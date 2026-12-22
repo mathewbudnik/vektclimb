@@ -240,6 +240,17 @@ describe('the card’s setter avatar', () => {
     expect(renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} />)).not.toContain('Change setter for');
     expect(renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} onSetter={noop} />)).toContain('aria-label="Change setter for V4 on Hummingbird 7"');
   });
+
+  it('a look-only card has no buttons that do nothing: no ⋮, the status as text, no tap area', () => {
+    const page = renderToStaticMarkup(<ClimbCard climb={card} />);
+    expect(page).not.toContain('<button');
+    expect(page).not.toContain('More for');
+    expect(page).toContain('Complete');
+    // A past set in a VEKT-run gym: the card still opens, the status is only shown.
+    const past = renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onMenu={noop} />);
+    expect(past).toContain('More for');
+    expect(past).not.toContain('aria-label="Status: Complete"');
+  });
 });
 
 describe('the climb sheet’s top line', () => {
