@@ -471,7 +471,7 @@ function FollowTile({ id, following }: { id: string; following: boolean }) {
           haptic('commit');
           void toggle();
         }}
-        className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"
       >
         <RemixIcon name={on ? 'check' : 'add'} className="size-5" />
         {on ? 'Following' : 'Follow'}
