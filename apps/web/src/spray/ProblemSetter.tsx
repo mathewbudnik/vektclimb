@@ -415,7 +415,10 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const glass = useSprayGlass();
   const photo = useMemo<PhotoSize>(() => ({ width: photoMeta.width, height: photoMeta.height }), [photoMeta.width, photoMeta.height]);
   const scope = problem ? `edit:${problem.id}` : `new:${wallId}`;
-  const [backup] = useState(() => readBackup(scope));
+  const me = useMe();
+  // Whose work this is, as the screen opened: a save refused because they were signed out is still kept as theirs.
+  const [user] = useState(() => me.data?.id ?? '');
+  const [backup] = useState(() => readBackup(user, scope));
   const [pk, dispatchPick] = useReducer(pick, undefined, () => startState(problem, backup));
   const [f, dispatchForm] = useReducer(form, undefined, () => backup?.form ?? initForm(problem));
   // The picks as loaded, with holds already off the wall left out: only a change from these is a change to the holds.
@@ -424,7 +427,6 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const [newId] = useState(() => crypto.randomUUID());
   const [sentIt, setSentIt] = useState(false);
   const [unsavedId, setUnsavedId] = useState<string | null>(null);
-  const me = useMe();
   const [k, setK] = useState(1);
   const [zoomed, setZoomed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -449,12 +451,12 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   // Unsaved work is kept on this phone shortly after each change, so it comes back if the app is closed mid-way; it is dropped
   // once there is nothing unsaved, once it is saved, and when the person chooses Leave.
   useEffect(() => {
-    if (!dirty) return clearBackup(scope);
+    if (!dirty) return clearBackup(user, scope);
     const t = setTimeout(() => {
-      if (!savedRef.current) writeBackup(scope, { form: f, picks: pickedHolds(pk) });
+      if (!savedRef.current) writeBackup(user, scope, { form: f, picks: pickedHolds(pk) });
     }, 400);
     return () => clearTimeout(t);
-  }, [dirty, f, pk, scope]);
+  }, [dirty, f, pk, user, scope]);
 
   // The wall's holds can change while this is open (staff save the holds again): drop any picked hold that has gone, and say so.
   useEffect(() => {
@@ -507,7 +509,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
       try {
         const saved = await runSave({ problem, form: f, picked, holdsChanged: changedHolds, kind, photoId: photoMeta.id, newId, wallId, baseVersion, overwrite }, actions);
         savedRef.current = true;
-        clearBackup(scope);
+        clearBackup(user, scope);
         // `I sent it`: the send goes through the same queue as any log, so it is kept if there is no signal.
         const log = sentItLog({ kind, sentIt, saved, userId: me.data?.id ?? '', clientId: crypto.randomUUID(), now: Date.now() });
         if (log && log.userId && (await actions.sentIt(log)) === 'unsaved') {
@@ -518,7 +520,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
         go(`/spray/problem/${encodeURIComponent(saved.id)}`, { replace: true });
       } catch (e) {
         const o = e as { status?: unknown; code?: unknown; reason?: unknown };
-        if (o.status === 401) writeBackup(scope, { form: f, picks: picked });
+        if (o.status === 401) writeBackup(user, scope, { form: f, picks: picked });
         if (o.code === 'not_current' || (o.code === 'invalid' && o.reason === 'hold_gone')) refreshLive();
         setError(e);
       } finally {
@@ -583,7 +585,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
       {/* Fixed at the top of the scrolling screen, so the question is in view whatever step or scroll position it comes up at. */}
       {guard.blocked && (
         <div data-leave-prompt className="sticky top-0 z-20 bg-bg shadow-[0_1px_0_var(--hair)]">
-          <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" onYes={() => { clearBackup(scope); guard.proceed(); }} onNo={guard.stay} />
+          <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" onYes={() => { clearBackup(user, scope); guard.proceed(); }} onNo={guard.stay} />
         </div>
       )}
       {backup && <p data-restored role="status" className="px-4 pt-3 text-[15px] leading-[1.4]">Your unsaved problem is back, as you left it.</p>}
