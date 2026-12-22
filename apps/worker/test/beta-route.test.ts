@@ -502,6 +502,24 @@ describe('beta routes', () => {
     expect(rows()).toHaveLength(1);
   });
 
+  it("a signed link stops playing once the clip is held, except the owner's own", async () => {
+    const me = await player('Mat');
+    const viewer = await player('Lena');
+    climb('c1');
+    const id = await upload(me.cookie, 'c1');
+    expect((await putRaw(`/api/beta/clips/${id}/poster`, me.cookie, { type: 'image/jpeg' })).status).toBe(200);
+    const seen = (await list(viewer.cookie, 'c1')).clips[0]!;
+    const own = (await list(me.cookie, 'c1')).clips[0]!;
+    const status = async (url: string | null) => (await app.request(`${ORIGIN}${url}`, {}, f.env)).status;
+    expect(await status(seen.videoUrl)).toBe(200);
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('clip', '${id}', ${NOW})`);
+    expect(await status(seen.videoUrl)).toBe(404);
+    expect(await status(seen.posterUrl)).toBe(404);
+    expect(await status(own.videoUrl)).toBe(200);
+    expect(await status(own.posterUrl)).toBe(200);
+    expect(await status(seen.videoUrl!.replace('&sig=', '&review=1&sig='))).toBe(403); // the flag is signed
+  });
+
   it('media responses carry Content-Security-Policy: sandbox', async () => {
     const me = await player('Mat');
     climb('c1');

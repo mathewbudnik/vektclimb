@@ -66,8 +66,9 @@ betaRoutes.get('/climbs/:climbId', async (c) => {
       kind: r.kind,
       durationMs: r.duration_ms,
       createdAt: r.created_at,
-      videoUrl: `/api/beta/media/${r.id}/video?${await signMedia(c.env, r.id, 'video', now)}`,
-      posterUrl: r.has_poster ? `/api/beta/media/${r.id}/poster?${await signMedia(c.env, r.id, 'poster', now)}` : null,
+      // Your own clip's links keep playing while it is held for review; anyone else's stop.
+      videoUrl: `/api/beta/media/${r.id}/video?${await signMedia(c.env, r.id, 'video', now, r.user_id === player.id)}`,
+      posterUrl: r.has_poster ? `/api/beta/media/${r.id}/poster?${await signMedia(c.env, r.id, 'poster', now, r.user_id === player.id)}` : null,
     })),
   );
   return c.json({ enabled: true, clips } satisfies BetaList);
@@ -219,13 +220,18 @@ const serveMedia = (kind: MediaKind) => async (c: C) => {
   c.header('Cache-Control', 'private, no-store'); // for the JSON errors; the media response sets its own
   const id = c.req.param('id') ?? '';
   const now = Date.now();
-  if (!(await verifyMedia(c.env, id, kind, c.req.query('exp') ?? null, c.req.query('sig') ?? null, now))) {
+  const review = c.req.query('review') === '1';
+  if (!(await verifyMedia(c.env, id, kind, c.req.query('exp') ?? null, c.req.query('sig') ?? null, now, review))) {
     return c.json({ error: 'forbidden' }, 403);
   }
   const bucket = c.env.BETA;
   if (!bucket) return c.json({ error: 'not_found' }, 404);
   const clip = await c.env.DB.prepare('SELECT content_type, has_poster FROM beta_clips WHERE id = ?').bind(id).first<{ content_type: string; has_poster: number }>();
   if (!clip || (kind === 'poster' && !clip.has_poster)) return c.json({ error: 'not_found' }, 404);
+  // A held clip plays only from a review link (its owner's, or the moderator's).
+  if (!review && (await c.env.DB.prepare("SELECT 1 FROM moderation_holds WHERE target_type = 'clip' AND target_id = ? AND resolved_at IS NULL").bind(id).first())) {
+    return c.json({ error: 'not_found' }, 404);
+  }
   const key = kind === 'video' ? videoKey(id, extFor(clip.content_type)) : posterKey(id);
   const head = await bucket.head(key);
   if (!head) return c.json({ error: 'not_found' }, 404);

@@ -300,7 +300,7 @@ adminReportRoutes.get('/', async (c) => {
         const label = await realLabel(db, item.targetType, item.targetId);
         // A clip is judged by watching it: the owner gets a signed link, also while it is held.
         const watch = item.targetType === 'clip' && label !== '' && c.env.BETA;
-        const mediaUrl = watch ? `/api/beta/media/${item.targetId}/video?${await signMedia(c.env, item.targetId, 'video', Date.now())}` : undefined;
+        const mediaUrl = watch ? `/api/beta/media/${item.targetId}/video?${await signMedia(c.env, item.targetId, 'video', Date.now(), true)}` : undefined;
         return { ...item, label, ...(mediaUrl ? { mediaUrl } : {}) };
       }),
     ),
