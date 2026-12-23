@@ -1,11 +1,20 @@
 # Where VEKT stands
 
 Read this first when you come back. Update it whenever a task lands or starts.
-Last updated: 2026-12-22.
+Last updated: 2026-12-23.
 
 ## Live now
 
-vektclimb.com runs `main` at `14b90e20`, deployed 2026-12-22 (version `800434e6`; owner: "Deploy live", then "Ship the fix"). The first deploy that day, `9b0d1a96` (version `d261c22b`), applied migrations 0082 to 0085 to the live database first. The app-wide audit (owner 2026-12-21: "perform an app-wide audit"), #232, #233 and #234:
+vektclimb.com runs `main` at `6fe5b31b`, deployed 2026-12-23 (version `7180597b`, no migration; owner: "fix the known open bugs", "Merge all four", "Deploy live once the suite passes"). #240 to #243:
+
+- A deleted account has no setter or owner access until it restores (#240, worker only).
+- Delete account asks "Delete your account? You can restore it within 30 days." first; a climb opened straight on Your take leaves with one Back; the home gym question waits for the bare map (#241).
+- The Log tile is pink on the climb sheet and the spray wall; no bounce outside the glass press, the Welcome button, the level-up number and the refusal shake; Plan a day is hidden at boulder-only gyms (Silver Street, Memorial) unless that day already has a plan (#242). The calls are in `docs/audit/2026-12-21/DECISIONS.md`.
+- Two flaky browser tests fixed in the tests (#243).
+
+Checked on the deployed commit: type-check, 7,416 unit tests (4,223 web, 3,193 worker) and the full browser suite (1,319 passed, none failed). Before the merge, at 390 px on a local copy: the pink Log tile (desktop too), the delete question, one Back, the home gym question, no Plan a day at Silver Street. On live, signed out: the map and a climb sheet open at 390 px and desktop, the Log tile is pink, `/api` answers, two cron triggers. Not checked: anything on live behind sign-in, the deleted-staff block in a browser, the stars and lens moving, the spray Log tile, Katy's Plan a day, anything on a real phone. Still open: a media link signed before deletion works for about an hour; a staff account with no climber profile that deletes and signs in again gets access back by email; the setter wall snaps back to the whole wall if the connection returns mid-pinch. **Phones still have build 3069** without any of this: it needs a new TestFlight build. Roll back with `wrangler rollback` to `800434e6`.
+
+The deploy before it: vektclimb.com runs `main` at `14b90e20`, deployed 2026-12-22 (version `800434e6`; owner: "Deploy live", then "Ship the fix"). The first deploy that day, `9b0d1a96` (version `d261c22b`), applied migrations 0082 to 0085 to the live database first. The app-wide audit (owner 2026-12-21: "perform an app-wide audit"), #232, #233 and #234:
 
 - 381 commits of fixes across the setter side, the worker, spray, the map and sheets. No new screens.
 - The map's zoom lands without a snap, names no longer flutter in size while it turns, and the landing crossfade is lighter.
