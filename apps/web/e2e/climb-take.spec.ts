@@ -188,3 +188,21 @@ test('a page opened from a scrolled climb sheet: the old page does not jump, the
   expect(seen.top).toBeGreaterThanOrEqual(0); // its own margin, nothing scrolled off
   expect(seen.top).toBeLessThan(30);
 });
+
+test('/climb/<id>#rate from the map: one Back leaves for the map; Your take opened inside the sheet goes Back to the climb', async ({ page }) => {
+  await serve(page, { sent: true });
+  await page.goto('/');
+  await page.goto(`/climb/${climb.id}#rate`);
+  const sheet = page.locator(SHEET);
+  await expect(sheet.locator('[data-take="open"]')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+  await expect(page.locator(SHEET)).toHaveCount(0);
+
+  await page.goto(`/climb/${climb.id}`);
+  await sheet.locator('[data-row="take"]').click();
+  await expect(sheet.locator('[data-sheet-title]')).toHaveText('Your take');
+  await page.goBack();
+  await expect(sheet.locator('[data-row="take"]')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/climb/${climb.id}$`));
+});

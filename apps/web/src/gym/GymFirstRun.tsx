@@ -2,14 +2,18 @@
 // gyms as kit rows and Not now as a quiet glass pill.
 import { PLAYABLE_GYMS, isGymSlug, type GymSlug } from '@vekt/shared';
 import { useRouterState } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { deepest, subscribeDepth } from '../design/depth';
 import { SheetRow, SheetRows } from '../design/sheetKit';
+import { sheetOf } from '../mapfirst/routes';
 import { postHomeGym, useMe } from '../session';
 import { GLASS_TAP, useSprayGlass } from '../spray/glass';
 import { gymFromUrl, useGym } from './GymContext';
 import { bumpAskCount, readAskCount, readGym, readWelcomed } from './storage';
 
 const MAX_ASKS = 2;
+/** Something over the map reports depth: a yes or no, so a sheet's drag doesn't draw this again each frame. */
+const anyDepth = () => deepest() > 0;
 
 export function GymFirstRun() {
   const { setGym } = useGym();
@@ -20,6 +24,11 @@ export function GymFirstRun() {
   const [open, setOpen] = useState(() => named === null && readGym() === null && readAskCount() < MAX_ASKS);
   // The switch, read once; with it on this also puts on the glass taps' haptic, so Not now (GLASS_TAP) is not dead to the touch on a cold start.
   const glass = useSprayGlass();
+  // Map-first: never over a sheet (the HUD's sheetUp), a menu or the zone card (the depth that dims the map). It waits
+  // and asks once the bare map is back.
+  const sheetUp = useRouterState({ select: (s) => sheetOf(s.location.pathname) !== null });
+  const layered = useSyncExternalStore(subscribeDepth, anyDepth, anyDepth);
+  const busy = glass && (sheetUp || layered);
   // The account already answered on another device (playtest 27 Nov #9): take its gym and don't ask again.
   const saved = me.data?.homeGym;
   const known = isGymSlug(saved) ? saved : null;
@@ -31,7 +40,7 @@ export function GymFirstRun() {
   // Wait for the session before asking, so a signed-in climber with a gym never sees the question flash up.
   // A gym remembered since mount (picked in onboarding) closes the question for good.
   // A new signed-out visitor sees the welcome poster first (router.tsx WelcomeGate); the question waits until they are past it.
-  if (onOnboarding || !open || known || me.isPending || readGym() !== null || (me.data === null && named === null && !readWelcomed())) return null;
+  if (onOnboarding || busy || !open || known || me.isPending || readGym() !== null || (me.data === null && named === null && !readWelcomed())) return null;
 
   const choose = (slug: GymSlug) => {
     setGym(slug);

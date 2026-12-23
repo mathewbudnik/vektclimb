@@ -34,7 +34,7 @@ import { climbStats, colourName, gradeText, otherClimbs, setAgo, youStatus } fro
 import { AttemptsPage, BetaPage, CommentStepPage, CommentsPage, ListsPage, MissingPage, OthersPage, ReportPage, type CommentStep } from './pages';
 import { TITLE as MISSING_TITLE } from '../missing/copy';
 import { SendLine, type SheetNote } from './SendLine';
-import { hashPushesTake, opensOnTake, rateEvent, takeRow } from './take';
+import { hashPushesTake, opensOnTake, rateEvent, takeOpenedByAddress, takeRow } from './take';
 import { baseKey, keptPages, useBackLayers } from '../map/backLayers';
 import { TakePage } from './TakePage';
 import { PeoplePage, SendersPage } from '../climber/SocialPages';
@@ -199,7 +199,9 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   );
   const pop = useCallback(() => setNav((n) => ({ ...n, stack: n.stack.slice(0, -1), dir: -1 })), []);
   // Each pushed page has its own history entry: the phone's or browser's Back goes one page back, then closes the sheet.
-  useBackLayers(nav.stack.length, (k) => setNav((n) => ({ ...n, stack: n.stack.slice(0, Math.max(0, n.stack.length - k)), dir: -1 })), nav.stack);
+  // Your take opened by the address (#rate) is the sheet's first page: its entry is the address's, so one Back leaves.
+  const [openedOnTake] = useState(() => takeOpenedByAddress(rate, Boolean(back ?? kept)));
+  useBackLayers(nav.stack.length, (k) => setNav((n) => ({ ...n, stack: n.stack.slice(0, Math.max(0, n.stack.length - k)), dir: -1 })), nav.stack, openedOnTake);
   if (nav.from === climbId && nav.rate !== rate) {
     const pushIt = hashPushesTake(nav.rate, rate, top?.kind === 'take');
     if (pushIt) raise(TAKE);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClimbRating } from '@vekt/shared';
-import { averageLine, hashPushesTake, opensOnTake, rateEvent, starsText, takeLine, takeMode, takeRow, voteNote, votesText } from './take';
+import { averageLine, hashPushesTake, opensOnTake, rateEvent, takeOpenedByAddress, starsText, takeLine, takeMode, takeRow, voteNote, votesText } from './take';
 
 const rating = (over: Partial<ClimbRating> = {}): ClimbRating => ({ canRate: true, canVoteGrade: true, mine: null, stars: null, grade: null, ...over });
 const base = { signedIn: true, canLog: true, rating: rating(), offline: false, sentHere: true, live: true };
@@ -105,5 +105,15 @@ describe('#rate', () => {
   it('does nothing when the page is on top already, or when the address loses #rate', () => {
     expect(hashPushesTake('', 'rate:k2', true)).toBe(false);
     expect(hashPushesTake('rate:k1', '', false)).toBe(false);
+  });
+});
+
+describe('one Back from a climb opened straight on Your take', () => {
+  it('counts Your take as the address\'s own page, so it gets no history entry of its own', () => {
+    expect(takeOpenedByAddress(rateEvent('rate', 'k1'), false)).toBe(1);
+  });
+  it('counts nothing without #rate, or when the sheet opens again on pages it already had', () => {
+    expect(takeOpenedByAddress(rateEvent('', 'k1'), false)).toBe(0);
+    expect(takeOpenedByAddress(rateEvent('rate', 'k1'), true)).toBe(0);
   });
 });

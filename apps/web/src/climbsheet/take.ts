@@ -105,6 +105,13 @@ export const rateEvent = (hash: string, entry?: string): string => (hash === 'ra
 export const opensOnTake = (event: string): boolean => event !== '';
 
 /**
+ * How many pages the address itself opened (map/backLayers.ts `opened`): Your take, when #rate opened the sheet on it.
+ * That page shares the address's history entry, so one Back from it leaves for the map. A sheet opened again on pages
+ * it had before (`restored`) keeps the entries those pages already have.
+ */
+export const takeOpenedByAddress = (event: string, restored: boolean): 0 | 1 => (opensOnTake(event) && !restored ? 1 : 0);
+
+/**
  * A new #rate while the sheet is open (the map's "Add details" for the climb already open) pushes the page, unless it is
  * on top already. Back from the page leaves the address on #rate: that same event must not bring the page back.
  */
