@@ -86,6 +86,8 @@ describe('a problem in glass', () => {
   it('has the tiles Log a send (the one filled action), Save and Like, then the stats', () => {
     const h = html();
     expect(h).toMatch(/<button[^>]*data-control="log"[^>]*aria-label="Log a send"[^>]*class="vekt-glass vekt-glass-fill/);
+    // The kit's pink and its ink (--select, --on-select), the main button's: no colour of its own on the tile.
+    expect(h).not.toMatch(/<button[^>]*data-control="log"[^>]*style=/);
     expect(h).toMatch(/<button[^>]*data-control="save"/);
     expect(h).toMatch(/<button[^>]*data-control="like"[^>]*aria-label="Like"/);
     expect(h).toContain('data-send-bar');

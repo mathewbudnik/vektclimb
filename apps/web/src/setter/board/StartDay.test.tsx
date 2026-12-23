@@ -129,12 +129,16 @@ describe('the empty day', () => {
     expect(html).not.toContain('Start the day');
   });
 
-  it('on any date but the gym’s today, shows the Plan this day link and never the Start tile', () => {
+  it('on any date but the gym’s today, never shows the Start tile; Plan this day only at a gym with ropes', () => {
     for (const date of ['2026-12-17', '2026-12-15']) {
       const html = renderToStaticMarkup(<NothingPlanned slug="sst" date={date} today="2026-12-16" day={day()} floor={floor} ropes={ropes} />);
-      expect(html).toContain('Plan this day');
+      expect(html).toContain('Nothing is planned');
+      expect(html).not.toContain('Plan this day');
       expect(html).not.toContain('Start the day');
       expect(html).not.toContain('data-start-day');
+      const katy = renderToStaticMarkup(<NothingPlanned slug="katy" date={date} today="2026-12-16" day={day()} floor={floor} ropes={ropes} />);
+      expect(katy).toContain('Plan this day');
+      expect(katy).not.toContain('data-start-day');
     }
   });
 

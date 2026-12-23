@@ -2,7 +2,8 @@
 // zone of the day shows and is worked together (owner 2026-12-16: "you need to see all of that on the map"); the head's
 // day opens the date list, which ends in Plan a day. A past day keeps the page below, laid out like Plastic's (2026-12-08 baseline). The day at
 // the top ("Today ▾") opens the list of set days; under it one tab per wall set or planned that day, and each tab is
-// that wall's zone page. "Plan a day" opens the planning board (/setter/$gym/plan?date=), which leads back here.
+// that wall's zone page. "Plan a day" opens the planning board (/setter/$gym/plan?date=), which leads back here. At a
+// boulder-only gym it shows only for a day that already has a plan (offersPlanDay, 2026-12-22).
 // The day and its walls are one chip under the gym chip (owner 2026-12-17, corner buttons): "Wave Wall 4 ▾ / Tue 9 Dec";
 // its menu holds the day (the date list), the day's walls, and Plan a day.
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
@@ -12,7 +13,7 @@ import { GlassMenu, boxOf, type Box, type GlassMenuItem } from '../design/GlassM
 import { RemixIcon } from '../design/remixIcons';
 import { SheetRow } from '../design/sheetKit';
 import { useAssignment, useSetDates, useSetterDue, useSetterGym, wallLabel } from './api';
-import { DAYS_PER_PAGE, boardDay, dayTitle, emptyLine, opensBoard, pastSetDays, setParam, shownTab, upcomingSetDays, zoneTabs, type ZoneTab } from './assignment';
+import { DAYS_PER_PAGE, boardDay, dayTitle, emptyLine, offersPlanDay, opensBoard, pastSetDays, setParam, shownTab, upcomingSetDays, zoneTabs, type ZoneTab } from './assignment';
 import { MapDay } from './BoardScreen';
 import { WallChip } from './Corners';
 import { Btn, Rows, sectionTitle, tab as tabClass } from './fields';
@@ -120,7 +121,8 @@ export function AssignmentScreen() {
     setPicking(false);
     go(d === today ? {} : { date: d });
   };
-  const planDay = () => void navigate({ to: '/setter/$gym/plan', params: { gym: slug }, search: { date: boardDay(date, today) } });
+  // Undefined where Plan a day is not offered (a boulder gym's day with no plan): the date list, the day chip and the board drop it.
+  const planDay = offersPlanDay(slug, g.runByVekt, date, today, a.data?.sets) ? () => void navigate({ to: '/setter/$gym/plan', params: { gym: slug }, search: { date: boardDay(date, today) } }) : undefined;
   const dateSheet = picking && (
     <DateSheet
       days={pastSetDays(dates.data ?? [], today)}
@@ -128,14 +130,14 @@ export function AssignmentScreen() {
       today={today}
       date={date}
       onPick={pickDay}
-      onPlan={g.runByVekt ? planDay : undefined}
+      onPlan={planDay}
       onClose={() => setPicking(false)}
     />
   );
   if (opensBoard(date, today, g.runByVekt)) {
     return (
       <>
-        <MapDay slug={slug} date={date} today={today} shell={shell} title="Assignment" onPickDay={() => setPicking(true)} onPlanDay={g.runByVekt ? planDay : undefined} />
+        <MapDay slug={slug} date={date} today={today} shell={shell} title="Assignment" onPickDay={() => setPicking(true)} onPlanDay={planDay} />
         {dateSheet}
       </>
     );
@@ -155,7 +157,7 @@ export function AssignmentScreen() {
           onDay={() => setPicking(true)}
           // A wall change replaces the address, so Back leaves the page instead of walking back through the walls.
           onWall={(id) => go({ ...(picked ? { date: picked } : {}), zone: id }, true)}
-          onPlan={g.runByVekt ? planDay : undefined}
+          onPlan={planDay}
         />
       }
     >

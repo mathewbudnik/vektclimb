@@ -10,6 +10,7 @@ import { kindOf } from '../apiRopes';
 import { hasWeight, planFill, sizeOf, startsFromCurve } from '../autoPlan';
 import { dayLabel, dayOfMs } from '../calendar';
 import { GymFloorMap } from '../GymFloorMap';
+import { offersPlanEmptyDay } from '../assignment';
 import { planPayload, prefillOf, totalOf } from '../plan';
 import { primary } from '../SetterShell';
 import { Tile } from './Tile';
@@ -144,15 +145,18 @@ function Picker({ slug, date, day, floor, ropes }: Props) {
 export const showsPicker = (day: Pick<SetterDay, 'targets'>, date: string, today: string | undefined, floor?: SetterFloor, ropes?: SetterRopes): boolean =>
   date === today && hasWeight(day.targets) && !!floor && !!ropes;
 
-/** The empty day: the map picker on the gym's today (showsPicker), else the old Plan this day link. */
+/** The empty day: the map picker on the gym's today (showsPicker), else the old Plan this day link where the gym still plans ahead. */
 export function NothingPlanned({ slug, date, today, day, floor, ropes }: Omit<Props, 'floor' | 'ropes'> & { today: string | undefined; floor?: SetterFloor; ropes?: SetterRopes }) {
   if (showsPicker(day, date, today, floor, ropes)) return <Picker slug={slug} date={date} day={day} floor={floor!} ropes={ropes!} />;
   return (
     <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
       <p className="text-[15px]">Nothing is planned for {dayLabel(date, 'weekday')}.</p>
-      <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date }} className={primary}>
-        Plan this day
-      </Link>
+      {/* A boulder-only gym keeps the link on its own today alone, so a gym with no curve yet still has a way on. */}
+      {(date === today || offersPlanEmptyDay(slug, true)) && (
+        <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date }} className={primary}>
+          Plan this day
+        </Link>
+      )}
     </div>
   );
 }
