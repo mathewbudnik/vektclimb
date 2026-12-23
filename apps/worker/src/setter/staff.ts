@@ -3,13 +3,14 @@ import { Hono } from 'hono';
 import { AddStaffSchema, type SetterMe, type SetterRole, type SetterStaff } from '@vekt/shared';
 import { ownerEmails } from '../auth';
 import type { Env } from '../index';
-import { body, fail, gymOf, requireStaff, sessionEmail } from './access';
+import { body, fail, gymOf, requireStaff, sessionAccount } from './access';
 
 export const staffRoutes = new Hono<{ Bindings: Env }>();
 
 staffRoutes.get('/me', async (c) => {
   c.header('Cache-Control', 'private, no-store');
-  const { email } = await sessionEmail(c);
+  const { email, deleted } = await sessionAccount(c);
+  if (deleted) return c.json({ email, gyms: [] } satisfies SetterMe); // on no team until it restores
   const db = c.env.DB;
   const rows = ownerEmails(c.env).has(email)
     ? (await db.prepare("SELECT slug, name, 'admin' AS role FROM gyms ORDER BY name").all<SetterMe['gyms'][number]>()).results
