@@ -273,6 +273,9 @@ test.describe('?wall= on the map', () => {
     await expect(sheet.getByRole('heading', { name: wall.name })).toBeVisible();
     await expect.poll(() => page.url()).not.toContain('wall=');
     expect(page.url()).toContain('gym=sst');
+    // The sheet hands focus to its name in the same effect pass that starts listening for Escape: an Escape sent the
+    // moment the sheet is drawn, before that pass, went nowhere.
+    await expect(sheet.getByRole('heading', { name: wall.name })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.reload();

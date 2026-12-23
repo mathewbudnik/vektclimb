@@ -141,6 +141,19 @@ test.describe('setter zone wall gestures', () => {
     await expect(page.getByText(/No connection/)).toBeVisible();
     await fits();
     await context.setOffline(false);
+    // Back online, the line goes and a frame or two later the wall grows into the room it left. A pinch sent before
+    // then has the wall refit to the whole wall partway through, and the zoom it got that far is lost.
+    await expect(page.getByText(/No connection/)).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const main = document.querySelector('main')!;
+          const row = document.querySelector('[data-wall-swipe]')!;
+          // Unfilled page left under the button, as WallView3D measures it (0, give or take its rounding, once the wall has grown).
+          return Math.abs(main.clientHeight - (row.getBoundingClientRect().bottom + (row.nextElementSibling as HTMLElement).offsetHeight - main.getBoundingClientRect().top + main.scrollTop));
+        }),
+      )
+      .toBeLessThanOrEqual(1);
 
     const box = (await page.locator('[data-wall-view]').boundingBox())!;
     const mid: Pt = [box.x + box.width / 2, box.y + box.height / 2];
