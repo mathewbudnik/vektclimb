@@ -164,6 +164,24 @@ export function nextMarks(line: GymLine, was: Marks, id: string): Marks {
   return best?.m ?? { a: was.a, b: id, round: roundIsShorter(line, was.a, id) };
 }
 
+/**
+ * The marks with `count` climbs from the first one: the last mark moves along the feature, the first stays. With one
+ * climb marked it runs `forward` in the line's order, or back; with two it keeps the way it already runs. It stops at
+ * the end of the feature, or once round one you can walk round.
+ */
+export function resized(line: GymLine, marks: Marks, count: number, forward = true): Marks {
+  const { a, b } = marks;
+  if (!a || !line.byId.has(a)) return marks;
+  const region = regionIn(line, a);
+  const ring = line.all.filter((c) => regionIn(line, c.id) === region);
+  const i = ring.findIndex((c) => c.id === a);
+  const on = b && b !== a && line.byId.has(b) ? runOf(line, a, b, marks.round)[0]!.id === a : forward;
+  const loops = line.loops.has(region);
+  const room = loops ? ring.length : on ? ring.length - i : i + 1;
+  const to = i + (on ? 1 : -1) * (Math.max(1, Math.min(room, Math.round(count))) - 1);
+  return { a, b: ring[(to + ring.length) % ring.length]!.id, round: to < 0 || to >= ring.length };
+}
+
 /** The climbs between the two that were tapped, in wall order. It stops short of climbs already down for another job. */
 export function stretchOf(line: GymLine, { a, b, round }: Marks, gone: ReadonlySet<string>): LineClimb[] {
   if (a === null || !line.at.has(a) || !line.at.has(b ?? a)) return [];

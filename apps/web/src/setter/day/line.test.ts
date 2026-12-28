@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GymPayload, JobsRead, SetterJob } from '@vekt/shared';
 import { applyChange, applyToGym } from './jobs';
 import { lateJobs } from './late';
-import { emptySpots, gymLine, layOut, nextMarks, orderAt, partsOf, placeAt, shortNames, stretchOf, uOf, whyNot, type LineClimb, type Marks } from './line';
+import { emptySpots, gymLine, layOut, nextMarks, orderAt, partsOf, placeAt, resized, shortNames, stretchOf, uOf, whyNot, type LineClimb, type Marks } from './line';
 
 // Two walls of one feature in a straight run; B's climbs are numbered the other way round.
 const wall = (id: string, name: string, x: number) => ({ id, name, regionId: 'r', polyline: [[x, 0], [x + 100, 0]], parts: null, zone: [[x, 0], [x + 100, 0], [x + 100, 60], [x, 60]] });
@@ -29,6 +29,19 @@ describe('the line of climbs', () => {
     const one: Marks = { a: 'a2', b: 'a2' };
     expect(stretchOf(line, nextMarks(line, one, 'b2'), new Set()).map((c) => c.id).sort().join()).toBe('a2,a3,b2');
     expect(nextMarks(line, one, 'a2')).toEqual({ a: null, b: null });
+  });
+
+  it('a count sets how many are marked from the first climb, onto the next wall, and stops at the end of the feature', () => {
+    const ids = (m: Marks) => stretchOf(line, m, new Set()).map((c) => c.id).sort().join();
+    const on = line.at.get('a3')! > line.at.get('a2')!; // towards a3 and wall B
+    const one: Marks = { a: 'a2', b: 'a2' };
+    expect(ids(resized(line, one, 3, on))).toBe('a2,a3,b2');
+    expect(ids(resized(line, one, 2, !on))).toBe('a1,a2');
+    expect(ids(resized(line, one, 9, on))).toBe('a2,a3,b1,b2');
+    // With both ends marked, the last one moves and the first stays.
+    expect(ids(resized(line, { a: 'a3', b: 'a2' }, 3, on))).toBe('a1,a2,a3');
+    expect(resized(line, { a: 'a3', b: 'a1' }, 1, on)).toMatchObject({ a: 'a3', b: 'a3' });
+    expect(resized(line, { a: null, b: null }, 3, on)).toEqual({ a: null, b: null });
   });
 
   it('goes from a place along the wall to its place in the order and back', () => {
@@ -86,6 +99,14 @@ describe('a feature you can walk round', () => {
     expect(sorted(run('4b', '1b', '3a'))).toBe('1a,1b,3a,3b,3c,4a,4b,4c');
     expect(sorted(run('4b', '1b', '1a'))).toBe('1a,4b,4c');
     expect(sorted(run('1a', '2c', '3b'))).toBe('1a,1b,1c,2a,2b,2c,3a,3b');
+  });
+
+  it('a count runs on over the join', () => {
+    const on = loop.at.get('4c')! > loop.at.get('4b')!;
+    expect(sorted(stretchOf(loop, resized(loop, { a: '4b', b: '4b' }, 4, on), new Set()).map((c) => c.id))).toBe('1a,1b,4b,4c');
+    expect(sorted(stretchOf(loop, resized(loop, { a: '1b', b: '1b' }, 4, !on), new Set()).map((c) => c.id))).toBe('1a,1b,4b,4c');
+    // Never more than once round.
+    expect(stretchOf(loop, resized(loop, { a: '1b', b: '1b' }, 99, on), new Set())).toHaveLength(12);
   });
 
   it('stops at climbs already down on its own way only', () => {
