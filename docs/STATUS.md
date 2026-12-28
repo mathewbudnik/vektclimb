@@ -1,13 +1,15 @@
 # Where VEKT stands
 
 Read this first when you come back. Update it whenever a task lands or starts.
-Last updated: 2026-12-27.
+Last updated: 2026-12-28.
 
 ## Live now
 
-**Merged, not live (2026-12-27):** `main` is at `b12ef027` with #246 on top of what is live. Owner, testing the iPhone build: "there's no way to start assignments... I was getting stuck." With the cards on, a strip only started from "Strip from here" inside an opened card. Now an open wall shows a pink **Strip climbs** button; the next climb tapped is the first coming down, and the last is tapped as before or counted with plus and minus (to the right, onto the next wall of the feature). Checked: type-check, 4,225 web unit tests, the 45 setter browser tests on both builds (three new ones walk this start on the app's build), and by eye at 390 px and desktop on the tests' stand-in server. Not checked: a real phone, the iPhone build, a real account on the real worker. Not deployed; no new iPhone build.
+vektclimb.com runs `main` at `52a3499f`, deployed 2026-12-28 (version `3f79030a`, no migration; owner: "Test, then deploy", then "Wait for clean run"). #246: the setting day's start. Owner, testing the iPhone build: "there's no way to start assignments... I was getting stuck." With the cards on, a strip only started from "Strip from here" inside an opened card. Now an open wall shows a pink **Strip climbs** button; the next climb tapped is the first coming down, and the last is tapped as before or counted with plus and minus (to the right, onto the next wall of the feature).
 
-vektclimb.com runs `main` at `6fe5b31b`, deployed 2026-12-23 (version `7180597b`, no migration; owner: "fix the known open bugs", "Merge all four", "Deploy live once the suite passes"). #240 to #243:
+Checked on the deployed commit: type-check, 7,418 unit tests (4,225 web, 3,193 worker) and the full browser suite (1,325 passed, none failed, on a quiet laptop; two earlier runs under heavy load each had one unrelated timing failure that passed alone). Before the merge, at 390 px and desktop on the tests' stand-in server: the whole start, and a count of 8 over two walls. On live, signed out: Welcome, the map at 390 px and desktop (25 walls), the setter sign-in page, the new code served, two cron triggers. Not checked: the new start on live behind sign-in, on a real phone, or with a real account on the real worker. **The iPhone app is still build 3090, without this change.**
+
+The deploy before it: vektclimb.com runs `main` at `6fe5b31b`, deployed 2026-12-23 (version `7180597b`, no migration; owner: "fix the known open bugs", "Merge all four", "Deploy live once the suite passes"). #240 to #243:
 
 - A deleted account has no setter or owner access until it restores (#240, worker only).
 - Delete account asks "Delete your account? You can restore it within 30 days." first; a climb opened straight on Your take leaves with one Back; the home gym question waits for the bare map (#241).
