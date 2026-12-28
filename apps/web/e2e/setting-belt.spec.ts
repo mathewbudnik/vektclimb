@@ -86,6 +86,9 @@ test('Silver Street: tap a wall, tap a climb, turn the belt, open the middle car
 });
 
 test('while Plastic runs the gym the belt is look-only: the card opens without Change', async ({ page }) => {
+  await serve(page, false);
+  await page.goto('/setter/sst');
+  await expect(page.locator('[data-note]')).toHaveText('View only. This gym still follows Plastic.');
   await toBelt(page, false);
   await middleCard(page).click();
   const info = page.locator('[data-belt-info]');

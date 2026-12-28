@@ -947,6 +947,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     link = { text: 'Cancel', on: calm };
   } else if (whole) {
     status = open.length ? `${open.length} ${open.length === 1 ? 'area' : 'areas'} open, ${sum(open, doneOf)} of ${sum(open, (j) => j.spots.length)} set` : upNow ? `${boulders(upNow)} up today` : (viewOnly ? 'Tap a wall' : 'Tap the wall you’re working on');
+    if (viewOnly) hint = 'View only. This gym still follows Plastic.';
   } else if (job) {
     const n = doneOf(job);
     status = job.state === 'up' ? `${boulders(n)} up` : job.kind === 'fill' ? `${boulders(job.spots.length)} to add` : `Stripped ${job.down.length}, ${n} of ${job.spots.length} set`;
