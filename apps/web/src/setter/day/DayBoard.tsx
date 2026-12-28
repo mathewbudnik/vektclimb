@@ -21,7 +21,7 @@ import { GymFloorMap } from '../GymFloorMap';
 import { BehindContext } from '../frame';
 import { boardRows, hiddenFloor, shown as seenOf, squareness, type BoardRows } from './tagRows';
 import { Brackets, OVER_MAP, PLATE_H, bitsOf, layZones, type Section } from './Brackets';
-import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, nextMarks, partsFor, partsOf, placeAt, placesFor, shortNames, stretchOf, uOf, wallsFor, whyNot, type Marks, type Part, type Place } from './line';
+import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, nextMarks, partsFor, partsOf, placeAt, placesFor, resized, shortNames, stretchOf, uOf, wallsFor, whyNot, type Marks, type Part, type Place } from './line';
 import { applyToGym, useJobs, type Change } from './jobs';
 import { lateJobs } from './late';
 import { LensRow } from './lens/LensRow';
@@ -110,6 +110,8 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const reduced = useReducedMotion() ?? false;
   /** One climb marked and no second: it is picked, to change it, and may be where a strip starts. */
   const [marks, setMarks] = useState<Marks>(none);
+  /** Strip climbs was pressed: the next climb tapped is the first coming down, with no card over it. */
+  const [arming, setArming] = useState(false);
   /** The picked climb was changed: the next tap opens another climb, and strips nothing. */
   const [edited, setEdited] = useState(false);
   const [card, setCard] = useState<string | null>(null);
@@ -451,6 +453,14 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     choose(j, g.find((k) => !isSpotSet(j.spots[k]!)) ?? i);
     look(under(j, g), true);
   };
+  /** Whether the line's order runs right to left on the screen along this wall, as the camera stands. */
+  const leftward = (wallId: string) => {
+    const o = camNow.current?.at;
+    const f = line.faces.get(wallId);
+    const x = (u: number) => { const q = lineOf(f!, u, u + 1e-3)[0]!; return screenOf(o!, [q[0], q[1], 0])[0]; };
+    return !!o && !!f && x(0.02) > x(0.97);
+  };
+  const arm = () => (calm(), setCard(null), setInfo(false), setCur(null), setArming(true), pressFeedback('tick'));
   const toBelt = (id: string) => {
     const c = cardOf.get(id);
     if (!c) return;
@@ -458,17 +468,13 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     setCur(null);
     setInfo(false);
     pressFeedback('tick');
-    if (!cardAt || regionOf.get(cardOf.get(cardAt)!.wallId) !== regionOf.get(c.wallId)) {
-      const o = camNow.current?.at;
-      const f = line.faces.get(c.wallId);
-      const x = (u: number) => { const q = lineOf(f!, u, u + 1e-3)[0]!; return screenOf(o!, [q[0], q[1], 0])[0]; };
-      setFlip(!!o && !!f && x(0.02) > x(0.97));
-    }
+    if (!cardAt || regionOf.get(cardOf.get(cardAt)!.wallId) !== regionOf.get(c.wallId)) setFlip(leftward(c.wallId));
     setCard(id);
     reach(c);
   };
   const tapClimb = (id: string) => {
     if (id === 'add') return setAdding(null);
+    if (arming && isNew(id)) return;
     if (isNew(id)) {
       const [jid, i] = parse(id);
       const j = jobs.find((x) => x.id === jid);
@@ -483,6 +489,15 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     }
     const c = line.byId.get(id);
     if (!c) return;
+    // The first of a strip, as a stretch of one: the next tap on a climb is the last, or plus and minus count from here.
+    if (arming) {
+      setArming(false);
+      calm();
+      setCur(null);
+      setEdited(false);
+      setMarks({ a: id, b: id });
+      return pressFeedback('tick');
+    }
     if (beltOn && !marks.a && (!job || job.state === 'up')) return toBelt(id);
     const was = marks;
     calm();
@@ -547,7 +562,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   };
   /** A tap on bare wall or floor: closes what is open, else offers a new boulder there. */
   const bare = (id?: string) => {
-    if (far || !wall) return;
+    if (far || !wall || arming) return;
     if (takenBy) return setTakenBy(null);
     if (sel || ask || adding) return calm();
     if (picked) return setMarks(none);
@@ -900,18 +915,21 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   // ----- words: where you are, and the way back, always in the same place -----
   const sum = (l: SetterJob[], f: (j: SetterJob) => number) => l.reduce((s, j) => s + f(j), 0);
   const upNow = sum(jobs.filter((j) => j.state === 'up'), doneOf);
-  const whole = (far || !wall) && !marks.a && !sel && !ask && !adding && !takenBy && !clearing;
+  const whole = (far || !wall) && !marks.a && !arming && !sel && !ask && !adding && !takenBy && !clearing;
   useEffect(() => onOpen(!whole), [whole, onOpen]);
   // Out to the whole gym, as the corner button does; the tab bar and gym chip come back. No work changes.
-  const zoomOut = () => (calm(), setCard(null), setInfo(false), picked && setMarks(none), setCur(null), goHome(), setWall(null));
+  const zoomOut = () => (calm(), setCard(null), setInfo(false), setArming(false), picked && setMarks(none), setCur(null), goHome(), setWall(null));
   // Marking a stretch and clearing old plans have their own way out (Start over, Cancel).
-  const canOut = !whole && (!marks.a || !!picked) && !clearing;
+  const canOut = !whole && (!marks.a || !!picked) && !clearing && !arming;
   let status: string;
   let hint: string | null = null;
   let link: { text: string; on: () => void } | null = null;
   if (!data) status = failed ? 'The day didn’t load' : '';
   else if (lift) status = 'Drag onto another climb to swap';
-  else if (picked) {
+  else if (arming) {
+    status = 'Tap the first climb coming down';
+    link = { text: 'Cancel', on: () => setArming(false) };
+  } else if (picked) {
     status = `${picked.grade}, already up`;
     hint = edited ? 'Tap another climb to change it' : 'To strip, tap the last one, or this one again';
   }
@@ -921,7 +939,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     link = { text: 'Cancel', on: () => setClearing(null) };
   } else if (marks.a) {
     status = `${climbs(stretch.length)} marked`;
-    if (marks.b === marks.a) hint = 'Tap the last climb coming down';
+    if (marks.b === marks.a) hint = 'Tap the last one, or count with + and −';
     const was = marks;
     link = { text: 'Start over', on: () => (setMarks(none), act('starting over', [], () => setMarks(was))) };
   } else if (adding) {
@@ -1000,7 +1018,36 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const slider = { key: 'boulder', node: <div data-mode={mode} key={mode}>{mode === 'grade' ? grades : colorRow}</div> };
   if (!data || lift) bar = null;
   else if (picked) bar = slider;
-  else if (marks.a) bar = stretch.length ? { key: 'strip', node: main(`Strip ${climbs(stretch.length)}`, strip) } : null;
+  else if (marks.a && stretch.length) {
+    // The count moves the last mark along the wall; with one climb marked, plus runs to the right as the wall is seen.
+    const sized = (n: number) => resized(line, marks, n, !leftward(line.byId.get(marks.a!)!.wallId));
+    const [fewer, more] = [sized(stretch.length - 1), sized(stretch.length + 1)];
+    const canMore = stretchOf(line, more, gone).length > stretch.length;
+    // The last one marked stays in sight: the map moves when the count runs off the screen or onto the next wall.
+    const count = (to: Marks) => {
+      setMarks(to);
+      pressFeedback('tick');
+      const end = line.byId.get(to.b!)!;
+      const on = line.on(end.wallId);
+      if (offScreen({ wallId: end.wallId, u: (on.indexOf(end) + 0.5) / on.length }, 40, 230)) look(partsOf(line, stretchOf(line, to, gone)));
+    };
+    const stepper = (label: string, icon: 'subtract' | 'add', to: Marks, can: boolean) => (
+      <button type="button" aria-label={label} disabled={!can} onClick={() => count(to)} className="vekt-press grid size-[44px] place-items-center disabled:opacity-30"><RemixIcon name={icon} className="size-[20px]" /></button>
+    );
+    bar = {
+      key: 'strip',
+      node: (
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex items-center gap-1 rounded-full text-[14px] font-medium" style={{ background: '#1C1C20' }}>
+            {stepper('One climb fewer', 'subtract', fewer, stretch.length > 1)}
+            <span data-strip-count className="tabular-nums">{climbs(stretch.length)}</span>
+            {stepper('One climb more', 'add', more, canMore)}
+          </div>
+          {main(`Strip ${climbs(stretch.length)}`, strip)}
+        </div>
+      ),
+    };
+  } else if (marks.a) bar = null;
   else if (adding) bar = { key: 'grade', node: grades };
   else if (takenBy && job && heldBy(job, takenBy.i) && heldBy(job, takenBy.i) !== me) {
     const g = groupOf(job, takenBy.i);
@@ -1068,6 +1115,8 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={viewOnly ? undefined : change} onStrip={viewOnly || isNew(c.id) ? undefined : stripFrom} onClose={() => setInfo(false)} /> }
       : { key: 'belt', node: <div style={{ width: root.current?.clientWidth ?? innerWidth }}><Belt key={cardRegion} cards={belt.cards} loop={belt.loop} at={cardAt} wide={(root.current?.clientWidth ?? innerWidth) >= 700} onAt={beltAt} onOpen={(id) => { setCard(id); setInfo(true); pressFeedback('tick'); }} /></div> };
   }
+  // An open wall with nothing in hand: the way to start a strip is on the screen (owner, 2026-12-27).
+  if (!bar && data && !viewOnly && wall && !far && !job && !marks.a && !arming && !adding && !sel && !takenBy) bar = { key: 'start', node: main('Strip climbs', arm) };
   // A question waits over whatever else is open.
   if (lift) bar = null;
   else if (clearing) {
