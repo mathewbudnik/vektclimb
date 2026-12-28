@@ -1,9 +1,11 @@
 # Where VEKT stands
 
 Read this first when you come back. Update it whenever a task lands or starts.
-Last updated: 2026-12-23.
+Last updated: 2026-12-27.
 
 ## Live now
+
+**Merged, not live (2026-12-27):** `main` is at `b12ef027` with #246 on top of what is live. Owner, testing the iPhone build: "there's no way to start assignments... I was getting stuck." With the cards on, a strip only started from "Strip from here" inside an opened card. Now an open wall shows a pink **Strip climbs** button; the next climb tapped is the first coming down, and the last is tapped as before or counted with plus and minus (to the right, onto the next wall of the feature). Checked: type-check, 4,225 web unit tests, the 45 setter browser tests on both builds (three new ones walk this start on the app's build), and by eye at 390 px and desktop on the tests' stand-in server. Not checked: a real phone, the iPhone build, a real account on the real worker. Not deployed; no new iPhone build.
 
 vektclimb.com runs `main` at `6fe5b31b`, deployed 2026-12-23 (version `7180597b`, no migration; owner: "fix the known open bugs", "Merge all four", "Deploy live once the suite passes"). #240 to #243:
 
