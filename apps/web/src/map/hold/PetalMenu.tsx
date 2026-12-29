@@ -2,8 +2,8 @@
 // climb's grade in the middle, over a soft veil. Looks and motion follow the owner-approved prototype
 // docs/prototypes/flick-log/template.html (a radial menu in the manner of Pinterest's, in iOS-style glass).
 // Pointer-only: the wall sheet stays the accessible way to log, so the layer is aria-hidden.
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from 'motion/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HOUSE_CURVE } from '../../design/curves';
 import { GradeSquircle } from '../../design/GradeSquircle';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
@@ -40,6 +40,21 @@ const ON_ACCENT = '#101113';
 const NAMES = { flash: 'Flash', send: 'Send', try: 'Try' } as const;
 const ICONS: Record<'flash' | 'send' | 'try', RemixName> = { flash: 'flashlight', send: 'check', try: 'add' };
 const CLIP_BOX = 'absolute inset-0';
+/** Quicker than the house spring, and as steady: it follows a finger. */
+const SWING = { type: 'spring', stiffness: 700, damping: 48 } as const;
+
+/** The part of the one highlight that is over this petal: it swings round the climb, and each petal's own outline cuts it. The words stay still and turn dark at its edge. */
+function Swing({ turn, angle, path, colour, children }: { turn: MotionValue<number>; angle: number; path: string; colour: string; children: ReactNode }) {
+  const rotate = useTransform(turn, (t) => t - angle);
+  const back = useTransform(rotate, (t) => -t);
+  return (
+    <motion.div className={CLIP_BOX} style={{ rotate, transformOrigin: `${BOX}px ${BOX}px` }}>
+      <div className={CLIP_BOX} style={{ clipPath: `path("${path}")`, WebkitClipPath: `path("${path}")`, background: `var(--gk-sheen), linear-gradient(${colour}, ${colour})` }}>
+        <motion.div className={CLIP_BOX} style={{ rotate: back, transformOrigin: `${BOX}px ${BOX}px` }}>{children}</motion.div>
+      </div>
+    </motion.div>
+  );
+}
 
 export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover: number | null }) {
   const calm = useReducedMotion();
@@ -54,6 +69,16 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
   // A disabled petal is never picked, so hovering one dims nothing.
   const picking = hover !== null && (menu?.enabled[hover] ?? true);
   const accent = menu?.accent ?? null;
+  // One highlight for the three petals: it lights where the finger first lands, then swings from petal to petal.
+  const turn = useMotionValue(0);
+  const lit = useMotionValue(0);
+  const aim = menu?.clear && picking && hover !== null ? menu.layout.petals[hover]!.angle : null;
+  useEffect(() => {
+    if (aim === null) return void animate(lit, 0, { duration: 0.1 });
+    if (lit.get() < 0.05 || calm) turn.jump(aim);
+    else animate(turn, aim, SWING);
+    animate(lit, 1, { duration: calm ? 0 : 0.08 });
+  }, [aim, calm]);
   return (
     <div aria-hidden="true" className="vekt-petals pointer-events-none absolute inset-0">
       <AnimatePresence>
@@ -82,6 +107,27 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                 const enabled = menu.enabled[i] ?? true;
                 const picked = hover === i && enabled;
                 const rest = menu.clear ? 1 : !enabled ? 0.38 : picking && !picked ? 0.72 : 1;
+                const words = (dark: boolean) => (
+                  <div
+                    className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-px whitespace-nowrap text-fg"
+                    style={{ left: petal.label[0], top: petal.label[1], opacity: menu.clear && !enabled ? 0.35 : 1, ...(accent && dark ? { color: ON_ACCENT } : {}) }}
+                  >
+                    <RemixIcon name={ICONS[petal.action]} className="size-[26px]" />
+                    <b data-petal-label={dark && menu.clear ? undefined : ''} className="text-[15px] leading-[1.2] font-semibold">
+                      {NAMES[petal.action]}
+                    </b>
+                    {menu.does?.[i]?.line && (
+                      <span data-petal-does={dark && menu.clear ? undefined : ''} className={`text-[13px] leading-[16px] font-medium tabular-nums ${dark ? '' : 'text-fg-muted'}`}>
+                        {menu.does[i]!.line}
+                      </span>
+                    )}
+                    {picked && (menu.does ? menu.does[i]!.end !== null : true) && (
+                      <small className="text-[10.5px] leading-[14px] text-fg-muted" style={accent ? { color: 'rgb(16 17 19 / 0.7)' } : undefined}>
+                        {menu.does?.[i]?.end ?? 'Release to log'}
+                      </small>
+                    )}
+                  </div>
+                );
                 return (
                   <motion.div
                     key={petal.action}
@@ -116,9 +162,8 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                         ...(accent
                           ? {
                               // The glass kit's control: its tint and sheen, its blur; the picked petal in the zone's colour.
-                              background: picked ? `var(--gk-sheen), linear-gradient(${accent}, ${accent})` : `var(--gk-sheen), linear-gradient(${menu.clear ? '#26262b, #26262b' : 'var(--gk-fill), var(--gk-fill)'})`,
-                              backdropFilter: 'var(--gk-blur)',
-                              WebkitBackdropFilter: 'var(--gk-blur)',
+                              background: picked && !menu.clear ? `var(--gk-sheen), linear-gradient(${accent}, ${accent})` : `var(--gk-sheen), linear-gradient(${menu.clear ? '#26262b, #26262b' : 'var(--gk-fill), var(--gk-fill)'})`,
+                              ...(menu.clear ? {} : { backdropFilter: 'var(--gk-blur)', WebkitBackdropFilter: 'var(--gk-blur)' }),
                             }
                           : {
                               background: picked ? 'linear-gradient(150deg, var(--h1), var(--h2))' : 'linear-gradient(150deg, var(--g1), var(--g2))',
@@ -131,29 +176,16 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                         className={CLIP_BOX}
                         style={{
                           background: `radial-gradient(120px 120px at ${petal.glow[0]}px ${petal.glow[1]}px, ${accent ? 'rgb(255 255 255 / 0.16)' : 'var(--g1)'}, transparent 70%)`,
-                          opacity: accent && picked ? 0 : 0.6,
+                          opacity: menu.clear || (accent && picked) ? 0 : 0.6,
                         }}
                       />
                     </div>
-                    <div
-                      className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-px whitespace-nowrap text-fg"
-                      style={{ left: petal.label[0], top: petal.label[1], opacity: menu.clear && !enabled ? 0.35 : 1, ...(accent && picked ? { color: ON_ACCENT } : {}) }}
-                    >
-                      <RemixIcon name={ICONS[petal.action]} className="size-[26px]" />
-                      <b data-petal-label className="text-[15px] leading-[1.2] font-semibold">
-                        {NAMES[petal.action]}
-                      </b>
-                      {menu.does?.[i]?.line && (
-                        <span data-petal-does className={`text-[13px] leading-[16px] font-medium tabular-nums ${picked ? '' : 'text-fg-muted'}`}>
-                          {menu.does[i]!.line}
-                        </span>
-                      )}
-                      {picked && (menu.does ? menu.does[i]!.end !== null : true) && (
-                        <small className="text-[10.5px] leading-[14px] text-fg-muted" style={accent ? { color: 'rgb(16 17 19 / 0.7)' } : undefined}>
-                          {menu.does?.[i]?.end ?? 'Release to log'}
-                        </small>
-                      )}
-                    </div>
+                    {words(picked && !menu.clear)}
+                    {menu.clear && accent && (
+                      <motion.div className={CLIP_BOX} style={{ opacity: lit, clipPath: `path("${petal.path}")`, WebkitClipPath: `path("${petal.path}")` }}>
+                        <Swing turn={turn} angle={petal.angle} path={petal.path} colour={accent}>{words(true)}</Swing>
+                      </motion.div>
+                    )}
                   </motion.div>
                 );
               })}

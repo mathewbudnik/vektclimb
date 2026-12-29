@@ -64,6 +64,7 @@ import { canTake, fixAtGym } from '../log/checkIn';
 import { TERRITORY_GAME } from '../territoryGame';
 import { myInk } from '../map/wallLook';
 import { TerritoryLayer, scoreBox } from '../map/capture/TerritoryLayer';
+import { useDialPreview } from '../map/capture/dialPreview';
 import { meOf, useTerritoryGame } from '../map/capture/useTerritoryGame';
 import { useTerritorySwitch } from '../map/territorySwitch';
 import { TodayCapsule } from '../map/TodayCapsule';
@@ -477,7 +478,7 @@ export function MapScreen() {
     const tries = mapLog.triesOf(held.id);
     const again = Boolean(sentOrQueued?.has(held.id)) || mapLog.localSent.has(held.id);
     const of = (onTry: number | null) => game.outcome(held, onTry, !again && takes());
-    return { tries, of: [of(1), of(tryOf(tries, false)), of(tries + 2)] };
+    return { held, tries, of: [of(1), of(tryOf(tries, false)), of(tries + 2)] };
   }, [holdMenu.hotClimbId, dial]);
   const mineIn = (l: LayerStateDTO | undefined) => l?.standings.find((s) => s.userId === userId)?.live ?? 0;
   const endOf = (l: LayerStateDTO | undefined) => (l?.holder?.userId === userId ? 'Yours' : l?.standings[0] ? `${l.standings[0].live - mineIn(l) + 1} short` : null);
@@ -487,9 +488,10 @@ export function MapScreen() {
         end: i === 2 || dial === 'b' ? null : endOf(o?.after),
       })) }
     : holdMenu.menu;
-  useEffect(() => {
-    if (dial === 'b') game?.preview(holdMenu.hover === 0 || holdMenu.hover === 1 ? (dialled?.of[holdMenu.hover]?.after ?? null) : null);
-  }, [dial, dialled, holdMenu.hover]);
+  useDialPreview(payload, eyes, dial === 'b' && dialled && game ? {
+    wallId: dialled.held.wallId, climbId: dialled.held.id, before: dialled.of[1]?.before,
+    after: holdMenu.hover === 0 || holdMenu.hover === 1 ? dialled.of[holdMenu.hover]?.after : null,
+  } : null);
   // The bar as it is now, for after the await: a newer send may own it by then and must not be dismissed.
   const barNow = useRef(mapLog.bar);
   barNow.current = mapLog.bar;

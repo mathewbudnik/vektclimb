@@ -7,6 +7,7 @@ import { predictPoints } from '../../log/Payoff';
 import type { MapLogClimb } from '../hold/useMapLog';
 import type { Eyes } from '../territoryView';
 import { nextFight, wallLook, type WallLook } from '../wallLook';
+import { wake } from './dialPreview';
 import { pointsOf, withPending, withSend, type Me, type Pending } from './predict';
 import type { SendMoment } from './TerritoryLayer';
 
@@ -31,8 +32,6 @@ export type TerritoryGame = {
   sent: (climb: MapLogClimb, onTry: number | null, counts: boolean) => void;
   /** What a send would do to its wall: the points it adds and the wall after it. */
   outcome: (climb: MapLogClimb, onTry: number | null, counts: boolean) => Outcome | null;
-  /** The wall drawn as a send would leave it, while a finger rests on the dial. */
-  preview: (after: LayerStateDTO | null) => void;
   undone: () => void;
   /** The server answered for a wall, and the layers have been read again. */
   settled: (wallId: string, status: string) => void;
@@ -42,13 +41,11 @@ export type TerritoryGame = {
 export function useTerritoryGame({ on, payload, layers: live, eyes, me }: Args): TerritoryGame | null {
   const [pending, setPending] = useState<Pending[]>([]);
   const [moment, setMoment] = useState<SendMoment | null>(null);
-  const [ahead, preview] = useState<LayerStateDTO | null>(null);
   const seq = useRef(0);
   const handicap = payload?.gym.config.handicap;
-  const counted = useMemo(() => withPending(live, pending, me, handicap), [live, pending, me?.userId, me?.ink, handicap]);
-  const layersNow = useRef(counted);
-  layersNow.current = counted;
-  const layers = useMemo(() => (ahead ? [...counted.filter((l) => l.unit !== ahead.unit), ahead] : counted), [counted, ahead]);
+  const layers = useMemo(() => withPending(live, pending, me, handicap), [live, pending, me?.userId, me?.ink, handicap]);
+  const layersNow = useRef(layers);
+  layersNow.current = layers;
 
   // A wall keeps the same look object while nothing about it changed, so only the walls that did are drawn again.
   const kept = useRef(new Map<string, { key: string; look: WallLook }>());
@@ -88,6 +85,7 @@ export function useTerritoryGame({ on, payload, layers: live, eyes, me }: Args):
     (climb: MapLogClimb, onTry: number | null, counts: boolean) => {
       const o = outcome(climb, onTry, counts);
       if (!o || !me) return;
+      wake();
       const { before, after, worth, points } = o;
       const holding = (l: LayerStateDTO | undefined) => l?.holder?.userId === me.userId;
       const walls = layersNow.current.filter((l) => l.unit !== climb.wallId && holding(l)).length + (holding(after) ? 1 : 0);
@@ -112,7 +110,7 @@ export function useTerritoryGame({ on, payload, layers: live, eyes, me }: Args):
   }, []);
   const done = useCallback((id: number) => setMoment((m) => (m?.id === id ? null : m)), []);
   const next = useMemo(() => nextFight(layers, eyes), [layers, eyes.me?.id]);
-  return on ? { looks, layers, next, moment, outcome, preview, sent, undone, settled, done } : null;
+  return on ? { looks, layers, next, moment, outcome, sent, undone, settled, done } : null;
 }
 
 export const meOf = (d: { id: string; displayName: string; ink: Me['ink']; tier: { tier: TierName; level?: number } }): Me & { tier: TierName; level?: number } => ({ userId: d.id, displayName: d.displayName, ink: d.ink ?? defaultInk(d.id), tier: d.tier.tier, level: d.tier.level });

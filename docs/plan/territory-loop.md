@@ -99,6 +99,22 @@ late in a set about 2.5 walls a week change hands instead of 3.8. The tables abo
 feel adding to it. Two versions run on the real map behind `?dial=a` (points and result on the petals) and `?dial=b` (points on the petals, and the
 wall and score change under the finger before it lifts). Proposed feel: Try a light tap, Send firmer, Flash the hardest. The feel is not decided.
 
+**Motion (owner, 2026-12-29):** not "too playful"; "relatively professional, minimalist", sleek, nothing over the top. Modeled on things that
+exist and look good, in our own style. Built behind `?dial=b`: one highlight swings between the petals (idea from Kokonut UI's Marking Menu, MIT; no
+code copied), the wall's color and the score move with the finger, and letting go runs into the send without a jump.
+
+Proposed next, not built and not yet agreed:
+
+| Moment | Today | Proposal | Modeled on |
+|---|---|---|---|
+| Finger down | nothing for 0.22 s | the climb presses in slightly | Apple, Designing Fluid Interfaces |
+| Try logged | nothing on the map | one small tick that stays on the climb | Kowalski: the more often seen, the less it moves |
+| Score changes | counts up | only the digits that change roll | NumberFlow (MIT, 5.4 KB, a new package) |
+| Undo | wall jumps back | the color runs back the way it came | Kokonut UI's Hold Button |
+| Wall lost while watching | wall jumps, old wipe over it | their color runs across, quietly | our own capture run |
+| Opening the map next day | already in its new colors | changed walls run from yesterday's color to today's | our own capture run |
+| The capture | marks hop and grow 45% | a smaller lift, the same beat | "a climbing wall is heavy and rigid" (Don't Juice It or Lose It) |
+
 Script: `.audit-logs/sim/sim2.ts` (not in the repo).
 
 ## Order (proposed)
