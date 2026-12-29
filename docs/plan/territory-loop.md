@@ -73,14 +73,29 @@ Simulated eight weeks, 60 climbers, 12 runs, guessed climbing habits. Read it as
 | Same points for everybody, best four | 25 | 6 | 67% | 45% |
 | Handicap, best three | 26 | 9 | 71% | 51% |
 
-The last two rows also give a tie to the challenger and keep a new hold safe for 3 days (both proposed). Beginners hold fewer walls than
+The last two rows were run with a tie going to the challenger (since decided against) and a new hold safe for 3 days (still open). Beginners hold fewer walls than
 today because a V1 climber can do about two climbs per wall, so piece 9 has to give them something of their own.
+
+**Decided (owner, 2026-12-29): the holder keeps a tie.** A challenger needs at least one point more. That is how the engine already works.
+
+**Proposed: attempts count (owner's idea, 2026-12-29).** A flash stays +20, a second try +10, a third +5. Only when the tries were counted
+with "+ Try" before the send; a plain send gets no bonus. Simulated with the holder keeping ties, 60 climbers, 30 runs, guessed habits:
+
+| Set age | Walls somebody could still take, flash only | With attempts |
+|---|---|---|
+| 2 weeks | 86% | almost all |
+| 4 weeks | 71% | 98% |
+| 8 weeks | 49% | 94% |
+
+"Could still take" is the best case: sending the climbs they have left, up to one grade above their own, all by flash or second try.
+Attempts do not make walls change hands more often (about 4 a week by week 8 either way). A bigger winning margin (10 points) halves it.
+Exact ties are rare, about 4 in 100 close calls. Silver Street's sets were 0 to 8 weeks old in the saved copy. Script: `.audit-logs/sim/age.ts`.
 
 Script: `.audit-logs/sim/sim2.ts` (not in the repo).
 
 ## Order (proposed)
 
-1. **The rules:** scoring, ties, a safe period.
+1. **The rules:** scoring and ties are decided. Still open: attempts, a safe period.
 2. **The target:** what it takes to win a wall, shown on the wall.
 3. **Coming back:** what changed, and the alert that brings you.
 4. **First day,** and something to win for climbers who rarely hold a wall.
