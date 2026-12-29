@@ -8,7 +8,7 @@ import type { MapLogClimb } from '../hold/useMapLog';
 import type { Eyes } from '../territoryView';
 import { nextFight, wallLook, type WallLook } from '../wallLook';
 import { wake } from './dialPreview';
-import { pointsOf, waysToTake, withPending, withSend, type Me, type Pending, type Way } from './predict';
+import { pointsOf, targetOn, withPending, withSend, type Me, type Pending, type Target } from './predict';
 import type { SendMoment } from './TerritoryLayer';
 
 type Args = {
@@ -32,8 +32,8 @@ export type TerritoryGame = {
   sent: (climb: MapLogClimb, onTry: number | null, counts: boolean) => void;
   /** What a send would do to its wall: the points it adds and the wall after it. */
   outcome: (climb: MapLogClimb, onTry: number | null, counts: boolean) => Outcome | null;
-  /** The climbs that would each take a wall somebody else holds, easiest first (predict.ts waysToTake). `sent`: the climbs I have sent. */
-  ways: (wallId: string, sent: ReadonlySet<string>) => Way[];
+  /** What it takes to win a wall somebody else holds; null when nothing within reach does (predict.ts targetOn). `sent`: the climbs I have sent. */
+  target: (wallId: string, sent: ReadonlySet<string>) => Target | null;
   undone: () => void;
   /** The server answered for a wall, and the layers have been read again. */
   settled: (wallId: string, status: string) => void;
@@ -84,11 +84,11 @@ export function useTerritoryGame({ on, payload, layers: live, eyes, me }: Args):
     },
     [on, payload, me?.userId, me?.ink, me?.tier, me?.level],
   );
-  const ways = useCallback(
-    (wallId: string, sentIds: ReadonlySet<string>): Way[] => {
+  const target = useCallback(
+    (wallId: string, sentIds: ReadonlySet<string>): Target | null => {
       const wall = payload?.walls.find((w) => w.id === wallId);
-      if (!on || !payload || !me || !handicap || wall?.setStatus !== 'turf') return [];
-      return waysToTake(layers.find((l) => l.unit === wallId), me, level, payload.climbs.filter((c) => c.wallId === wallId), sentIds, handicap);
+      if (!on || !payload || !me || !handicap || wall?.setStatus !== 'turf') return null;
+      return targetOn(layers.find((l) => l.unit === wallId), me, level, payload.climbs.filter((c) => c.wallId === wallId), sentIds, handicap);
     },
     [on, payload, layers, me?.userId, me?.ink, level],
   );
@@ -121,7 +121,7 @@ export function useTerritoryGame({ on, payload, layers: live, eyes, me }: Args):
   }, []);
   const done = useCallback((id: number) => setMoment((m) => (m?.id === id ? null : m)), []);
   const next = useMemo(() => nextFight(layers, eyes), [layers, eyes.me?.id]);
-  return on ? { looks, layers, next, moment, outcome, ways, sent, undone, settled, done } : null;
+  return on ? { looks, layers, next, moment, outcome, target, sent, undone, settled, done } : null;
 }
 
 export const meOf = (d: { id: string; displayName: string; ink: Me['ink']; tier: { tier: TierName; level?: number } }): Me & { tier: TierName; level?: number } => ({ userId: d.id, displayName: d.displayName, ink: d.ink ?? defaultInk(d.id), tier: d.tier.tier, level: d.tier.level });

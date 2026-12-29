@@ -29,24 +29,36 @@ export function withSend(layer: LayerStateDTO | undefined, wallId: string, me: M
   return { ...base, standings, holder: { userId: top.userId, displayName: top.displayName, ink: top.ink, character: "character" in top ? top.character : undefined }, heldPct: top.live / sum, contested };
 }
 
-/** A climb whose send would take a wall. `points`: what the send is worth. `adds`: what it adds to my score, less when it replaces one of my best. */
+/** A climb worth sending to take a wall. `points`: what the send is worth. `adds`: what it adds to my score now, less when it replaces one of my best. */
 export type Way = { climbId: string; points: number; adds: number };
+/** What it takes to win a wall: how few sends, and which climbs. For one send, every climb that does it alone, easiest first; for more, the ones to send, together. */
+export type Target = { sends: number; ways: Way[] };
+
+/** How far above my grade a climb may be and still be named. Points stop growing there too (packages/engine handicapPoints). */
+const REACH = 1;
 
 /**
- * The climbs that would take a wall somebody else holds, each with one send, easiest first. Counted without a bonus for the try, so it
- * is true however many tries the send takes. Empty when no single send does it.
+ * What it takes to win a wall somebody else holds, or null when nothing I can do wins it. Counted without a bonus for the try, so it
+ * is true however many tries a send takes, and only with climbs up to one grade above mine.
  */
-export function waysToTake(layer: LayerStateDTO | undefined, me: Me, level: number, climbs: readonly { id: string; gradeNumeric: number | null }[], sent: ReadonlySet<string>, handicap: Handicap): Way[] {
-  if (!layer?.holder || layer.holder.userId === me.userId) return [];
-  return climbs
-    .flatMap((c) => {
-      if (c.gradeNumeric === null || sent.has(c.id)) return [];
-      const points = handicapPoints(c.gradeNumeric, level, null, handicap);
-      const after = withSend(layer, layer.unit, me, points, handicap);
-      return after.holder?.userId === me.userId ? [{ climbId: c.id, points, adds: pointsOf(after, me.userId) - pointsOf(layer, me.userId), grade: c.gradeNumeric }] : [];
-    })
-    .sort((a, b) => a.grade - b.grade)
-    .map(({ grade: _, ...way }) => way);
+export function targetOn(layer: LayerStateDTO | undefined, me: Me, level: number, climbs: readonly { id: string; gradeNumeric: number | null }[], sent: ReadonlySet<string>, handicap: Handicap): Target | null {
+  if (!layer?.holder || layer.holder.userId === me.userId) return null;
+  const after = (from: LayerStateDTO, points: number) => withSend(from, layer.unit, me, points, handicap);
+  const mine = (l: LayerStateDTO) => l.holder?.userId === me.userId;
+  const open = climbs
+    .flatMap((c) => (c.gradeNumeric === null || c.gradeNumeric > level + REACH || sent.has(c.id) ? [] : [{ id: c.id, grade: c.gradeNumeric, points: handicapPoints(c.gradeNumeric, level, null, handicap) }]))
+    .sort((a, b) => a.grade - b.grade);
+  const way = (c: (typeof open)[number]): Way => ({ climbId: c.id, points: c.points, adds: pointsOf(after(layer, c.points), me.userId) - pointsOf(layer, me.userId) });
+  const alone = open.filter((c) => mine(after(layer, c.points)));
+  if (alone.length > 0) return { sends: 1, ways: alone.map(way) };
+  // The best paid first is the fewest sends; more than my best few cannot add anything.
+  let now = layer;
+  const best = [...open].sort((a, b) => b.points - a.points).slice(0, handicap.best);
+  for (const [i, c] of best.entries()) {
+    now = after(now, c.points);
+    if (mine(now)) return { sends: i + 1, ways: best.slice(0, i + 1).map(way) };
+  }
+  return null;
 }
 
 /** The layers to draw: the server's, plus my sends it has not counted yet. */

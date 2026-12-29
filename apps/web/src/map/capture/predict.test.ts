@@ -3,7 +3,7 @@ import type { LayerStateDTO } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import type { Eyes } from '../territoryView';
 import { fightOn, nextFight, pointsOn, scoreOn, wallLook } from '../wallLook';
-import { waysToTake, withPending, withSend, type Me } from './predict';
+import { targetOn, withPending, withSend, type Me } from './predict';
 
 const me: Me = { userId: 'me', displayName: 'Me', ink: 'pink' };
 const p = (id: string, live: number, ink: 'blue' | 'green' | 'pink' = 'blue') => ({ userId: id, displayName: id, ink, live });
@@ -44,23 +44,31 @@ describe('withSend under the handicap: my best three count', () => {
   });
 });
 
-describe('waysToTake: the climbs that would each take the wall', () => {
+describe('targetOn: what it takes to win a wall', () => {
   const mine = (...best: number[]) => ({ ...p('me', best.reduce((a, b) => a + b, 0), 'pink'), best });
-  const climbs = [7, 6, 3, 2, 6, 4].map((g, i) => ({ id: `${i}:V${g}`, gradeNumeric: g }));
-  const ways = (l: LayerStateDTO | undefined, sent: string[] = []) => waysToTake(l, me, 4, [...climbs, { id: 'x', gradeNumeric: null }], new Set(sent), HANDICAP);
-  it('easiest first, with what each adds over the send it replaces', () => {
-    expect(ways(wall([p('ana', 400), mine(140, 140, 100)]))).toEqual([
-      { climbId: '1:V6', points: 130, adds: 30 }, { climbId: '4:V6', points: 130, adds: 30 }, { climbId: '0:V7', points: 130, adds: 30 },
-    ]);
+  // A V4 climber: V3 pays 100, V4 110, V5 120. V6 and V7 pay more, and are out of reach.
+  const climbs = [7, 5, 3, 6, 5, 4].map((g, i) => ({ id: `${i}:V${g}`, gradeNumeric: g }));
+  const on = (l: LayerStateDTO | undefined, sent: string[] = []) => targetOn(l, me, 4, [...climbs, { id: 'x', gradeNumeric: null }], new Set(sent), HANDICAP);
+  it('one send: every climb that does it alone, easiest first, with what each adds over the send it replaces', () => {
+    expect(on(wall([p('ana', 380), mine(140, 140, 90)]))).toEqual({ sends: 1, ways: [
+      { climbId: '5:V4', points: 110, adds: 20 }, { climbId: '1:V5', points: 120, adds: 30 }, { climbId: '4:V5', points: 120, adds: 30 },
+    ] });
   });
-  it('a tie is not enough, and a climb already sent is left out', () => {
-    expect(ways(wall([p('ana', 410), mine(140, 140, 100)]))).toEqual([]);
-    expect(ways(wall([p('ana', 400), mine(140, 140, 100)]), ['1:V6', '0:V7']).map((w) => w.climbId)).toEqual(['4:V6']);
+  it('a climb already sent is left out, and so is one more than a grade above mine', () => {
+    expect(on(wall([p('ana', 380), mine(140, 140, 90)]), ['1:V5', '5:V4'])?.ways.map((w) => w.climbId)).toEqual(['4:V5']);
+    expect(on(wall([p('ana', 400), mine(140, 140, 100)]))).toBeNull();
   });
-  it('none when one send is not enough, on my own wall, or on one nobody holds', () => {
-    expect(ways(wall([p('ana', 340)]))).toEqual([]);
-    expect(ways(wall([mine(100), p('ana', 90)]))).toEqual([]);
-    expect(ways(wall([]))).toEqual([]);
+  it('the fewest sends when one is not enough', () => {
+    expect(on(wall([p('ana', 230)]))).toMatchObject({ sends: 2, ways: [{ climbId: '1:V5' }, { climbId: '4:V5' }] });
+    expect(on(wall([p('ana', 240)]))).toMatchObject({ sends: 3, ways: [{ climbId: '1:V5' }, { climbId: '4:V5' }, { climbId: '5:V4' }] });
+  });
+  it('nothing when my best three cannot pass the holder: a tie is not enough', () => {
+    expect(on(wall([p('ana', 350)]))).toBeNull();
+    expect(on(wall([p('ana', 340)]))?.sends).toBe(3);
+  });
+  it('nothing on my own wall, or on one nobody holds', () => {
+    expect(on(wall([mine(100), p('ana', 90)]))).toBeNull();
+    expect(on(wall([]))).toBeNull();
   });
 });
 
