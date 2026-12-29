@@ -2,7 +2,7 @@
 // and fake sockets.
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CONFIG, weekOf } from '@vekt/engine';
+import { DEFAULT_CONFIG, HANDICAP, weekOf } from '@vekt/engine';
 import { CREW_MAX_MEMBERS, defaultInk, type LiveMessage } from '@vekt/shared';
 import { GymRoom } from '../src/gym-room';
 import type { Env } from '../src/index';
@@ -148,6 +148,25 @@ describe('GymRoom layer_events (the replay history)', () => {
     db.exec(`delete from players where id = 'ua'`);
     await r.rebuild();
     expect(events().slice(n)).toEqual([{ type: 'held', user_id: 'ub', prev_user_id: null, layer_key: 'w1', tier: 'BASE' }]);
+  });
+
+  it('switching the handicap on moves holders without saying anybody took a wall, and what comes after counts again', async () => {
+    const r = room();
+    // Four sends against three flashes: 400 to 360 as before, and the best three put Bo ahead with the handicap.
+    await send(r, [asc('1', 'ua', 'a'), asc('2', 'ua', 'b'), asc('3', 'ua', 'c'), asc('4', 'ua', 'd')]);
+    const flashes = [asc('5', 'ub', 'a'), asc('6', 'ub', 'b'), asc('7', 'ub', 'c')].map((a) => ({ ...a, isFlash: true }));
+    await send(r, flashes);
+    db.exec(`update ascents set is_flash = 1 where user_id = 'ub'`);
+    const holder = async () => (await r.getState()).layers.find((l) => l.unit === 'w1')?.holder?.userId;
+    expect(await holder()).toBe('ua');
+    const n = events().length;
+    db.exec(`update gyms set config_json = '${JSON.stringify({ ...DEFAULT_CONFIG, handicap: HANDICAP })}'`);
+    await r.rebuild();
+    expect([await holder(), events().length]).toEqual(['ub', n]);
+    // Bo's sends go: a real change, and it is written down.
+    db.exec(`update ascents set counts_for_territory = 0 where user_id = 'ub'`);
+    await r.rebuild();
+    expect(events().slice(n).map((e) => (e as { type: string }).type)).toEqual(['held', 'lost']);
   });
 
   it('a failed write is logged and does not fail the recompute', async () => {

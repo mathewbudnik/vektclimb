@@ -8,7 +8,7 @@ import type { MapLogClimb } from '../hold/useMapLog';
 import type { Eyes } from '../territoryView';
 import { nextFight, wallLook, type WallLook } from '../wallLook';
 import { wake } from './dialPreview';
-import { pointsOf, targetOn, withPending, withSend, type Me, type Pending, type Target } from './predict';
+import { pointsOf, targetOn, waitsADay, withPending, withSend, type Me, type Pending, type Target } from './predict';
 import type { SendMoment } from './TerritoryLayer';
 
 type Args = {
@@ -75,7 +75,7 @@ export function useTerritoryGame({ on, payload, layers: live, eyes, me }: Args):
       const before = layersNow.current.find((l) => l.unit === wall.id);
       const grades = payload.climbs.flatMap((x) => (x.wallId === wall.id && x.gradeNumeric !== null ? [x.gradeNumeric] : []));
       const bands = payload.gym.config.tierBands;
-      const worth = !counts || wall.setStatus !== 'turf' || c.gradeNumeric === null ? 0
+      const worth = !counts || wall.setStatus !== 'turf' || c.gradeNumeric === null || waitsADay(c.gradeNumeric, me.tier, bands) ? 0
         : handicap ? handicapPoints(c.gradeNumeric, level, onTry, handicap)
         : predictPoints([{ climb: c, isFlash: onTry === 1 }], me.tier, bands, grades);
       const after = worth > 0 ? withSend(before, wall.id, me, worth, handicap) : before;

@@ -60,10 +60,10 @@ async function lostReport(env: Env, playerId: string, sourced: SourcedItem[]) {
   }
   for (const slug of new Set([...newest.values()].map((i) => i.gymSlug))) {
     try {
-      const { layers, perSend } = await liveLayers(env, slug);
+      const { layers, perSend, step } = await liveLayers(env, slug);
       for (const i of newest.values()) {
         if (i.gymSlug !== slug) continue;
-        const now = takeBack(layers.get(i.wallId!), playerId, perSend);
+        const now = takeBack(layers.get(i.wallId!), playerId, perSend, step);
         if (now) out.set(i.id, now);
       }
     } catch (err) {

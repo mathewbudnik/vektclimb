@@ -268,6 +268,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
     signedIn,
     gameOn: gymQ.data?.gym.game ?? false,
     perSend: gymQ.data?.gym.config.atTierPoints ?? 100,
+    step: gymQ.data?.gym.config.handicap?.step,
     sentIds,
     resume: false,
     onSettled: () => {

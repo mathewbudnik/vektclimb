@@ -46,6 +46,12 @@ describe('sendResult: what a send did, from the server answer only', () => {
     expect(run(synced([sent()], { walls: [layer({ id: 'lena', name: 'Lena' }, [['lena', 300], [ME, 250]])] }))?.line).toBe('1 more send takes the Arch from Lena');
   });
 
+  it('with the handicap it says points, as the map does, and never a count of sends', () => {
+    const at = { wallId: 'w1', wallName: 'Arch', me: ME, perSend: 100, step: 10 };
+    expect(sendResult(synced([sent()], { walls: [layer({ id: 'lena', name: 'Lena' }, [['lena', 360], [ME, 330]])] }), at)?.line).toBe('40 to take the Arch from Lena');
+    expect(sendResult(synced([sent()], { walls: [layer({ id: ME, name: 'Me' }, [[ME, 360], ['lena', 330]])] }), at)?.line).toBe('You hold the Arch');
+  });
+
   it('a game character is named as one', () => {
     expect(run(synced([sent()], { walls: [layer({ id: 'char-1', name: 'Pebble', character: true }, [['char-1', 300], [ME, 250]])] }))?.line).toBe('1 more send takes the Arch from Pebble (game character)');
   });

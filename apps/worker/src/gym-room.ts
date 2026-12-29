@@ -18,6 +18,8 @@ const MAX_SOCKETS = 500;
 /** Per client address, so one script cannot fill the room. Generous: everyone on the gym's Wi-Fi shares one address. */
 const MAX_SOCKETS_PER_IP = 100;
 const STANDINGS_SHOWN = 5;
+/** With the handicap the map works out what a send adds from my own best three, and lists everybody with points on a wall. */
+const STANDINGS_SHOWN_HANDICAP = 50;
 const CREWS_TTL_MS = 60_000;
 
 /** What POST /api/log hands over: the engine's ascent plus its hold. */
@@ -49,7 +51,8 @@ export type HeldPiece = { userId: string; wallId: string; tier: Tier };
  */
 export type PodiumPayout = { userId: string; regionId: string; tier: Tier; place: 1 | 2 | 3; xp: number };
 
-type Meta = { version: number; asOf: number; keys: string[]; lastTick: number };
+/** `rules`: the handicap the layers were scored with, as JSON; absent without one. */
+type Meta = { version: number; asOf: number; keys: string[]; lastTick: number; rules?: string };
 
 const dtoJson = (l: LayerStateDTO) => JSON.stringify(l);
 
@@ -69,7 +72,7 @@ export function eventRows(diffs: LayerDiff[]): EventRow[] {
       if (from) rows.push({ type: 'lost', layer: after, userId: from, prevUserId: to });
     }
     if (after.contested && !before?.contested) {
-      for (const s of after.standings) rows.push({ type: 'contested', layer: after, userId: s.userId, prevUserId: to });
+      for (const s of after.standings.slice(0, STANDINGS_SHOWN)) rows.push({ type: 'contested', layer: after, userId: s.userId, prevUserId: to });
     }
   }
   return rows;
@@ -368,7 +371,7 @@ export class GymRoom extends DurableObject<Env> {
     await this.storage.put('t', this.territory);
   }
 
-  private toDto(l: LayerState): LayerStateDTO {
+  private toDto(l: LayerState, shown: number): LayerStateDTO {
     const name = (id: string) => this.names.get(id) ?? '';
     const ink = (id: string) => this.inks.get(id) ?? null;
     const holder = l.holder ? { userId: l.holder, displayName: name(l.holder), ink: ink(l.holder), ...this.charFlag(l.holder) } : null;
@@ -381,7 +384,7 @@ export class GymRoom extends DurableObject<Env> {
       contested: l.contested,
       fading: l.fading,
       standings: l.standings
-        .slice(0, STANDINGS_SHOWN)
+        .slice(0, shown)
         .map((s) => ({ userId: s.userId, displayName: name(s.userId), live: Math.round(s.live * 10) / 10, ...(s.best && { best: s.best }), ink: ink(s.userId), ...this.charFlag(s.userId) })),
     };
   }
@@ -474,8 +477,9 @@ export class GymRoom extends DurableObject<Env> {
     const now = Date.now();
     if (this.crews && now - this.crewsAt >= CREWS_TTL_MS) this.crews = null; // expired: cold, so the recount below isn't skipped
     const scored = scoreLayers({ ascents: [...x.ascents.values()], climbs: x.climbs, walls: x.walls, cfg: x.cfg, now, turfStartAt: x.turfStartAt });
-    await this.fillNames([...scored.values()].flatMap((l) => l.standings.slice(0, STANDINGS_SHOWN).map((s) => s.userId)));
-    const next = new Map([...scored.values()].map((l) => [l.key as string, this.toDto(l)]));
+    const shown = x.cfg.handicap ? STANDINGS_SHOWN_HANDICAP : STANDINGS_SHOWN;
+    await this.fillNames([...scored.values()].flatMap((l) => l.standings.slice(0, shown).map((s) => s.userId)));
+    const next = new Map([...scored.values()].map((l) => [l.key as string, this.toDto(l, shown)]));
 
     const diffs: LayerDiff[] = [];
     for (const [key, after] of next) {
@@ -485,6 +489,9 @@ export class GymRoom extends DurableObject<Env> {
     }
     const removed = [...this.layers.keys()].filter((k) => !next.has(k));
     const first = this.meta === null;
+    // Scoring switched to or from the handicap, or its values changed: holders may move, but nobody took anything.
+    const rules = x.cfg.handicap ? JSON.stringify(x.cfg.handicap) : undefined;
+    const newRules = !first && this.meta!.rules !== rules;
     // The summary only moves with the layers, the crews or the month: skip it when none of them did.
     if (this.territoryMonth !== monthOf(now, x.timeZone).key) this.crews = null; // a new month starts from a fresh read
     // A wall added without ascents, or a region regrouped, moves the area counts without touching any layer.
@@ -504,14 +511,14 @@ export class GymRoom extends DurableObject<Env> {
       this.prevHolders = t.prev;
     }
     // The first build only establishes the baseline: nobody "took" a layer by the cache warming up.
-    if (diffs.length || removed.length || first) {
-      const meta: Meta = { version: (this.meta?.version ?? 0) + 1, asOf: now, keys: [...next.keys()], lastTick: this.meta?.lastTick ?? now };
+    if (diffs.length || removed.length || first || newRules) {
+      const meta: Meta = { version: (this.meta?.version ?? 0) + 1, asOf: now, keys: [...next.keys()], lastTick: this.meta?.lastTick ?? now, ...(rules && { rules }) };
       await this.persist(next, removed, meta);
       this.layers = next;
       this.meta = meta;
       // After persist: a failed persist leaves the old layers in place, so the retry diffs (and records)
       // the same changes again. Recording first would write them twice into the append-only history.
-      if (!first && !baseline) await this.recordEvents(diffs, x, now);
+      if (!first && !baseline && !newRules) await this.recordEvents(diffs, x, now);
     } else if (this.meta) {
       this.meta = { ...this.meta, asOf: now };
     }

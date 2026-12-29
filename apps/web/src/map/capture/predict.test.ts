@@ -1,9 +1,9 @@
-import { HANDICAP } from '@vekt/engine';
+import { DEFAULT_CONFIG, HANDICAP } from '@vekt/engine';
 import type { LayerStateDTO } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import type { Eyes } from '../territoryView';
 import { fightOn, nextFight, pointsOn, scoreOn, wallLook } from '../wallLook';
-import { targetOn, withPending, withSend, type Me } from './predict';
+import { targetOn, waitsADay, withPending, withSend, type Me } from './predict';
 
 const me: Me = { userId: 'me', displayName: 'Me', ink: 'pink' };
 const p = (id: string, live: number, ink: 'blue' | 'green' | 'pink' = 'blue') => ({ userId: id, displayName: id, ink, live });
@@ -39,6 +39,9 @@ describe('withSend under the handicap: my best three count', () => {
   it('a send that betters none of them changes nothing', () => {
     expect(live(withSend(wall([p('ana', 340), mine(119, 109, 109)]), 'w', me, 95, HANDICAP))).toBe(337);
   });
+  it('a wall saved before the gym had the handicap: my total stands, and never goes down', () => {
+    expect(live(withSend(wall([p('ana', 340), p('me', 300, 'pink')]), 'w', me, 110, HANDICAP))).toBe(410);
+  });
   it('the first send on a wall counts in full', () => {
     expect(live(withSend(wall([p('ana', 340)]), 'w', me, 109, HANDICAP))).toBe(109);
   });
@@ -70,6 +73,11 @@ describe('targetOn: what it takes to win a wall', () => {
     expect(on(wall([mine(100), p('ana', 90)]))).toBeNull();
     expect(on(wall([]))).toBeNull();
   });
+});
+
+it('a send two levels up waits a day, as on the server: V5 for a V2 climber, not V4', () => {
+  const at = (grade: number) => waitsADay(grade, 'BASE', DEFAULT_CONFIG.tierBands);
+  expect([at(2), at(4), at(5)]).toEqual([false, false, true]);
 });
 
 describe('withPending', () => {

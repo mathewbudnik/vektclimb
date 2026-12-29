@@ -437,6 +437,7 @@ export function MapScreen() {
     signedIn,
     gameOn,
     perSend,
+    step: payload?.gym.config.handicap?.step,
     sentIds: sentOrQueued,
     serverSent: sent.data,
     onSettled: (wallId, status) => void onSettled(wallId, status).then(() => game?.settled(wallId, status)),

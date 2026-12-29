@@ -33,7 +33,7 @@ export function ClimbSendResult({ result, climbId, wallId, wallName, gymSlug, wh
     if (gameOn && synced) void qc.invalidateQueries({ queryKey: gymStateKey(gymSlug) });
   }, [gameOn, synced, result.outcome, qc, gymSlug]);
   const perSend = gym.data?.gym.config.atTierPoints ?? 100;
-  const r = gameOn && me ? sendResult(result.outcome, { wallId, wallName, me: me.id, perSend }) : null;
+  const r = gameOn && me ? sendResult(result.outcome, { wallId, wallName, me: me.id, perSend, step: gym.data?.gym.config.handicap?.step }) : null;
   if (!r) return <LogResultLine result={result} gameOn={false} />;
 
   const names = new Map((gym.data?.walls ?? []).map((w) => [w.id, w.name]));

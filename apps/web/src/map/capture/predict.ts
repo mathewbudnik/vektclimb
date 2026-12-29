@@ -1,7 +1,7 @@
 // What a send does to its wall, worked out on the phone so the map can answer at the press. The server still decides: when it has
 // answered, its own layers are shown and the guess is dropped.
-import { bestTotal, handicapPoints, type Handicap } from '@vekt/engine';
-import type { InkId, LayerStateDTO } from '@vekt/shared';
+import { bestTotal, DEFAULT_CONFIG, handicapPoints, tierForGrade, tierIndex, type GymConfig, type Handicap } from '@vekt/engine';
+import type { InkId, LayerStateDTO, TierName } from '@vekt/shared';
 
 /** The engine's own limit (packages/engine/src/config.ts contestedWithinPoints). */
 const CLOSE = 100;
@@ -12,10 +12,17 @@ export type Pending = { clientKey: number; climbId: string; wallId: string; poin
 
 export const pointsOf = (l: LayerStateDTO | undefined, userId: string) => l?.standings.find((s) => s.userId === userId)?.live ?? 0;
 
+/** A first send this far above my level waits a day before it takes territory (apps/worker/src/routes/log.ts `held`). */
+export const waitsADay = (grade: number, tier: TierName, tierBands: GymConfig['tierBands']) =>
+  tierIndex(tierForGrade(grade, { ...DEFAULT_CONFIG, tierBands })) - tierIndex(tier) >= DEFAULT_CONFIG.outlier.tierJump;
+
+/** The sends of mine that count. Layers saved before the gym played by the handicap have no list: their total stands as one. */
+const bestOf = (s: LayerStateDTO['standings'][number] | undefined) => s?.best ?? (s && s.live > 0 ? [s.live] : []);
+
 /** The wall with my send added: only my best few count at a gym with the handicap. The holder keeps a tie, as on the server. */
 export function withSend(layer: LayerStateDTO | undefined, wallId: string, me: Me, points: number, handicap?: Handicap): LayerStateDTO {
   const base: LayerStateDTO = layer ?? { key: wallId, unit: wallId, unitKind: 'wall', holder: null, heldPct: 0, contested: false, fading: false, standings: [] };
-  const { total, best } = bestTotal([...(base.standings.find((s) => s.userId === me.userId)?.best ?? []), points], { handicap });
+  const { total, best } = bestTotal([...bestOf(base.standings.find((s) => s.userId === me.userId)), points], { handicap });
   const mine = { ...me, ...(handicap ? { live: total, best } : { live: pointsOf(base, me.userId) + points }) };
   const others = base.standings.filter((s) => s.userId !== me.userId);
   const at = others.findIndex((s) => mine.live > s.live || (mine.live === s.live && base.holder?.userId === me.userId));

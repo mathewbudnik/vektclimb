@@ -38,7 +38,7 @@ export async function raidCards(db: D1Database, env: Env, viewerId: string, wind
     }
     for (const r of losses) {
       if (r.slug !== slug || !isGymSlug(slug)) continue;
-      const now = takeBack(live.layers.get(r.unit), viewerId, live.perSend);
+      const now = takeBack(live.layers.get(r.unit), viewerId, live.perSend, live.step);
       const piece = units.get(r.unit);
       if (!now || !piece || !now.cta) continue; // no layer any more, or held again ("You took it back")
       cards.push({

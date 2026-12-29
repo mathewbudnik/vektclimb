@@ -30,6 +30,7 @@ export type MapLogDeps = {
   gameOn: boolean;
   /** Points one send at your tier is worth here, for the wall line. */
   perSend: number;
+  step?: number;
   log: (sends: Omit<LogSend, 'geo'>[], fix?: GeoFix | null | false) => Promise<LogOutcome>;
   mutateTry: (climbId: string, delta: 1 | -1, onError?: (e: unknown) => void) => void;
   triesOf: (climbId: string) => number;
@@ -140,7 +141,7 @@ export function createMapLog(deps: MapLogDeps) {
     } else if (outcome.status === 'queued') {
       setBar({ ...shown, phase: 'queued', xp: null, line: QUEUED_LINE, notice: null }, RESULT_MS);
     } else {
-      const r = deps.gameOn && deps.userId ? sendResult(outcome, { wallId: e.climb.wallId, wallName: e.climb.wallName, me: deps.userId, perSend: deps.perSend }) : null;
+      const r = deps.gameOn && deps.userId ? sendResult(outcome, { wallId: e.climb.wallId, wallName: e.climb.wallName, me: deps.userId, perSend: deps.perSend, step: deps.step }) : null;
       // `short` is the map-first dock's line; the climb sheet and the old bar keep the full sentence.
       setBar({ ...shown, phase: 'saved', xp: r?.xp ?? null, line: r?.line ?? null, notice, short: first?.short ?? null }, notice ? NOTICE_MS : RESULT_MS);
     }
@@ -332,6 +333,8 @@ export function useMapLog(opts: {
   gameOn: boolean;
   /** Points one send at your tier is worth here, for the wall line (gym.config.atTierPoints, default 100). */
   perSend: number;
+  /** The handicap's step, at a gym that plays by it: the wall line then says points. */
+  step?: number;
   sentIds: ReadonlySet<string> | undefined;
   /** The server's sent list alone (GET /api/me/sent, no queued sends): a climb on it drops its local tick (`confirm`). */
   serverSent?: ReadonlySet<string>;
@@ -360,6 +363,7 @@ export function useMapLog(opts: {
     signedIn: opts.signedIn,
     gameOn: opts.gameOn,
     perSend: opts.perSend,
+    step: opts.step,
     log,
     mutateTry: (climbId, delta, onError) => addTry.mutate({ climbId, delta }, onError ? { onError } : undefined),
     triesOf,

@@ -31,7 +31,7 @@ export function ClimbRaceLine({ wallId, wallName, gymSlug }: { wallId: string; w
   if (!on || !me || !state.data || !gym.data || wall?.setStatus !== 'turf') return null;
   const layer = state.data.layers.find((l) => l.unit === wallId);
   const hidden = new Set([...reported.player].filter((id) => id !== me.id));
-  const line = wallLine(layer && hideNames(layer, hidden), withThe(wallName), me.id, gym.data.gym.config.atTierPoints, false);
+  const line = wallLine(layer && hideNames(layer, hidden), withThe(wallName), me.id, gym.data.gym.config.atTierPoints, false, gym.data.gym.config.handicap?.step);
   return line ? (
     <p data-climb-race className="text-[14px] text-fg tabular-nums">
       {line}

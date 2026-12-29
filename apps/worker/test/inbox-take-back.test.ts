@@ -15,6 +15,10 @@ describe('takeBack: what a lost piece needs now', () => {
     expect(takeBack(layer([['rival', 100]]), 'me', 100)).toEqual({ note: '2 more sends take it back', cta: 'Take it back' });
   });
 
+  it('with the handicap it says points, one step more than a tie', () => {
+    expect(takeBack(layer([['rival', 360], ['me', 330]]), 'me', 100, 10)).toEqual({ note: '40 points to take it back', cta: 'Take it back' });
+  });
+
   it('says so when you already took it back, with nothing left to do', () => {
     expect(takeBack(layer([['me', 300], ['rival', 200]]), 'me', 100)).toEqual({ note: 'You took it back' });
   });
