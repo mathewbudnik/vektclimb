@@ -64,6 +64,7 @@ Older deploys, from `e4983a53` back: [STATUS-archive.md](STATUS-archive.md).
 - **Switch:** `VITE_TERRITORY=1` (`apps/web/src/territoryGame.ts`, #252, main `522c1823`) gates the territory version. `tools/staging/deploy.sh` sets it; the live deploy and the phone builds do not. Nothing reads it yet, and staging has not been redeployed since.
 - **Research (not in the repo):** `.audit-logs/research/reports/` in the `strip-start` worktree holds "Territory game design" (the engine runs at Silver Street but the map-first app hides most of it; seven gaps, nine decisions) and "Gym climb data access" (no single route into every gym; Kaya/Plastic stays as is, other platforms are pinned until the owner asks them).
 - **Next:** mock-ups of the four moments (open the map, tap a wall, log a send, next visit) for the owner to choose from. Open question: each climber their own color, or teams.
+- **Order of work (owner, 2026-12-29):** the capture mechanic and its hook come first and must be right before anything else is designed. Artist art on walls is parked until then. What exists for it: the report "Artist art in games and apps" (same research folder), an independent for-and-against read (verdict: later; art must never be the signal for who holds a wall), and a quick mock-up on the live map at 390 px (`deploy-192` worktree, `.audit-logs/art-mock/`, stand-in art drawn by code): at map size a wall is a sliver, so art reads as texture, not as a picture.
 
 | Work | Branch / session | State |
 |---|---|---|
