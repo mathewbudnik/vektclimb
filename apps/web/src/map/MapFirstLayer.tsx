@@ -38,6 +38,8 @@ type Props = {
   friends?: Readonly<Record<string, number>>;
   tries?: ClimbTries;
   projects?: ReadonlySet<string>;
+  /** These climbs stay as they are and the rest fade: the ones that would win a lost wall back. */
+  only?: ReadonlySet<string> | null;
   /** Screen room the Territory score has: names keep out of it. */
   keepOff?: Box | null;
 };
@@ -57,7 +59,7 @@ export const climbsFrom = (open: number) => Math.max(CLIMBS_K, open * CLIMBS_FRO
  */
 const COUNTS_FROM = 1.4;
 
-export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, onLook, layer = null, popularity, friends, projects, keepOff, tries }: Props) {
+export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, onLook, layer = null, popularity, friends, projects, keepOff, tries, only }: Props) {
   const o: MapOverlay = { ...overlay, level: overlay.view.k >= climbsFrom(overlay.open) ? 'zone' : 'gym' };
   const reduced = useReducedMotion() ?? false;
   // A tapped zone: only its own climbs (still narrowed by the filter); the others' come back when the climber leaves it.
@@ -86,7 +88,7 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
       {print && <HeatCanvas view={o.view} size={o.size} angle={o.angle} painted={o.painted} print={print} live={o.live} />}
       <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} counts={layer !== 'territory' && o.view.k >= o.open * COUNTS_FROM} focus={focus} />
       <WallNames overlay={o} labels={labels} focus={focus} />
-      {rows && <ClimbRows layout={layout} at={at} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} friends={layer === 'friends' ? friends : undefined} tries={tries} lift={focus && !reduced ? { wallId: focus, px: LIFT_PX } : null} />}
+      {rows && <ClimbRows layout={layout} at={at} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={only ?? picked} friends={layer === 'friends' ? friends : undefined} tries={tries} lift={focus && !reduced ? { wallId: focus, px: LIFT_PX } : null} />}
     </>
   );
 }

@@ -45,6 +45,7 @@ export function MapFirstHud({
   territory,
   place,
   offline = false,
+  panelUp = false,
 }: {
   calm?: boolean;
   away?: boolean;
@@ -63,6 +64,8 @@ export function MapFirstHud({
   territory?: { on: boolean; flip: () => void };
   /** The connection is down: the queue pill says Offline (D24). */
   offline?: boolean;
+  /** The lost wall's panel is up (map/capture/LostWall.tsx): on a phone it is over the dock, which steps aside. */
+  panelUp?: boolean;
   /** Close in, the wall being looked at: the button at the top names it in place of the gym, and opens its zone card. */
   place?: { name: string; detail: string; /** Territory: who holds it, with their points. */ score: ReturnType<typeof wallScore>; onOpen: (anchor: DOMRect) => void };
 }) {
@@ -88,6 +91,9 @@ export function MapFirstHud({
   const wide = useWide();
   const sideUp = sheetUp && !wide;
   const showSide = calm && !sideUp;
+  const footUp = sheetUp || (panelUp && !wide);
+  const showFoot = calm && !footUp;
+  const footShift = footUp && !reduced ? 20 : 0;
   // Under a sheet the hidden controls are inert too, so Tab and VoiceOver skip them. Not while the camera moves: a turn
   // button pressed from the keyboard must keep its focus.
   // Fast out (the map is moving), a touch slower back in; none at all with reduced motion.
@@ -159,10 +165,10 @@ export function MapFirstHud({
       )}
       <motion.div
         className="absolute left-1/2 -translate-x-1/2"
-        style={{ bottom: `calc(${DOCK_BOTTOM} + ${DOCK_H + 10}px)`, pointerEvents: show ? 'auto' : 'none' }}
-        animate={{ opacity: show ? 1 : 0, y: barUp ? DOCK_H - barHeight : shift(20) }}
+        style={{ bottom: `calc(${DOCK_BOTTOM} + ${DOCK_H + 10}px)`, pointerEvents: showFoot ? 'auto' : 'none' }}
+        animate={{ opacity: showFoot ? 1 : 0, y: barUp ? DOCK_H - barHeight : footShift }}
         transition={fade}
-        inert={sheetUp}
+        inert={footUp}
       >
         <QueuePill offline={offline} />
       </motion.div>
@@ -170,10 +176,10 @@ export function MapFirstHud({
         data-dock-bar
         data-dock-away={barUp || undefined}
         className="absolute left-1/2 -translate-x-1/2"
-        animate={{ opacity: show ? 1 : 0, y: shift(20) }}
+        animate={{ opacity: showFoot ? 1 : 0, y: footShift }}
         transition={fade}
-        inert={sheetUp}
-        style={{ bottom: DOCK_BOTTOM, pointerEvents: show && !barOn ? 'auto' : 'none' }}
+        inert={footUp}
+        style={{ bottom: DOCK_BOTTOM, pointerEvents: showFoot && !barOn ? 'auto' : 'none' }}
       >
         {/* Hidden and shown at once, in the same frame as the log that stands in for it. */}
         <div inert={barOn} className="flex items-center gap-2" style={{ opacity: barUp ? 0 : 1 }}>

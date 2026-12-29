@@ -11,7 +11,7 @@ const VIEW = { x: 0, y: 0, k: 3 };
 const STEP = Math.PI / 24;
 
 /** A wall's rows at a turn of the map, and how many of its climbs can be seen there. */
-function seenAt(walls: GymWall[], byWall: ReadonlyMap<string, GymClimb[]>, wallId: string, angle: number, include: (c: GymClimb) => boolean) {
+export function seenAt(walls: GymWall[], byWall: ReadonlyMap<string, GymClimb[]>, wallId: string, angle: number, include: (c: GymClimb) => boolean) {
   const placed = new Map(walls.map((w) => [w.id, placeWall(w, { angle }, { all: true })]));
   const painted = paintOrder([...placed.values()].map((p) => p.wall), { angle }).map((w) => placed.get(w.id)!);
   const runs = rowRuns(walls, new Map([[wallId, byWall.get(wallId) ?? []]]), painted, angle, include);

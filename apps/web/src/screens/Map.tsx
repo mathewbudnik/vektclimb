@@ -1,5 +1,5 @@
 import { tryOf } from '@vekt/engine';
-import { gymInfo, plasticName, structureOf, type GymSlug, type InkId, type LayerStateDTO } from '@vekt/shared';
+import { gymInfo, plasticName, structureOf, type GymSlug, type InkId, type GymClimb, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -11,7 +11,7 @@ import { Frame } from '../design/Frame';
 import { GymPicker } from '../gym/GymPicker';
 import { SprayWallLinks } from '../spray/SprayWallLinks';
 import { useGameOn } from '../gym/useGameOn';
-import { useGym } from '../gym/GymContext';
+import { gymFromUrl, useGym } from '../gym/GymContext';
 import { GymNotFoundError, fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { InboxBell } from '../inbox/InboxBell';
 import { readAsk, recordDone, recordNotNow, shouldAsk } from '../push/askPolicy';
@@ -34,7 +34,7 @@ import { SheetHost, useClimbTap, type ZoneAsk } from '../mapfirst/SheetHost';
 import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
 import { CLIMBS_K, GRADES_AT, zoomFor, zoomToFit } from '../map/rowLayout';
-import { turnToSee } from '../map/turnToSee';
+import { seenAt, turnToSee } from '../map/turnToSee';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam, zoneFromSearch } from '../map/wallParam';
@@ -64,6 +64,7 @@ import { canTake, fixAtGym } from '../log/checkIn';
 import { TERRITORY_GAME } from '../territoryGame';
 import { myInk } from '../map/wallLook';
 import { TerritoryLayer, scoreBox } from '../map/capture/TerritoryLayer';
+import { LostWall, lostOn, useLostIt } from '../map/capture/LostWall';
 import { useDialPreview } from '../map/capture/dialPreview';
 import { meOf, useTerritoryGame } from '../map/capture/useTerritoryGame';
 import { useTerritorySwitch } from '../map/territorySwitch';
@@ -105,6 +106,8 @@ const logFree = (size: [number, number], top: number): [number, number, number, 
 
 /** Map-first: how long without a gesture before the HUD comes back even if the camera never reported its settle. */
 const HUD_BACKSTOP_MS = 1500;
+/** Room a lost wall keeps free at the foot of a phone, for its panel (map/capture/LostWall.tsx). */
+const LOST_ROOM = 215;
 const GESTURE_EVENTS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchmove', 'touchend', 'wheel'] as const;
 
 export function MapScreen() {
@@ -184,11 +187,18 @@ export function MapScreen() {
   const [heldWall, setHeldWall] = useState<{ gym: GymSlug; wall: string } | null>(null);
   // Map-first has no wall sheet: the camera glides to that wall instead, once the load-in has ended (effect below `intro`).
   const [glideWall, setGlideWall] = useState<{ gym: GymSlug; wall: string } | null>(null);
+  /** The wall an alert or the inbox opened the map at: if I lost it, its panel says so (LostWall.tsx) once: closed, won back, or left behind, it does not come up again by itself. */
+  const [asked, setAsked] = useState<{ gym: GymSlug; wall: string; n: number } | null>(null);
+  const asks = useRef(0);
   const [replayQuietFor, setReplayQuietFor] = useState<GymSlug | null>(null);
   useEffect(() => {
     // The sheet already shows this wall (a chevron tap put the param there for Back): leave it until the sheet closes.
     if (!wallParam || !gym.data || wallParam === selected) return;
+    // A link to another gym: its wall waits until the map has switched to that gym.
+    const named = gymFromUrl(router.state.location.pathname, router.state.location.search);
+    if (named && named !== slug) return;
     if (gym.data.walls.some((w) => w.id === wallParam)) (mapFirst ? setGlideWall : setHeldWall)({ gym: slug, wall: wallParam });
+    if (mapFirst) setAsked({ gym: slug, wall: wallParam, n: ++asks.current });
     const { pathname, search } = router.state.location;
     void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `selected` only gates a param already shown
@@ -585,7 +595,7 @@ export function MapScreen() {
   );
   /** A count or a name was tapped: glide to that wall (at least as near as its grades need) or that whole structure. */
   const zoomTo = useCallback(
-    (kind: 'wall' | 'structure', key: string) => {
+    (kind: 'wall' | 'structure', key: string, lost?: { lit: ReadonlySet<string> }) => {
       const o = lastOverlay.current;
       if (!o || !payload) return;
       const walls = payload.walls.filter((w) => (kind === 'wall' ? w.id === key : structureOf(slug, plasticName(w.name)).name === key));
@@ -593,7 +603,10 @@ export function MapScreen() {
       let atLeast = 0;
       let turn: { angle: number } | undefined;
       if (kind === 'wall') {
-        const { angle, runs } = turnToSee(payload.walls, climbsByWall(payload.climbs), key, o.angle, (c) => !shown || shown.has(c.id));
+        const by = climbsByWall(payload.climbs);
+        const all = (c: GymClimb) => !shown || shown.has(c.id);
+        // A lost wall turns to show the climbs that win it back, the ones its panel names.
+        const { angle, runs } = lost?.lit.size ? seenAt(payload.walls, by, key, turnToSee(payload.walls, by, key, o.angle, (c) => lost.lit.has(c.id)).angle, all) : turnToSee(payload.walls, by, key, o.angle, all);
         if (angle !== o.angle) turn = { angle };
         atLeast = Math.max(GRADES_AT, zoomFor(runs, angle) ?? GRADES_AT);
         // A long wall opens whole, its first and last climbs on the screen, with smaller marks if it must.
@@ -601,9 +614,9 @@ export function MapScreen() {
         focusLanded.current = false;
         setFocusZone(key);
       } else setFocusZone(null);
-      mapApi.current?.toWalls(walls, [14, 92, o.size[0] - 14, o.size[1] - 124], atLeast, turn);
+      mapApi.current?.toWalls(walls, [14, 92, o.size[0] - 14, o.size[1] - (lost && !wide ? LOST_ROOM : 124)], atLeast, turn);
     },
-    [payload, slug, shown],
+    [payload, slug, shown, wide],
   );
   // Map-first: a tap on a wall does what the mock-up's does (HalftoneMap.tsx onTap, `goZone`): close in on that wall.
   // A tap on the bare floor lets go of the tapped zone, and its neighbours' climbs come back.
@@ -639,6 +652,20 @@ export function MapScreen() {
   const [onlyOf, setOnlyOf] = useState<string | null>(null);
   const wallIds = useMemo(() => (mapFirst && mapLayers.layer === 'territory' && payload ? new Set(payload.walls.map((w) => w.id)) : null), [mapFirst, mapLayers.layer, payload]);
   const [atWall, setAtWall] = useState<string | null>(null);
+  const lostIt = useLostIt(slug, game && asked?.gym === slug ? payload?.walls.find((w) => w.id === asked.wall) : undefined, asked?.n ?? 0);
+  // Climbs are named only once my sent list is known: one sent before does not win it.
+  const lostWall = lostIt && asked?.gym === slug && payload && game ? lostOn(payload, game.layers.find((l) => l.unit === asked.wall), eyes, sent.data && sentOnMap ? game.target(asked.wall, sentOnMap) : null) : null;
+  const lostHere = lostWall !== null && atWall === lostWall.wallId;
+  // It makes room for the dial, a send playing and the log's own bar.
+  const lost = lostHere && !dialled && !game?.moment && !mapLog.bar && !barUp ? lostWall : null;
+  const closeLost = useCallback(() => setAsked(null), []);
+  useBackLayers(lostHere ? 1 : 0, closeLost);
+  const lostShown = useRef(0);
+  useEffect(() => {
+    if (!asked) return;
+    if (lostHere) lostShown.current = asked.n;
+    else if (lostIt === false || !territoryOn || asked.gym !== slug || lostShown.current === asked.n) setAsked(null);
+  }, [asked, lostHere, lostIt, territoryOn, slug]);
   // The wall I took last, until I look at another one or send again.
   const [won, setWon] = useState<string | null>(null);
   useEffect(() => setWon(null), [atWall]);
@@ -732,16 +759,22 @@ export function MapScreen() {
     if (intro !== 'done') return;
     let frame = 0;
     let tries = 0;
+    // Whether I lost this wall decides how it is framed: worth a short wait.
+    const asking = game !== null && asked?.wall === glideWall.wall && lostIt === undefined;
     const go = () => {
-      if (lastOverlay.current && mapApi.current) {
-        zoomTo('wall', glideWall.wall);
+      if (asking && tries < 40) {
+        tries++;
+        frame = requestAnimationFrame(go);
+      } else if (lastOverlay.current && mapApi.current) {
+        zoomTo('wall', glideWall.wall, lostWall?.wallId === glideWall.wall ? lostWall : undefined);
         setGlideWall(null);
       } else if (++tries < 120) frame = requestAnimationFrame(go);
       else setGlideWall(null);
     };
     go();
     return () => cancelAnimationFrame(frame);
-  }, [glideWall, slug, intro, zoomTo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the climbs that win it are read as they are when it glides
+  }, [glideWall, slug, intro, zoomTo, asked?.wall, lostIt, game === null]);
 
   const firstDay = useMemo(() => {
     const t = territory;
@@ -837,7 +870,7 @@ export function MapScreen() {
             mapFirst
               ? (o) => {
                   lastOverlay.current = o;
-                  return <><MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={(id) => { setLooking(id); setAtWall(id); }} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} keepOff={game && scoreBox(o, game.layers, eyes, scoreWall, toTake !== null)} tries={tries} />{game && <TerritoryLayer payload={payload} layers={game.layers} overlay={o} eyes={eyes} at={scoreWall} dialing={dialled !== null} toTake={toTake} moment={game.moment} won={won} onDone={(id, took) => { setWon(took); game.done(id); }} />}</>;
+                  return <><MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={(id) => { setLooking(id); setAtWall(id); }} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} only={lost?.ways.length ? lost.lit : null} keepOff={lost ? null : game && scoreBox(o, game.layers, eyes, scoreWall, toTake !== null)} tries={tries} />{game && <TerritoryLayer payload={payload} layers={game.layers} overlay={o} eyes={eyes} at={lost ? null : scoreWall} dialing={dialled !== null} toTake={toTake} moment={game.moment} won={won} onDone={(id, took) => { setWon(took); game.done(id); }} />}</>;
                 }
               : undefined
           }
@@ -1076,8 +1109,10 @@ export function MapScreen() {
               territory={playing ? { on: territoryOn, flip: flipTerritory } : undefined}
               place={place && { ...place, onOpen: (anchor) => setZoneAsk({ wallId: place.id, anchor }) }}
               offline={netDown}
+              panelUp={lost !== null}
             />
           )}
+          <AnimatePresence>{lost && <LostWall key={lost.wallId} lost={lost} onClose={closeLost} onClimb={(id) => climbTap(lost.wallId, id)} />}</AnimatePresence>
           {/* Every destination opens here as a glass sheet over the map, picked by the address (mapfirst/README.md). */}
           <SheetHost onWall={tapWall} ask={zoneAsk} sentHere={mapLog.localSent} />
         </div>
