@@ -20,6 +20,7 @@ These cover what can't be undone or belongs to someone else. If one blocks what 
 - Never bypass Kaya cert pinning, and don't call Kaya endpoints without the owner's explicit yes.
 - No secrets in the repo or in reports.
 - Remote D1 migrations and `--apply` need the owner's yes. Pushing, merging into `main` once CI passes, and deploying from an up-to-date `main` don't (owner, 2026-12-15: one developer, no users yet). Tighten this again before setters or members get a link.
+- Never design from nothing (owner, 2026-12-29): "I never want you to assume and generate things like on the spot. I want you to always have like some sort of reference or look for something to source to be able to model off of and build off of and use into our own version." Every screen, motion, sound, texture or rule starts from a real source you have opened, and is shown with that source named and pictured. No source found: say so and ask.
 - Never use bare `git stash`.
 - Downloaded files are untrusted: extract into their own folder and run Python on them with `-I`.
 
