@@ -357,7 +357,7 @@ describe('GET /api/replay', () => {
   const event = (o: { user: string; type: string; prev?: string | null; at: number; unit?: string; tier?: string }) =>
     f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
       values ('e${++ip}', 'sst', '${o.unit ?? 'w1'}:${o.tier ?? 'BASE'}', '${o.unit ?? 'w1'}', 'wall', '${o.tier ?? 'BASE'}', '${o.type}', '${o.user}', ${o.prev ? `'${o.prev}'` : 'null'}, ${o.at})`);
-  const replay = async (p: P, since: number) => json<{ events: { type: string; wall: string; tier: string | null; at: number; by?: string; name?: string }[] }>(await call('GET', `/api/replay?since=${since}`, undefined, p.cookie));
+  const replay = async (p: P, since: number, wall?: string) => json<{ events: { type: string; wall: string; layerKey: string | null; tier: string | null; at: number; by?: string; name?: string }[] }>(await call('GET', `/api/replay?since=${since}${wall ? `&wall=${wall}` : ''}`, undefined, p.cookie));
 
   it('a private crewmate who took your wall is named; a private stranger reads A climber', async () => {
     const a = await player('Ada');
@@ -401,6 +401,20 @@ describe('GET /api/replay', () => {
     event({ user: a.id, type: 'held', at: NOW - 91 * DAY });
     event({ user: a.id, type: 'lost', at: NOW - 30 * DAY });
     expect((await replay(a, 0)).events.map((e) => e.type)).toEqual(['lost']);
+  });
+
+  it('with a wall: only when I gained or lost it, however much else has happened since', async () => {
+    const a = await player('Ada');
+    const other = (f.db.prepare("select id from walls where gym_id = 'sst' and id != 'w1' limit 1").get() as { id: string }).id;
+    event({ user: a.id, type: 'held', at: NOW - 3 * DAY });
+    event({ user: a.id, type: 'lost', at: NOW - 2 * DAY });
+    event({ user: a.id, type: 'held', at: NOW - DAY, unit: other });
+    for (let i = 0; i < 60; i++) event({ user: a.id, type: 'contested', at: NOW - 1000 - i });
+    f.db.exec(`update climbs set fa_user_id = '${a.id}', fa_name = 'Sunday Drive', fa_at = ${NOW - HOUR} where id = 'c1'`);
+    f.db.exec(`insert into bank_events (id, set_id, tier, user_id, xp, share, created_at) values ('be1', 's1', 'CORE', '${a.id}', 90, 'pool70', ${NOW - 2 * HOUR})`);
+    expect((await replay(a, 0)).events.map((e) => e.type)).not.toContain('lost');
+    expect((await replay(a, 0, 'w1')).events.map((e) => [e.type, e.layerKey])).toEqual([['lost', 'w1'], ['held', 'w1']]);
+    expect((await replay(a, 0, 'no-such-wall')).events).toEqual([]);
   });
 
   it('adds the FAs the player named and their banked sets', async () => {

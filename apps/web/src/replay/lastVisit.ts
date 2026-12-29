@@ -26,11 +26,11 @@ export function writeLastVisit(gym: GymSlug, ms: number) {
   }
 }
 
-export const replayUrl = (gym: GymSlug, since: number) => `/api/replay?since=${since}&gym=${gym}`;
+export const replayUrl = (gym: GymSlug, since: number, wall?: string) => `/api/replay?since=${since}&gym=${gym}${wall ? `&wall=${encodeURIComponent(wall)}` : ''}`;
 
-/** What changed for me at a gym since `since`, newest first. */
-export async function fetchReplay(gym: GymSlug, since: number): Promise<ReplayEvent[]> {
-  const res = await fetch(replayUrl(gym, since), { credentials: 'same-origin' });
+/** What changed for me at a gym since `since`, newest first. With a wall: only when I gained or lost it. */
+export async function fetchReplay(gym: GymSlug, since: number, wall?: string): Promise<ReplayEvent[]> {
+  const res = await fetch(replayUrl(gym, since, wall), { credentials: 'same-origin' });
   if (!res.ok) throw new Error(`/api/replay → ${res.status}`);
   const api = await import('@vekt/shared');
   return api.ReplaySchema.parse(await res.json()).events;

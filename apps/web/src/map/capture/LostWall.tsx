@@ -1,12 +1,12 @@
 // "Maya took Wave Wall 5": the panel over a wall I held and lost, opened from the alert or the inbox (owner's pick 2026-12-29,
 // "lose B"; layout from Stryde's "Take it back" sheet). The score, and the climbs that would win it back, as they look on the wall.
-import { tint, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
+import { theIfNamed, tint, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { springTo, stopSpring, usePaint, usePresenceSpring } from '../../design/interruptible';
 import { addSample, project, releaseVelocity } from '../../design/release';
-import { SheetHeadButton } from '../../design/sheetKit';
+import { SheetHeadButton, rowLight } from '../../design/sheetKit';
 import { CLOSE_PAST } from '../../design/sheetDetents';
 import { fetchReplay } from '../../replay/lastVisit';
 import { holdLook } from '../holdLook';
@@ -38,14 +38,19 @@ export function lostOn(payload: GymPayload, layer: LayerStateDTO | undefined, ey
   return { wallId: wall.id, wall: wall.name, holder, mine: mine.hex === holder.hex ? { ...mine, hex: tint(mine.hex) } : mine, sends: target?.sends ?? 0, ways, lit: new Set(ways.map((w) => w.id)) };
 }
 
-/** Whether the last thing that happened between me and a wall, on the set that is up now, is that I lost it. */
-export function useLostIt(gym: GymSlug, wall: GymWall | undefined): boolean {
-  const { data } = useQuery({
-    queryKey: ['lost-wall', gym, wall?.id, wall?.setId],
+/**
+ * Whether the last thing that happened between me and a wall, on the set that is up now, is that I lost it; undefined
+ * until that is known. `ask` numbers the alert that asked: each one asks the server again, and its answer then stays.
+ */
+export function useLostIt(gym: GymSlug, wall: GymWall | undefined, ask: number): boolean | undefined {
+  return useQuery({
+    queryKey: ['lost-wall', gym, wall?.id, wall?.setId, ask],
     enabled: wall !== undefined,
-    queryFn: async () => (await fetchReplay(gym, wall!.setStartedAt ?? 0)).find((e) => e.layerKey === wall!.id && (e.type === 'held' || e.type === 'lost'))?.type === 'lost',
-  });
-  return data === true;
+    queryFn: async () => (await fetchReplay(gym, wall!.setStartedAt ?? 0, wall!.id))[0]?.type === 'lost',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    gcTime: 0,
+  }).data;
 }
 
 /** The glass sheet's own grey over the map, so names are readable on it and not only on the page. */
@@ -59,7 +64,7 @@ export function LostWall({ lost: { wall, holder, mine, sends, ways }, onClose, o
   const { progress, present } = usePresenceSpring();
   usePaint(root, progress, (p) => ({ transform: `translateY(${(1 - p) * 100}%)` }));
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && document.querySelectorAll('[data-sheet]').length === 1) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && document.querySelectorAll('[data-sheet]').length === 1 && !document.querySelector('[data-menu-scrim], [data-zone-card]')) onClose(); };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [onClose]);
@@ -101,7 +106,7 @@ export function LostWall({ lost: { wall, holder, mine, sends, ways }, onClose, o
     <section
       ref={root}
       data-sheet="lost-wall"
-      aria-label={`${holder.name} took ${wall}`}
+      aria-label={`${holder.name} took ${theIfNamed(wall)}`}
       className="vekt-glass-sheet fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[480px] touch-none rounded-t-[34px] pb-[max(28px,env(safe-area-inset-bottom))] select-none lg:inset-x-auto lg:bottom-4 lg:left-4 lg:w-[400px] lg:rounded-[30px]"
       style={{ transform: 'translateY(100%)', pointerEvents: present ? 'auto' : 'none' }}
       {...move}
@@ -109,8 +114,8 @@ export function LostWall({ lost: { wall, holder, mine, sends, ways }, onClose, o
     >
       <span className="vekt-glass-grabber" aria-hidden />
       <div className="flex items-center gap-3 px-5 pt-3 pb-1">
-        {/* A long name is cut short, never the wall's. */}
-        <h2 className="type-title min-w-0 flex-1" data-sheet-title><span className="inline-block max-w-full truncate align-bottom">{holder.name}</span> <span className="inline-block">took {wall}</span></h2>
+        {/* A long name is cut short, never the wall's; the wall's name stays on one line. */}
+        <h2 className="type-title min-w-0 flex-1" data-sheet-title><span className="inline-block max-w-full truncate align-bottom">{holder.name}</span> took <span className="inline-block">{theIfNamed(wall)}</span></h2>
         <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
       </div>
       <div data-lost-score className="mt-2 flex items-center gap-3 px-5 text-[17px] leading-tight font-bold">
@@ -129,7 +134,7 @@ export function LostWall({ lost: { wall, holder, mine, sends, ways }, onClose, o
             {ways.slice(0, SHOWN).map((w) => {
               const look = holdLook(w.hex);
               return (
-                <button key={w.id} type="button" data-lost-climb={w.id} onClick={() => onClimb(w.id)} aria-label={`${w.grade}, ${look.family}, adds ${w.adds}`} className="flex cursor-pointer flex-col items-center gap-1.5 transition-transform duration-[60ms] active:scale-[0.97] motion-reduce:transition-none">
+                <button key={w.id} type="button" data-lost-climb={w.id} onClick={() => onClimb(w.id)} aria-label={`${w.grade}, ${look.family}, adds ${w.adds}`} className="vekt-glass-row flex cursor-pointer flex-col items-center gap-1.5 rounded-[11px]" {...rowLight}>
                   <span className="grid place-items-center text-[15px] font-semibold tabular-nums" style={{ width: markWidth(MARK), height: MARK, borderRadius: MARK * 0.34, background: look.background, color: look.color, boxShadow: `inset 0 0 0 1px ${look.edge}` }}>{w.grade}</span>
                   <span className="text-[13px] leading-4 font-normal text-fg-muted tabular-nums">+{w.adds}</span>
                 </button>

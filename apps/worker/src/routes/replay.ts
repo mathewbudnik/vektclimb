@@ -1,6 +1,7 @@
-// GET /api/replay?since=<ms>&gym=<slug>: what changed for this player since their last visit (spec §4.4):
+// GET /api/replay?since=<ms>&gym=<slug>&wall=<id>: what changed for this player since their last visit (spec §4.4):
 // layers they gained or lost, layers that turned CONTESTED with them in the running, FAs they named
 // and sets banked for them. Newest first, 50 at most, looking back 90 days at the furthest (longer than a set stays up).
+// With `wall`, only when this player gained or lost that one wall, so a busy climber's other news can't push it off the list.
 import { TierSchema, isGymSlug, pieceName, type ReplayEvent } from '@vekt/shared';
 import { Hono } from 'hono';
 import * as z from 'zod';
@@ -33,15 +34,18 @@ replayRoutes.get('/', async (c) => {
 
   const gym = await gymFromQuery(c);
   if (gym instanceof Response) return gym;
+  const wall = c.req.query('wall');
+  const none = Promise.resolve({ results: [] as SetRow[] });
   const [layers, fa, banked, units] = await Promise.all([
     db
       .prepare(
+        // `+gym_id` keeps SQLite on the player's own index: by gym it reads everybody's rows since then.
         `SELECT type, unit, tier, at, user_id, prev_user_id FROM layer_events
-         WHERE gym_id = ? AND user_id = ? AND at > ? ORDER BY at DESC LIMIT ?`,
+         WHERE +gym_id = ? AND user_id = ? AND at > ?${wall === undefined ? '' : " AND unit = ? AND type IN ('held', 'lost')"} ORDER BY at DESC LIMIT ?`,
       )
-      .bind(gym.id, player.id, since, MAX_EVENTS)
+      .bind(gym.id, player.id, since, ...(wall === undefined ? [] : [wall]), MAX_EVENTS)
       .all<LayerRow>(),
-    db
+    wall !== undefined ? none : db
       .prepare(
         `SELECT w.name AS wall, c.fa_name AS name, c.fa_at AS at
          FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
@@ -50,7 +54,7 @@ replayRoutes.get('/', async (c) => {
       )
       .bind(gym.id, player.id, since, MAX_EVENTS)
       .all<SetRow>(),
-    db
+    wall !== undefined ? none : db
       .prepare(
         `SELECT w.name AS wall, e.tier, max(e.created_at) AS at
          FROM bank_events e JOIN sets s ON s.id = e.set_id JOIN walls w ON w.id = s.wall_id
