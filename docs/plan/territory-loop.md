@@ -123,8 +123,8 @@ The wall capture stays as it is (owner, 2026-12-29, asked whether to calm it: "K
 Script: `.audit-logs/sim/sim2.ts` (not in the repo).
 
 **Winning and losing a wall (owner, 2026-12-29: "Win A, lose B"):** after a capture the score over the wall says "You took Wave Wall 5" (modeled on KYRO's
-"Captured"); built. A lost wall gets a panel from the bottom with the score and the climbs that take it back (modeled on Stryde's "Take it back"); in
-progress in its own session.
+"Captured"); built. A lost wall gets a panel from the bottom with the score and the climbs that take it back (modeled on Stryde's "Take it back"); built.
+It opens from the alert or the inbox, once per alert. Known: after a change of scoring rules it can say somebody "took" a wall they only hold.
 
 **Which climbs would win a wall (settled from research, 2026-12-29; built):** up to one grade above the climber. A climb two above usually pays the same,
 and each V grade takes about three times as many tries (Drummond and Popinga, arXiv 2111.08140, 100 climbers' logbooks). Check it against our own logs once
