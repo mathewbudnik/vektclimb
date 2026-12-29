@@ -37,8 +37,9 @@ npm ci --no-audit --no-fund
 npm run typecheck
 npm test
 
-# Same build as the live deploy (root package.json "build:live", flags in tools/build-flags.sh), so staging shows what live shows.
-npm run build:live
+# The live deploy's build (root package.json "build:live", flags in tools/build-flags.sh) plus the territory-game switch,
+# which only staging sets: staging shows the territory version, live the app as it was (apps/web/src/territoryGame.ts).
+VITE_TERRITORY=1 npm run build:live
 cd apps/worker
 grep -q '"name": "vektclimb-staging"' wrangler.staging.jsonc || { echo "staging config missing" >&2; exit 1; }
 npx wrangler d1 migrations apply vektclimb-staging-db --remote --config wrangler.staging.jsonc

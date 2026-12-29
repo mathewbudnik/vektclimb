@@ -5,3 +5,4 @@
 # Not an .env file on purpose: vite loads those by mode, and the e2e old-flag build would pick them up.
 export VITE_MAPFIRST_DEFAULT=1
 export VITE_BELT=1
+# VITE_TERRITORY (the territory-game switch, apps/web/src/territoryGame.ts) is left out on purpose: only staging sets it.
