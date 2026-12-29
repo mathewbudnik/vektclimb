@@ -6,6 +6,7 @@ import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { haptics } from '../../design/haptics';
+import { armSounds, playSound, TAKE_HIT } from '../../design/sound';
 import type { MapOverlay } from '../GymMap';
 import { liveAttrs, planAt3 } from '../liveOverlay';
 import { climbsByWall, toScreen, type Box, type Pt } from '../model';
@@ -151,6 +152,7 @@ export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, 
   const tap = useTap(shown && !moment, () => setOpened(open ? null : wall!.id));
   useEffect(() => { if (opened && opened !== wall?.id) setOpened(null); }, [opened, wall?.id]);
   useEffect(() => { if (moment) setOpened(null); }, [moment]);
+  useEffect(armSounds, []);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!tap.current?.contains(e.target as Node)) setOpened(null); };
@@ -210,6 +212,9 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
     const sweep = m.points === null || m.after === undefined ? null : sweepOn(root, wall, inkPaint(ink));
     const els = [...root.querySelectorAll<SVGGElement>(`[data-walls] > [data-wall-id="${CSS.escape(wall.id)}"], [data-react="lift"]`)].filter((e) => !e.matches('[data-react="lift"]') || e.closest('[data-layer]')?.getAttribute('data-wall') === wall.id);
     let cleared = false;
+    const playing = [playSound('send')];
+    /** Undone, or another send: what is still ringing stops. A moment that ran to its end rings out. */
+    const hush = () => { if (!cleared) playing.forEach((stop) => stop()); };
     const finish = () => {
       if (cleared) return;
       cleared = true;
@@ -243,11 +248,12 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
       // No movement: the words fade in and out, and the wall changes under them.
       if (end) Object.assign(band, { lo: end[0], hi: end[1], thick: 0 });
       draw();
+      if (taken) playing.push(playSound('take', TAKE_HIT));
       if (taken && score) score.style.opacity = '0';
       count.n = n1;
       tell();
       tl.fromTo([pop, title].filter(Boolean), { opacity: 0 }, { opacity: 1, duration: 0.15 }).to({}, { duration: 1.6 }).to([pop, title, score].filter(Boolean), { opacity: 0, duration: 0.15 });
-      return () => { tl.kill(); finish(); };
+      return () => { hush(); tl.kill(); finish(); };
     }
 
     // The press: the climb's own mark pops, big, where the finger was.
@@ -260,7 +266,7 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
     if (!sweep || !end) {
       if (num) tl.to(count, { n: n1, duration: 0.35, ease: 'power2.out', onUpdate: tell }, 0.15);
       tl.to(pop, { opacity: 0, y: -14, duration: 0.2, ease: 'power2.in' }, 0.95);
-      return () => { tl.kill(); finish(); };
+      return () => { hush(); tl.kill(); finish(); };
     }
 
     draw();
@@ -270,7 +276,7 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
       tl.to(band, { lo: end[0], hi: end[1], duration: 0.42, ease: 'power3.out', onUpdate: draw }, 0.16);
       tl.to(band, { thick: 3.4, duration: 0.1, onUpdate: draw }, 0.16).to(band, { thick: end[0] <= 0 && end[1] >= 1 ? 0 : 1.6, duration: 0.3, onUpdate: draw }, 0.4);
       tl.to(pop, { opacity: 0, y: -14, duration: 0.2, ease: 'power2.in' }, 1);
-      return () => { tl.kill(); finish(); };
+      return () => { hush(); tl.kill(); finish(); };
     }
 
     // The capture. The front drives in and leans on the wall's owner, everything holds for a beat, then it goes through.
@@ -291,6 +297,7 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
       if (was) tl.add(shards(root, wall, lean[0] === 0 ? [lean[1], 1] : [lean[0], 0], o.angle, inkPaint(was.hex), LAND - SLAM), SLAM);
     }
     tl.call(() => haptics.impactHeavy(), [], LAND);
+    tl.call(() => { playing.push(playSound('take')); }, [], LAND - TAKE_HIT * SPEED);
     const lit = { o: 1 };
     tl.set(band, { thick: 0, onComplete: draw }, LAND).call(draw, [], LAND);
     tl.to(lit, { o: 0, duration: 0.42, ease: 'power2.out', onStart: () => sweep.flash(1), onUpdate: () => sweep.flash(lit.o) }, LAND);
@@ -302,7 +309,7 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
     tl.fromTo(title, { scale: 1.9, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.16, ease: 'power4.in' }, LAND - 0.03);
     tl.fromTo(q('[data-moment-under]'), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.2, ease: 'power3.out' }, LAND + 0.24);
     tl.to(title, { opacity: 0, y: -12, duration: 0.25, ease: 'power2.in' }, LAND + 1.75);
-    return () => { tl.kill(); root.querySelectorAll('path[data-sweep], polygon[data-sweep]:not([data-fk] *)').forEach((el) => el.remove()); finish(); };
+    return () => { hush(); tl.kill(); root.querySelectorAll('path[data-sweep], polygon[data-sweep]:not([data-fk] *)').forEach((el) => el.remove()); finish(); };
   }, []);
 
   return (
