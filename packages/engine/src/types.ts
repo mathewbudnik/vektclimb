@@ -17,8 +17,9 @@ export interface Handicap {
   perGrade: number;
   /** Taken off per V grade of the climber. */
   perLevel: number;
-  flash: number;
-  /** A send is never worth less than this, before the flash. */
+  /** Added by which try it was: the first is the flash, then the second try, and so on. Later tries add nothing. */
+  onTry: number[];
+  /** A send is never worth less than this, before the try's bonus. */
   floor: number;
   /** How many of a climber's sends count on a wall: the best ones. */
   best: number;
@@ -95,6 +96,8 @@ export interface Ascent {
   tierAtSend: Tier;
   /** The climber's V grade when they sent it, for the handicap; null on sends saved before it was kept. */
   levelAtSend?: number | null;
+  /** Tries counted on the climb before this send, for the handicap; null or absent when none were counted. */
+  triesBefore?: number | null;
   isFlash: boolean;
   isRepeat: boolean;
   effectiveAt: number;

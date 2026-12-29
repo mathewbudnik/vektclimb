@@ -198,13 +198,13 @@ export class GymRoom extends DurableObject<Env> {
       db
         .prepare(
           // CROSS JOIN keeps this order: the gym's live sets first, then their ascents, never every ascent the gym has had.
-          `SELECT a.id, a.user_id, a.climb_id, a.wall_id, a.set_id, a.tier_at_send, a.level_at_send, a.is_flash, a.is_repeat, a.effective_at
+          `SELECT a.id, a.user_id, a.climb_id, a.wall_id, a.set_id, a.tier_at_send, a.level_at_send, a.tries_before, a.is_flash, a.is_repeat, a.effective_at
            FROM walls w CROSS JOIN sets s ON s.wall_id = w.id CROSS JOIN ascents a ON a.set_id = s.id
            WHERE w.gym_id = ?1 AND a.gym_id = ?1 AND s.status IN ('turf', 'fresh') AND s.ended_at IS NULL
              AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?2)`,
         )
         .bind(gym.id, now)
-        .all<{ id: string; user_id: string; climb_id: string; wall_id: string; set_id: string; tier_at_send: Tier; level_at_send: number | null; is_flash: number; is_repeat: number; effective_at: number }>(),
+        .all<{ id: string; user_id: string; climb_id: string; wall_id: string; set_id: string; tier_at_send: Tier; level_at_send: number | null; tries_before: number | null; is_flash: number; is_repeat: number; effective_at: number }>(),
       // Game characters' sends, read only when the gym has them on; same live-set filter as the ascents.
       cfg.characters
         ? db
@@ -244,6 +244,7 @@ export class GymRoom extends DurableObject<Env> {
             setId: r.set_id,
             tierAtSend: r.tier_at_send,
             levelAtSend: r.level_at_send,
+            triesBefore: r.tries_before,
             isFlash: r.is_flash === 1,
             isRepeat: r.is_repeat === 1,
             effectiveAt: r.effective_at,

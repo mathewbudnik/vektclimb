@@ -28,6 +28,10 @@ export type PetalMenuState = {
    * petal under the finger and the ring round the grade take this colour; unset, the flick-log prototype's grey glass.
    */
   accent?: string | null;
+  /** At a gym playing Territory: what each petal does to the wall. `line` stands under its name, `end` once a finger is on it. */
+  does?: { line: string | null; end: string | null }[];
+  /** Leaves the map sharp behind the petals, so the wall can be seen to change. */
+  clear?: boolean;
 };
 
 /** Text on a petal filled with the zone's colour (climbsheet/zoneTint.ts ON_ACCENT). */
@@ -59,7 +63,7 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
               key="veil"
               data-petal-veil
               className="absolute inset-0"
-              style={{ background: 'var(--veil)', backdropFilter: 'blur(5px)', WebkitBackdropFilter: 'blur(5px)' }}
+              style={menu.clear ? { background: 'rgba(18, 18, 20, 0.18)' } : { background: 'var(--veil)', backdropFilter: 'blur(5px)', WebkitBackdropFilter: 'blur(5px)' }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, transition: { duration: 0.2 } }}
               exit={{ opacity: 0, transition: { duration: 0.12 } }}
@@ -77,7 +81,7 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
               {menu.layout.petals.map((petal, i) => {
                 const enabled = menu.enabled[i] ?? true;
                 const picked = hover === i && enabled;
-                const rest = !enabled ? 0.38 : picking && !picked ? 0.72 : 1;
+                const rest = menu.clear ? 1 : !enabled ? 0.38 : picking && !picked ? 0.72 : 1;
                 return (
                   <motion.div
                     key={petal.action}
@@ -112,7 +116,7 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                         ...(accent
                           ? {
                               // The glass kit's control: its tint and sheen, its blur; the picked petal in the zone's colour.
-                              background: picked ? `var(--gk-sheen), linear-gradient(${accent}, ${accent})` : 'var(--gk-sheen), linear-gradient(var(--gk-fill), var(--gk-fill))',
+                              background: picked ? `var(--gk-sheen), linear-gradient(${accent}, ${accent})` : `var(--gk-sheen), linear-gradient(${menu.clear ? '#26262b, #26262b' : 'var(--gk-fill), var(--gk-fill)'})`,
                               backdropFilter: 'var(--gk-blur)',
                               WebkitBackdropFilter: 'var(--gk-blur)',
                             }
@@ -133,15 +137,20 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                     </div>
                     <div
                       className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-px whitespace-nowrap text-fg"
-                      style={{ left: petal.label[0], top: petal.label[1], ...(accent && picked ? { color: ON_ACCENT } : {}) }}
+                      style={{ left: petal.label[0], top: petal.label[1], opacity: menu.clear && !enabled ? 0.35 : 1, ...(accent && picked ? { color: ON_ACCENT } : {}) }}
                     >
                       <RemixIcon name={ICONS[petal.action]} className="size-[26px]" />
                       <b data-petal-label className="text-[15px] leading-[1.2] font-semibold">
                         {NAMES[petal.action]}
                       </b>
-                      {picked && (
+                      {menu.does?.[i]?.line && (
+                        <span data-petal-does className={`text-[13px] leading-[16px] font-medium tabular-nums ${picked ? '' : 'text-fg-muted'}`}>
+                          {menu.does[i]!.line}
+                        </span>
+                      )}
+                      {picked && (menu.does ? menu.does[i]!.end !== null : true) && (
                         <small className="text-[10.5px] leading-[14px] text-fg-muted" style={accent ? { color: 'rgb(16 17 19 / 0.7)' } : undefined}>
-                          Release to log
+                          {menu.does?.[i]?.end ?? 'Release to log'}
                         </small>
                       )}
                     </div>

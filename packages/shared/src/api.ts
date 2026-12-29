@@ -97,7 +97,7 @@ export const GymClimbSchema = z.object({
   scout: ClimbScoutSchema.optional(),
 });
 
-export const HandicapSchema = z.object({ base: z.number(), perGrade: z.number(), perLevel: z.number(), flash: z.number(), floor: z.number(), best: z.number().int() });
+export const HandicapSchema = z.object({ base: z.number(), perGrade: z.number(), perLevel: z.number(), onTry: z.array(z.number()), floor: z.number(), best: z.number().int() });
 export const TierBandSchema = z.object({ tier: TierSchema, min: z.number(), max: z.number().nullable() });
 
 /** A weekly bounty as a phone sees it. `rewardXp` is null while sealed and not yet claimed by the viewer. */

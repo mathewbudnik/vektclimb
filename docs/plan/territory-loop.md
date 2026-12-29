@@ -78,7 +78,7 @@ today because a V1 climber can do about two climbs per wall, so piece 9 has to g
 
 **Decided (owner, 2026-12-29): the holder keeps a tie.** A challenger needs at least one point more. That is how the engine already works.
 
-**Proposed: attempts count (owner's idea, 2026-12-29).** A flash stays +20, a second try +10, a third +5. Only when the tries were counted
+**Attempts count (owner's idea, 2026-12-29; built).** A flash stays +20, a second try +10, a third +5. Only when the tries were counted
 with "+ Try" before the send; a plain send gets no bonus. Simulated with the holder keeping ties, 60 climbers, 30 runs, guessed habits:
 
 | Set age | Walls somebody could still take, flash only | With attempts |
@@ -91,11 +91,15 @@ with "+ Try" before the send; a plain send gets no bonus. Simulated with the hol
 Attempts do not make walls change hands more often (about 4 a week by week 8 either way). A bigger winning margin (10 points) halves it.
 Exact ties are rare, about 4 in 100 close calls. Silver Street's sets were 0 to 8 weeks old in the saved copy. Script: `.audit-logs/sim/age.ts`.
 
+**The dial (owner, 2026-12-29):** "give more emphasis to what flashing would do, what attempts would do, what a send would do", with sound and
+feel adding to it. Two versions run on the real map behind `?dial=a` (points and result on the petals) and `?dial=b` (points on the petals, and the
+wall and score change under the finger before it lifts). Proposed feel: Try a light tap, Send firmer, Flash the hardest. Not decided.
+
 Script: `.audit-logs/sim/sim2.ts` (not in the repo).
 
 ## Order (proposed)
 
-1. **The rules:** scoring and ties are decided. Still open: attempts, a safe period.
+1. **The rules:** scoring and ties are decided. Attempts are built. Still open: a safe period.
 2. **The target:** what it takes to win a wall, shown on the wall.
 3. **Coming back:** what changed, and the alert that brings you.
 4. **First day,** and something to win for climbers who rarely hold a wall.

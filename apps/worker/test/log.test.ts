@@ -339,6 +339,13 @@ describe('POST /api/log: a gym that scores by the handicap', () => {
     expect(applied.at(-1)).toEqual([expect.objectContaining({ levelAtSend: 3 }), expect.objectContaining({ levelAtSend: 3 })]);
   });
 
+  it('pays 10 for a second try and 5 for a third, and the wall is scored with the same tries', async () => {
+    const { cookie } = await player();
+    const r = await log(cookie, [send('v3a'), send('v3b', { tries: 1 }), send('v3c', { tries: 2 }), send('v3d', { tries: 3 })]);
+    expect(r.accepted.map((a) => a.points)).toEqual([116, 126, 121, 116]);
+    expect(applied.at(-1)!.map((a) => (a as { triesBefore: number | null }).triesBefore)).toEqual([0, 1, 2, 3]);
+  });
+
   it('a replayed send answers with the points it had then, whatever the climber’s grade is now', async () => {
     const { cookie } = await player();
     const s = send('v3a');

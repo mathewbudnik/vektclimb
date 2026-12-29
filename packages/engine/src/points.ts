@@ -36,13 +36,19 @@ export function sendPoints(
     : { points: cfg.points.atTier, kind: 'at' };
 }
 
+/** Which try a send was; null when it is not known (no tries counted, and not a flash). */
+export function tryOf(triesBefore: number | null | undefined, isFlash: boolean): number | null {
+  return triesBefore ? triesBefore + 1 : isFlash ? 1 : null;
+}
+
 /**
  * A send's points under the handicap. A climb more than one grade above the climber counts as if they climbed one grade
  * below it, so a climber whose grade is not known yet is not paid a fortune for their first sends.
+ * `onTry`: which try it was (tryOf); null adds no bonus.
  */
-export function handicapPoints(climbGrade: number, level: number, isFlash: boolean, h: Handicap): number {
+export function handicapPoints(climbGrade: number, level: number, onTry: number | null, h: Handicap): number {
   const l = Math.max(level, climbGrade - 1);
-  return Math.max(h.floor, h.base + h.perGrade * climbGrade - h.perLevel * l) + (isFlash ? h.flash : 0);
+  return Math.max(h.floor, h.base + h.perGrade * climbGrade - h.perLevel * l) + (onTry === null ? 0 : (h.onTry[onTry - 1] ?? 0));
 }
 
 /** What a climber's sends on a wall add up to: the best few under the handicap, all of them without it. */

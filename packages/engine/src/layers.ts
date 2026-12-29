@@ -1,6 +1,6 @@
 import type { Ascent, Climb, GymConfig, LayerKey, LayerState, Standing, Tier, Wall } from './types';
 import { bandLevel, tierForGrade } from './tiers';
-import { bestTotal, handicapPoints, sendPoints, standInTier } from './points';
+import { bestTotal, handicapPoints, sendPoints, standInTier, tryOf } from './points';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
@@ -68,8 +68,8 @@ export function scoreSends(args: {
   const sends: ScoredSend[] = [];
 
   /** A counted send's points, after the warm-up cap. With the handicap there is none: scoreLayers counts only the best few. */
-  const score = (a: Ascent, c: Climb, isFlash: boolean): number => {
-    if (cfg.handicap) return handicapPoints(c.grade, a.levelAtSend ?? bandLevel(a.tierAtSend, cfg), isFlash, cfg.handicap);
+  const score = (a: Ascent, c: Climb, isFlash: boolean, onTry: number | null): number => {
+    if (cfg.handicap) return handicapPoints(c.grade, a.levelAtSend ?? bandLevel(a.tierAtSend, cfg), onTry, cfg.handicap);
     const { points, kind } = sendPoints(tierForGrade(c.grade, cfg), a.tierAtSend, isFlash, cfg, standInFor(c.wallId, c.setId, a.tierAtSend));
     if (kind !== 'warmup') return points;
     const wk = `${a.userId}|${c.wallId}|${c.setId}`;
@@ -86,14 +86,14 @@ export function scoreSends(args: {
       const first = firstAt.get(dupKey);
       if (first !== undefined && !cameBack.has(dupKey) && base.at - first >= cfg.comebackAfterDays * DAY_MS) {
         cameBack.add(dupKey);
-        const pts = score(a, c, false);
+        const pts = score(a, c, false, null);
         sends.push({ ...base, kind: 'first', comeback: true, points: pts, firstPoints: firstPointsByClimb.get(dupKey) ?? 0 });
         continue;
       }
       sends.push({ ...base, kind: 'repeat', points: 0, firstPoints: firstPointsByClimb.get(dupKey) ?? 0 });
       continue;
     }
-    const pts = score(a, c, a.isFlash);
+    const pts = score(a, c, a.isFlash, tryOf(a.triesBefore, a.isFlash));
     firstPointsByClimb.set(dupKey, pts);
     firstAt.set(dupKey, base.at);
     sends.push({ ...base, kind: 'first', points: pts, firstPoints: pts });

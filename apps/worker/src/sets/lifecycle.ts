@@ -45,11 +45,11 @@ export async function endSetAndBank(env: Env, wallId: string, at: number, setId:
       .all<{ id: string; set_id: string; grade_numeric: number; spatial_index: number; hold_color: string; style_tags_json: string }>(),
     db
       .prepare(
-        `SELECT id, user_id, climb_id, wall_id, set_id, tier_at_send, level_at_send, is_flash, is_repeat, effective_at FROM ascents
+        `SELECT id, user_id, climb_id, wall_id, set_id, tier_at_send, level_at_send, tries_before, is_flash, is_repeat, effective_at FROM ascents
          WHERE set_id = ? AND counts_for_territory = 1 AND (hold_until IS NULL OR hold_until <= ?)`,
       )
       .bind(set.id, at)
-      .all<{ id: string; user_id: string; climb_id: string; wall_id: string; set_id: string; tier_at_send: Tier; level_at_send: number | null; is_flash: number; is_repeat: number; effective_at: number }>(),
+      .all<{ id: string; user_id: string; climb_id: string; wall_id: string; set_id: string; tier_at_send: Tier; level_at_send: number | null; tries_before: number | null; is_flash: number; is_repeat: number; effective_at: number }>(),
   ]);
   const walls: Wall[] = w.results.map((r) => ({ id: r.id, regionId: r.region_id }));
   const climbs: Climb[] = c.results.map((r) => ({
@@ -69,6 +69,7 @@ export async function endSetAndBank(env: Env, wallId: string, at: number, setId:
     setId: r.set_id,
     tierAtSend: r.tier_at_send,
     levelAtSend: r.level_at_send,
+    triesBefore: r.tries_before,
     isFlash: r.is_flash === 1,
     isRepeat: r.is_repeat === 1,
     effectiveAt: r.effective_at,

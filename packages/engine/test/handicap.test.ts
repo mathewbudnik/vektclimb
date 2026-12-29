@@ -4,7 +4,7 @@ import { bandLevel, bestTotal, climberLevel, DEFAULT_CONFIG, HANDICAP, handicapP
 const cfg: GymConfig = { ...DEFAULT_CONFIG, handicap: HANDICAP };
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 10, 1, 12);
-const pts = (grade: number, level: number, flash = false) => handicapPoints(grade, level, flash, HANDICAP);
+const pts = (grade: number, level: number, flash = false) => handicapPoints(grade, level, flash ? 1 : null, HANDICAP);
 
 describe('handicapPoints (owner, 2026-12-29)', () => {
   it('pays by how hard the climb is for the climber', () => {
@@ -14,6 +14,9 @@ describe('handicapPoints (owner, 2026-12-29)', () => {
   it('a climb above your grade pays more, a flash 20 on top', () => {
     expect(pts(4, 3)).toBe(119);
     expect(pts(3, 3, true)).toBe(129);
+  });
+  it('a second try adds 10 and a third 5; later tries, and tries nobody counted, add nothing (owner, 2026-12-29)', () => {
+    expect([1, 2, 3, 4, null].map((t) => handicapPoints(3, 3, t, HANDICAP))).toEqual([129, 119, 114, 109, 109]);
   });
   it('a climb far above your grade pays no more than if you climbed one grade below it: a new climber is not a jackpot', () => {
     expect(pts(8, 0)).toBe(pts(8, 7));
@@ -59,6 +62,16 @@ describe('a wall under the handicap', () => {
   it('a V3 climber who sends three takes the wall from a V5 climber who sent two', () => {
     const l = wall([send('v5', 4, 5), send('v5', 5, 5), send('v3', 0, 3), send('v3', 1, 3), send('v3', 2, 3)]);
     expect(l.holder).toBe('v3');
+  });
+  it('reads the try from what was counted before the send; a comeback send earns no bonus', () => {
+    const first = send('u', 0, 3, { triesBefore: 1 });
+    const back = send('u', 0, 3, { isRepeat: true, triesBefore: null, effectiveAt: T0 + 30 * DAY });
+    expect(scoreSends({ ascents: [first, back], climbs, cfg, turfStartAt: {} }).map((x) => x.points)).toEqual([119, 109]);
+  });
+  it('the holder keeps a tie, and a second-try send breaks it (owner, 2026-12-29)', () => {
+    const maya = [0, 1, 2].map((i) => send('maya', i, 3));
+    expect(wall([...maya, ...[0, 1, 2].map((i) => send('me', i, 3))]).holder).toBe('maya');
+    expect(wall([...maya, ...[0, 1, 2].map((i) => send('me', i, 3, i === 2 ? { triesBefore: 1 } : {}))]).holder).toBe('me');
   });
   it('a send with no saved level is scored from its band', () => {
     expect(scoreSends({ ascents: [send('u', 0, null)], climbs, cfg, turfStartAt: {} })[0]!.points).toBe(109);

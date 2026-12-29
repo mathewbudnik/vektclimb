@@ -1,3 +1,4 @@
+import { tryOf } from '@vekt/engine';
 import { gymInfo, plasticName, structureOf, type GymSlug, type InkId, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -61,6 +62,7 @@ import { ViewSwitch } from '../map/ViewSwitch';
 import { CheckInStatus, useCheckIn } from '../log/CheckInStatus';
 import { canTake, fixAtGym } from '../log/checkIn';
 import { TERRITORY_GAME } from '../territoryGame';
+import { myInk } from '../map/wallLook';
 import { TerritoryLayer, scoreBox } from '../map/capture/TerritoryLayer';
 import { meOf, useTerritoryGame } from '../map/capture/useTerritoryGame';
 import { useTerritorySwitch } from '../map/territorySwitch';
@@ -449,6 +451,7 @@ export function MapScreen() {
     if (!c || !w) return null;
     return { id: c.id, wallId: w.id, wallName: w.name, grade: /^V\d+$/.test(c.grade) ? c.grade : `V${c.gradeNumeric}`, hold: c.holdColor, hold2: c.holdColor2 };
   };
+  const takes = () => canTake(checkIn, 'today', fixAtGym(cachedFix(), gymInfo(slug)), closed);
   const holdMenu = useHoldMenu({
     layerRef,
     side: sideOf(petalSide),
@@ -458,13 +461,35 @@ export function MapScreen() {
     onPick: (action, climb) => {
       if (action === 'try') return mapLog.logTry(climb);
       const again = Boolean(sentOrQueued?.has(climb.id)) || mapLog.localSent.has(climb.id);
-      game?.sent(climb, action === 'flash' && !again && mapLog.triesOf(climb.id) === 0, !again && canTake(checkIn, 'today', fixAtGym(cachedFix(), gymInfo(slug)), closed));
+      game?.sent(climb, again ? null : tryOf(mapLog.triesOf(climb.id), action === 'flash'), !again && takes());
       mapLog.logSend(climb, action === 'flash');
     },
     onOpen: mapLog.warm,
     // Signed out or profile unfinished: a send is blocked with the sign-in note on the bar, nothing is logged.
     onBlocked: (climb) => mapLog.logSend(climb, false),
   });
+  // PROTOTYPE ?dial=a|b: what each petal does to the wall, on the dial (a) or on the wall itself (b).
+  const dial = new URLSearchParams(globalThis.window?.location?.search).get('dial');
+  const dialled = useMemo(() => {
+    const climb = holdMenu.hotClimbId ? payload?.climbs.find((c) => c.id === holdMenu.hotClimbId) : null;
+    const held = climb ? climbOf(climb.id, climb.wallId) : null;
+    if (!game || !held || !dial) return null;
+    const tries = mapLog.triesOf(held.id);
+    const again = Boolean(sentOrQueued?.has(held.id)) || mapLog.localSent.has(held.id);
+    const of = (onTry: number | null) => game.outcome(held, onTry, !again && takes());
+    return { tries, of: [of(1), of(tryOf(tries, false)), of(tries + 2)] };
+  }, [holdMenu.hotClimbId, dial]);
+  const mineIn = (l: LayerStateDTO | undefined) => l?.standings.find((s) => s.userId === userId)?.live ?? 0;
+  const endOf = (l: LayerStateDTO | undefined) => (l?.holder?.userId === userId ? 'Yours' : l?.standings[0] ? `${l.standings[0].live - mineIn(l) + 1} short` : null);
+  const dialMenu = holdMenu.menu && dialled
+    ? { ...holdMenu.menu, accent: eyes.me ? myInk(eyes) : holdMenu.menu.accent, clear: dial === 'b', does: dialled.of.map((o, i) => ({
+        line: !o || !holdMenu.menu!.enabled[i] ? null : i === 2 ? `then +${o.points}` : `+${o.points}`,
+        end: i === 2 || dial === 'b' ? null : endOf(o?.after),
+      })) }
+    : holdMenu.menu;
+  useEffect(() => {
+    if (dial === 'b') game?.preview(holdMenu.hover === 0 || holdMenu.hover === 1 ? (dialled?.of[holdMenu.hover]?.after ?? null) : null);
+  }, [dial, dialled, holdMenu.hover]);
   // The bar as it is now, for after the await: a newer send may own it by then and must not be dismissed.
   const barNow = useRef(mapLog.bar);
   barNow.current = mapLog.bar;
@@ -869,7 +894,7 @@ export function MapScreen() {
             the sheet too. Map-first, the log is over a sheet as well (z-42), so Undo can be reached; the old design's bar
             stays at the sheets' level. Both layers cover the same box. */}
         <div ref={layerRef} data-hold-layer className="pointer-events-none absolute inset-0 z-[45]">
-          <PetalMenu menu={holdMenu.menu} hover={holdMenu.hover} />
+          <PetalMenu menu={dialMenu} hover={holdMenu.hover} />
         </div>
         <div data-log-layer className={`pointer-events-none absolute inset-0 ${mapFirst ? 'z-[42]' : 'z-40'}`}>
           {!mapFirst ? (

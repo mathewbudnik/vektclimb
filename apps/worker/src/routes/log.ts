@@ -118,7 +118,7 @@ function resultOf(
   else if (cfg.handicap) {
     const level = row.level_at_send ?? bandLevel(row.tier_at_send, cfg);
     kind = row.grade_numeric > level ? 'stretch' : row.is_flash === 1 ? 'flash' : row.grade_numeric < level ? 'warmup' : 'at';
-    if (counts) points = handicapPoints(row.grade_numeric, level, row.is_flash === 1, cfg.handicap);
+    if (counts) points = handicapPoints(row.grade_numeric, level, sentOnTry(row.tries_before, row.is_flash === 1), cfg.handicap);
   } else {
     const p = sendPoints(tierForGrade(row.grade_numeric, cfg), row.tier_at_send, row.is_flash === 1, cfg, standInTier(setGrades, row.tier_at_send, cfg));
     kind = p.kind;
@@ -451,6 +451,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
       setId: climb.set_id,
       tierAtSend: before.tier,
       levelAtSend: level,
+      triesBefore: tries,
       isFlash,
       isRepeat,
       effectiveAt,
