@@ -36,7 +36,7 @@ export function withSend(layer: LayerStateDTO | undefined, wallId: string, me: M
   return { ...base, standings, holder: { userId: top.userId, displayName: top.displayName, ink: top.ink, character: "character" in top ? top.character : undefined }, heldPct: top.live / sum, contested };
 }
 
-/** A climb worth sending to take a wall. `points`: what the send is worth. `adds`: what it adds to my score now, less when it replaces one of my best. */
+/** A climb worth sending to take a wall. `points`: what the send is worth. `adds`: what it adds to my score now, less when it replaces one of my best; in a set, on top of the ones before it. */
 export type Way = { climbId: string; points: number; adds: number };
 /** What it takes to win a wall: how few sends, and which climbs. For one send, every climb that does it alone, easiest first; for more, the easiest ones that do it together. */
 export type Target = { sends: number; ways: Way[] };
@@ -55,9 +55,9 @@ export function targetOn(layer: LayerStateDTO | undefined, me: Me & { tier: Tier
   const open = climbs
     .flatMap((c) => (c.gradeNumeric === null || c.gradeNumeric > level + REACH || waitsADay(c.gradeNumeric, me.tier, tierBands) || sent.has(c.id) ? [] : [{ id: c.id, grade: c.gradeNumeric, points: handicapPoints(c.gradeNumeric, level, null, handicap) }]))
     .sort((a, b) => a.grade - b.grade);
-  const way = (c: (typeof open)[number]): Way => ({ climbId: c.id, points: c.points, adds: pointsOf(after(layer, c.points), me.userId) - pointsOf(layer, me.userId) });
+  const way = (c: (typeof open)[number], from = layer): Way => ({ climbId: c.id, points: c.points, adds: pointsOf(after(from, c.points), me.userId) - pointsOf(from, me.userId) });
   const alone = open.filter((c) => mine(after(layer, c.points)));
-  if (alone.length > 0) return { sends: 1, ways: alone.map(way) };
+  if (alone.length > 0) return { sends: 1, ways: alone.map((c) => way(c)) };
   // More than my best few cannot add anything. Of the sets with the fewest sends that win it, the easiest: by its hardest climb, then in all.
   const wins = (set: typeof open) => mine(set.reduce((l, c) => after(l, c.points), layer));
   const hard = (set: typeof open) => Math.max(...set.map((c) => c.grade)) * 100 + set.reduce((n, c) => n + c.grade, 0);
@@ -65,7 +65,7 @@ export function targetOn(layer: LayerStateDTO | undefined, me: Me & { tier: Tier
   for (let sends = 2; sends <= handicap.best; sends++) {
     sets = sets.flatMap((s) => open.map((_, i) => i).slice(s.at(-1)! + 1).map((i) => [...s, i]));
     const best = sets.map((s) => s.map((i) => open[i]!)).filter(wins).sort((a, b) => hard(a) - hard(b))[0];
-    if (best) return { sends, ways: best.map(way) };
+    if (best) return { sends, ways: best.map((c, i) => way(c, best.slice(0, i).reduce((l, b) => after(l, b.points), layer))) };
   }
   return null;
 }

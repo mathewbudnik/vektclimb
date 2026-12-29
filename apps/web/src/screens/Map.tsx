@@ -652,7 +652,7 @@ export function MapScreen() {
   const [onlyOf, setOnlyOf] = useState<string | null>(null);
   const wallIds = useMemo(() => (mapFirst && mapLayers.layer === 'territory' && payload ? new Set(payload.walls.map((w) => w.id)) : null), [mapFirst, mapLayers.layer, payload]);
   const [atWall, setAtWall] = useState<string | null>(null);
-  const lostIt = useLostIt(slug, game && asked?.gym === slug ? payload?.walls.find((w) => w.id === asked.wall) : undefined, asked?.n ?? 0);
+  const lostIt = useLostIt(slug, game && me.data && asked?.gym === slug ? payload?.walls.find((w) => w.id === asked.wall) : undefined, asked?.n ?? 0);
   // Climbs are named only once my sent list is known: one sent before does not win it.
   const lostWall = lostIt && asked?.gym === slug && payload && game ? lostOn(payload, game.layers.find((l) => l.unit === asked.wall), eyes, sent.data && sentOnMap ? game.target(asked.wall, sentOnMap) : null) : null;
   const lostHere = lostWall !== null && atWall === lostWall.wallId;

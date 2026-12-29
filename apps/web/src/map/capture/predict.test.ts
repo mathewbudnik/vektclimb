@@ -67,6 +67,10 @@ describe('targetOn: what it takes to win a wall', () => {
     expect(ids(230)).toEqual([2, ['1:V5', '4:V5']]);
     expect(ids(240)).toEqual([3, ['2:V3', '5:V4', '1:V5']]);
   });
+  it('in a set, what each adds comes on top of the ones before it, so together they are what I would gain', () => {
+    // 270 now; 100, 120 and 120 after: 70 more, not 40 and 40.
+    expect(on(wall([p('ana', 330), mine(100, 90, 80)]))?.ways.map((w) => w.adds)).toEqual([40, 30]);
+  });
   it('nothing when my best three cannot pass the holder: a tie is not enough', () => {
     expect(on(wall([p('ana', 350)]))).toBeNull();
     expect(on(wall([p('ana', 340)]))?.sends).toBe(3);
