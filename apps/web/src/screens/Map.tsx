@@ -495,7 +495,7 @@ export function MapScreen() {
     after: holdMenu.hover === 0 || holdMenu.hover === 1 ? dialled.of[holdMenu.hover]?.after : null,
   } : null, game?.moment ? { id: game.moment.id, wallId: game.moment.wallId, takes: game.moment.points !== null && game.moment.before?.holder?.userId !== userId && game.moment.after?.holder?.userId === userId } : null, game?.layers);
   const triesNow = (id: string) => Math.max(mapLog.triesOf(id), mapLog.bar?.kind === 'try' && mapLog.bar.climb.id === id ? mapLog.bar.tries : 0);
-  const tries = dial === 'b' && game && userId ? { of: triesNow, as: new URLSearchParams(globalThis.window?.location?.search).get('tries') === 'count' ? 'count' as const : 'notch' as const } : null;
+  const tries = dial === 'b' && game && userId ? triesNow : null;
   // The bar as it is now, for after the await: a newer send may own it by then and must not be dismissed.
   const barNow = useRef(mapLog.bar);
   barNow.current = mapLog.bar;

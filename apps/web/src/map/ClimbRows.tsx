@@ -38,7 +38,7 @@ export function useRowLayout({ payload, overlay, shown, off = false, focus = nul
   return useMemo(() => (rows ? { runs, rows, info } : null), [runs, rows, info]);
 }
 
-export type ClimbTries = { of: (climbId: string) => number; as: 'notch' | 'count' } | null;
+export type ClimbTries = ((climbId: string) => number) | null;
 
 type Props = {
   layout: RowLayout | null;
@@ -57,21 +57,15 @@ type Props = {
   friends?: Readonly<Record<string, number>>;
   /** The tapped zone's wall lifts (GymMap LIFT_PX): its marks ride up with it, on the same spring. */
   lift?: { wallId: string; px: number } | null;
-  /** PROTOTYPE (?dial=b): a mark gives under the finger, and shows the tries on a climb not sent yet, as notches or a number. */
+  /** PROTOTYPE (?dial=b): a mark gives under the finger, and shows the tries on a climb not sent yet, as notches. */
   tries?: ClimbTries;
 };
 
-/** Tries on a climb not sent yet: a notch each, up to three; past that, or as a count, the number. */
-function Tries({ n, as, d }: { n: number; as: 'notch' | 'count'; d: number }) {
-  if (as === 'notch' && n <= 3)
-    return (
-      <span data-tries={n} className="absolute inset-x-0 flex justify-center gap-[3px]" style={{ top: d + 4 }}>
-        {Array.from({ length: n }, (_, i) => <i key={i} className="h-[3px] origin-left rounded-full bg-fg shadow-[0_0_0_1.5px_#121214] transition-[scale] duration-[120ms] ease-out motion-reduce:transition-none starting:scale-x-0" style={{ width: Math.max(6, d * 0.32) }} />)}
-      </span>
-    );
+/** Tries on a climb not sent yet: a notch each along the bottom of its mark, in the grade's own colour, three at most, as the points for a send stop dropping there (owner 2026-12-29: "small notches, as long as it doesn't look cluttered"). */
+function Tries({ n, d }: { n: number; d: number }) {
   return (
-    <span data-tries={n} className="absolute grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#121214] px-1 text-[12px] leading-none font-semibold text-fg tabular-nums transition-opacity duration-[120ms] starting:opacity-0" style={{ right: -9, top: -9 }}>
-      {n}
+    <span data-tries={n} className="absolute inset-x-0 flex justify-center gap-[2px]" style={{ bottom: d * 0.11 }}>
+      {Array.from({ length: Math.min(n, 3) }, (_, i) => <i key={i} className="origin-left rounded-full bg-current transition-[scale] duration-[120ms] ease-out motion-reduce:transition-none starting:scale-x-0" style={{ width: d * 0.24, height: Math.max(1.5, d * 0.085) }} />)}
     </span>
   );
 }
@@ -141,10 +135,11 @@ export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, fr
                 boxShadow: done ? `0 0 0 1.5px #121214, 0 0 0 3.5px ${first ? DONE_INK.flash : DONE_INK.sent}, 0 1px 4px rgb(0 0 0 / 0.5)` : m.packed ? `inset 0 0 0 1px ${look.edge}, 0 0 0 1.5px #121214` : `inset 0 0 0 1px ${look.edge}, 0 1px 3px rgb(0 0 0 / 0.45)`,
                 fontSize: Math.max(10, d * 0.46),
               };
+              const tried = done ? 0 : (tries?.(m.id) ?? 0);
               const body = (
                 <span data-mark data-press={tries ? '' : undefined} data-packed={m.packed ? '' : undefined} className="pointer-events-none relative flex size-full items-center justify-center font-semibold tabular-nums" style={face}>
-                  {c.grade}
-                  {!done && tries && !m.packed && tries.of(m.id) > 0 && <Tries n={tries.of(m.id)} as={tries.as} d={d} />}
+                  {tried > 0 ? <span style={{ translate: `0 ${-d * 0.09}px` }}>{c.grade}</span> : c.grade}
+                  {tried > 0 && <Tries n={tried} d={d} />}
                   {done && !m.packed && <Badge icon={first ? 'flash' : 'check'} h={d} />}
                 </span>
               );

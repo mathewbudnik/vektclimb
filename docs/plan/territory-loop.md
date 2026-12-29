@@ -103,7 +103,7 @@ wall and score change under the finger before it lifts). Proposed feel: Try a li
 exist and look good, in our own style. Built behind `?dial=b`: one highlight swings between the petals (idea from Kokonut UI's Marking Menu, MIT; no
 code copied), the wall's color and the score move with the finger, and letting go runs into the send without a jump.
 Also built there: the climb presses in under the finger, the dial opens like a fan from Send, a send that takes no wall goes on from where the preview
-left the color, tries stay on the climb as notches (`&tries=count`: a number; not picked yet), and a line under the score says what is left ("30 to take it").
+left the color, tries stay on the climb as small notches, three at most (owner's pick over a number: "as long as it doesn't look cluttered and it feels clean"), and a line under the score says what is left ("30 to take it").
 
 Proposed next, not built and not yet agreed:
 
