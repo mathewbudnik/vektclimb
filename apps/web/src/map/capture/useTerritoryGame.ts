@@ -88,9 +88,9 @@ export function useTerritoryGame({ on, payload, layers: live, eyes, me }: Args):
     (wallId: string, sentIds: ReadonlySet<string>): Target | null => {
       const wall = payload?.walls.find((w) => w.id === wallId);
       if (!on || !payload || !me || !handicap || wall?.setStatus !== 'turf') return null;
-      return targetOn(layers.find((l) => l.unit === wallId), me, level, payload.climbs.filter((c) => c.wallId === wallId), sentIds, handicap);
+      return targetOn(layers.find((l) => l.unit === wallId), me, level, payload.gym.config.tierBands, payload.climbs.filter((c) => c.wallId === wallId), sentIds, handicap);
     },
-    [on, payload, layers, me?.userId, me?.ink, level],
+    [on, payload, layers, me?.userId, me?.ink, me?.tier, level],
   );
   const sent = useCallback(
     (climb: MapLogClimb, onTry: number | null, counts: boolean) => {

@@ -51,7 +51,7 @@ describe('targetOn: what it takes to win a wall', () => {
   const mine = (...best: number[]) => ({ ...p('me', best.reduce((a, b) => a + b, 0), 'pink'), best });
   // A V4 climber: V3 pays 100, V4 110, V5 120. V6 and V7 pay more, and are out of reach.
   const climbs = [7, 5, 3, 6, 5, 4].map((g, i) => ({ id: `${i}:V${g}`, gradeNumeric: g }));
-  const on = (l: LayerStateDTO | undefined, sent: string[] = []) => targetOn(l, me, 4, [...climbs, { id: 'x', gradeNumeric: null }], new Set(sent), HANDICAP);
+  const on = (l: LayerStateDTO | undefined, sent: string[] = []) => targetOn(l, { ...me, tier: 'CORE' }, 4, DEFAULT_CONFIG.tierBands, [...climbs, { id: 'x', gradeNumeric: null }], new Set(sent), HANDICAP);
   it('one send: every climb that does it alone, easiest first, with what each adds over the send it replaces', () => {
     expect(on(wall([p('ana', 380), mine(140, 140, 90)]))).toEqual({ sends: 1, ways: [
       { climbId: '5:V4', points: 110, adds: 20 }, { climbId: '1:V5', points: 120, adds: 30 }, { climbId: '4:V5', points: 120, adds: 30 },
@@ -61,13 +61,18 @@ describe('targetOn: what it takes to win a wall', () => {
     expect(on(wall([p('ana', 380), mine(140, 140, 90)]), ['1:V5', '5:V4'])?.ways.map((w) => w.climbId)).toEqual(['4:V5']);
     expect(on(wall([p('ana', 400), mine(140, 140, 100)]))).toBeNull();
   });
-  it('the fewest sends when one is not enough', () => {
-    expect(on(wall([p('ana', 230)]))).toMatchObject({ sends: 2, ways: [{ climbId: '1:V5' }, { climbId: '4:V5' }] });
-    expect(on(wall([p('ana', 240)]))).toMatchObject({ sends: 3, ways: [{ climbId: '1:V5' }, { climbId: '4:V5' }, { climbId: '5:V4' }] });
+  it('the fewest sends when one is not enough, and the easiest climbs that do it', () => {
+    const ids = (points: number) => { const t = on(wall([p('ana', points)])); return [t?.sends, t?.ways.map((w) => w.climbId)]; };
+    expect(ids(200)).toEqual([2, ['2:V3', '5:V4']]);
+    expect(ids(230)).toEqual([2, ['1:V5', '4:V5']]);
+    expect(ids(240)).toEqual([3, ['2:V3', '5:V4', '1:V5']]);
   });
   it('nothing when my best three cannot pass the holder: a tie is not enough', () => {
     expect(on(wall([p('ana', 350)]))).toBeNull();
     expect(on(wall([p('ana', 340)]))?.sends).toBe(3);
+  });
+  it('a climb that would wait a day is not named: V5 for a V4 climber still placed in the first band', () => {
+    expect(targetOn(wall([p('ana', 110)]), { ...me, tier: 'BASE' }, 4, DEFAULT_CONFIG.tierBands, [{ id: 'five', gradeNumeric: 5 }], new Set(), HANDICAP)).toBeNull();
   });
   it('nothing on my own wall, or on one nobody holds', () => {
     expect(on(wall([mine(100), p('ana', 90)]))).toBeNull();

@@ -161,8 +161,8 @@ describe('GymRoom layer_events (the replay history)', () => {
     expect(await holder()).toBe('ua');
     const n = events().length;
     db.exec(`update gyms set config_json = '${JSON.stringify({ ...DEFAULT_CONFIG, handicap: HANDICAP })}'`);
-    await r.rebuild();
-    expect([await holder(), events().length]).toEqual(['ub', n]);
+    const diffs = await r.rebuild();
+    expect([await holder(), events().length, diffs.map((d) => d.flipped)]).toEqual(['ub', n, [false]]);
     // Bo's sends go: a real change, and it is written down.
     db.exec(`update ascents set counts_for_territory = 0 where user_id = 'ub'`);
     await r.rebuild();

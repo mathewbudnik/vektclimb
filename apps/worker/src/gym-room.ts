@@ -489,7 +489,7 @@ export class GymRoom extends DurableObject<Env> {
     }
     const removed = [...this.layers.keys()].filter((k) => !next.has(k));
     const first = this.meta === null;
-    // Scoring switched to or from the handicap, or its values changed: holders may move, but nobody took anything.
+    // Scoring switched to or from the handicap, or its values changed: holders may move, but nobody took anything, so no wall counts as flipped.
     const rules = x.cfg.handicap ? JSON.stringify(x.cfg.handicap) : undefined;
     const newRules = !first && this.meta!.rules !== rules;
     // The summary only moves with the layers, the crews or the month: skip it when none of them did.
@@ -522,7 +522,7 @@ export class GymRoom extends DurableObject<Env> {
     } else if (this.meta) {
       this.meta = { ...this.meta, asOf: now };
     }
-    return diffs;
+    return newRules ? diffs.map((d) => ({ ...d, flipped: false })) : diffs;
   }
 
   /**
