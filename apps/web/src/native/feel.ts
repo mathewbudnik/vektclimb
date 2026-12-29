@@ -62,6 +62,22 @@ export const nativeHaptic = async (kind: 'light' | 'medium' | 'heavy' | 'success
   }
 };
 
+/**
+ * A run of small ticks close together. One started selection serves them all, so each tick is a single call to the phone:
+ * `nativeHaptic('selection')` makes three, and a new haptics engine every time, too slow for one every 60 ms.
+ */
+export const nativeTicks = (): { tick: () => void; end: () => void } => {
+  if (!isNative()) return { tick: () => {}, end: () => {} };
+  const started = import('@capacitor/haptics').then(async ({ Haptics }) => {
+    await Haptics.selectionStart();
+    return Haptics;
+  });
+  return {
+    tick: () => void started.then((h) => h.selectionChanged()).catch(() => {}),
+    end: () => void started.then((h) => h.selectionEnd()).catch(() => {}),
+  };
+};
+
 // Capacitor names the style by background: Style.Dark is light text for a dark page, and the app is dark only.
 const darkStatusBar = async () => {
   const { StatusBar, Style } = await import('@capacitor/status-bar');

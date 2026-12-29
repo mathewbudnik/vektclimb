@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { externalHref } from './feel';
 
 const ORIGIN = 'capacitor://localhost';
@@ -52,5 +52,32 @@ describe('externalHref on Android (https://localhost)', () => {
     expect(droid('https://localhost/map', { target: '_blank' })).toBe(`${BASE}/map`);
     expect(droid('https://example.com/x')).toBe('https://example.com/x');
     expect(droid('https://localhost.evil.com/x')).toBe('https://localhost.evil.com/x');
+  });
+});
+
+describe('nativeTicks', () => {
+  afterEach(() => { vi.doUnmock('@capacitor/haptics'); vi.doUnmock('./platform'); vi.resetModules(); });
+  const load = async (native: boolean) => {
+    const calls: string[] = [];
+    const say = (name: string) => () => { calls.push(name); return Promise.resolve(); };
+    vi.resetModules();
+    vi.doMock('./platform', () => ({ API_BASE: '', isNative: () => native }));
+    vi.doMock('@capacitor/haptics', () => ({ Haptics: { selectionStart: say('start'), selectionChanged: say('tick'), selectionEnd: say('end') } }));
+    return { calls, run: (await import('./feel')).nativeTicks() };
+  };
+
+  it('starts once, ticks once per climb and ends', async () => {
+    const { calls, run } = await load(true);
+    for (let i = 0; i < 5; i++) run.tick();
+    run.end();
+    await vi.waitFor(() => expect(calls).toEqual(['start', 'tick', 'tick', 'tick', 'tick', 'tick', 'end']));
+  });
+
+  it('does nothing on the web', async () => {
+    const { calls, run } = await load(false);
+    run.tick();
+    run.end();
+    await Promise.resolve();
+    expect(calls).toEqual([]);
   });
 });

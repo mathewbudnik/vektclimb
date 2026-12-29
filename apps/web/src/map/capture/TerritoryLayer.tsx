@@ -6,17 +6,17 @@ import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { haptics } from '../../design/haptics';
-import { armSounds, playSound, TAKE_HIT } from '../../design/sound';
+import { armSounds, pickRate, playSound } from '../../design/sound';
 import type { MapOverlay } from '../GymMap';
 import { liveAttrs, planAt3 } from '../liveOverlay';
 import { climbsByWall, toScreen, type Box, type Pt } from '../model';
 import { centroid } from '../zoneOutlines';
 import { pinSpot } from '../viewWalls';
 import { readableInk } from '../print';
-import { wallScore, type Eyes } from '../territoryView';
+import type { Eyes } from '../territoryView';
 import { fightOn, inkPaint, myInk, pointsOn, scoreOn, type Scorer } from '../wallLook';
 import { axisOf, type Stretch } from '../wallCut';
-import { settle, shards, shockwave, sweepOn } from './sweep';
+import { settle, sweepOn } from './sweep';
 
 /** One send playing on the map. `points` null: it is logged, but nothing says it counts for the wall. */
 export type SendMoment = {
@@ -40,6 +40,10 @@ const SCORE_H = 62;
 const TOP = 74;
 /** The times below run this much faster: the slam lands about half a second after the send, as in the film the owner approved (2026-12-29). */
 const SPEED = 2;
+/** Seconds between two climbs picked up: a full wall takes about a second, a short one keeps the same beat. */
+const PICK_ALL = 0.95;
+const PICK_MIN = 0.06;
+const PICK_MAX = 0.085;
 /** Half the widest "V10 flash +180" can be. */
 const POP = 100;
 
@@ -212,7 +216,9 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
     const sweep = m.points === null || m.after === undefined ? null : sweepOn(root, wall, inkPaint(ink));
     const els = [...root.querySelectorAll<SVGGElement>(`[data-walls] > [data-wall-id="${CSS.escape(wall.id)}"], [data-react="lift"]`)].filter((e) => !e.matches('[data-react="lift"]') || e.closest('[data-layer]')?.getAttribute('data-wall') === wall.id);
     let cleared = false;
-    const playing = [playSound('send')];
+    const marks: Element[] = [];
+    // A capture has its own sounds: one pop per climb, then the wall's.
+    const playing = taken ? [] : [playSound('send')];
     /** Undone, or another send: what is still ringing stops. A moment that ran to its end rings out. */
     const hush = () => { if (!cleared) playing.forEach((stop) => stop()); };
     const finish = () => {
@@ -248,7 +254,7 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
       // No movement: the words fade in and out, and the wall changes under them.
       if (end) Object.assign(band, { lo: end[0], hi: end[1], thick: 0 });
       draw();
-      if (taken) playing.push(playSound('take', TAKE_HIT));
+      if (taken) playing.push(playSound('take'));
       if (taken && score) score.style.opacity = '0';
       count.n = n1;
       tell();
@@ -279,37 +285,53 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
       return () => { hush(); tl.kill(); finish(); };
     }
 
-    // The capture. The front drives in and leans on the wall's owner, everything holds for a beat, then it goes through.
-    const HOLD = rival ? 0.62 : 0.42;
-    const SLAM = HOLD + (rival ? 0.13 : 0.06);
-    const LAND = SLAM + 0.13;
-    const lean: Stretch = rival ? (s0[0] === 0 ? [0, Math.max(s0[1], 0.62)] : [Math.min(s0[0], 0.38), 1]) : [c * 0.45, 1 - (1 - c) * 0.45];
-    tl.to(count, { n: n1, duration: HOLD - 0.16, ease: 'power2.in', onUpdate: tell }, 0.16);
-    tl.to(band, { thick: 3.6, duration: 0.14, onUpdate: draw }, 0.14);
-    tl.to(band, { lo: lean[0], hi: lean[1], duration: HOLD - 0.18, ease: 'power2.inOut', onUpdate: draw }, 0.16);
-    // The camera leans in with it.
-    root.style.transformOrigin = `${cx}px ${py}px`;
-    tl.to(root, { scale: 1.045, duration: HOLD, ease: 'power2.in' }, 0.08);
-    tl.to(band, { lo: 0, hi: 1, thick: 6, duration: LAND - SLAM, ease: 'power3.in', onUpdate: draw }, SLAM);
-    // What the front drives through breaks off in its last holder's colour.
-    if (from) {
-      const was = wallScore({ ...m.before!, contested: false }, eyes)[0];
-      if (was) tl.add(shards(root, wall, lean[0] === 0 ? [lean[1], 1] : [lean[0], 0], o.angle, inkPaint(was.hex), LAND - SLAM), SLAM);
-    }
-    tl.call(() => haptics.impactHeavy(), [], LAND);
-    tl.call(() => { playing.push(playSound('take')); }, [], LAND - TAKE_HIT * SPEED);
-    const lit = { o: 1 };
+    // The capture. My colour runs along the wall at one steady beat, from my end of it, and picks up each climb as it passes.
+    const flip = rival && start ? start[1] >= 1 && start[0] > 0 : !firstOnLeft(wall, o.angle);
+    // Where each climb's mark stands on the wall now (rows of marks are spread out, so not where its pin is).
+    const run = (climbsByWall(payload.climbs).get(wall.id) ?? []).flatMap((climb) => {
+      const spot = root.querySelector(`[data-live-key="m:${CSS.escape(climb.id)}"]`)?.getAttribute('data-live-at')?.split(' ').map(Number);
+      if (!spot) return [];
+      const at = axisOf(wall).shareAt([spot[0]!, spot[1]!]);
+      return [{ id: climb.id, at: flip ? 1 - at : at }];
+    }).sort((p, q) => p.at - q.at);
+    const BEAT = SPEED * Math.max(PICK_MIN, Math.min(PICK_MAX, PICK_ALL / Math.max(1, run.length)));
+    const FIRST = SPEED * 0.3;
+    const LAND = FIRST + BEAT * run.length + SPEED * 0.07;
+    const last = FIRST + BEAT * Math.max(0, run.length - 1);
+    const had = start ? (flip ? 1 - start[0] : start[1]) : 0;
+    const front = { at: had };
+    const wash = () => { Object.assign(band, flip ? { lo: 1 - front.at, hi: 1 } : { lo: 0, hi: front.at }); draw(); };
+    band.thick = 1.8;
+    wash();
+    const ticks = haptics.selectionRun();
+    tl.to(count, { n: n1, duration: LAND - FIRST, ease: 'none', onUpdate: tell }, FIRST);
+    run.forEach((climb, i) => {
+      const when = FIRST + BEAT * i;
+      tl.to(front, { at: Math.max(had, climb.at), duration: i ? BEAT : FIRST * 0.6, ease: 'none', onUpdate: wash }, i ? when - BEAT : FIRST * 0.4);
+      tl.call(() => {
+        ticks.tick();
+        playing.push(playSound('pick', pickRate(i)));
+        const mark = root.querySelector(`[data-live-key="m:${CSS.escape(climb.id)}"] [data-mark]`);
+        if (!mark) return;
+        marks.push(mark);
+        gsap.timeline().to(mark, { y: -11, scale: 1.45, duration: 0.07, ease: 'power3.out' }).to(mark, { y: 0, scale: 1, duration: 0.2, ease: 'power2.inOut', clearProps: 'transform' });
+      }, [], when);
+    });
+    tl.to(front, { at: 1, duration: LAND - last, ease: 'power2.in', onUpdate: wash }, last);
+    // All of it is mine: the wall lifts once, and its name comes up.
+    tl.call(() => { ticks.end(); haptics.impactHeavy(); playing.push(playSound('take')); }, [], LAND);
     tl.set(band, { thick: 0, onComplete: draw }, LAND).call(draw, [], LAND);
-    tl.to(lit, { o: 0, duration: 0.42, ease: 'power2.out', onStart: () => sweep.flash(1), onUpdate: () => sweep.flash(lit.o) }, LAND);
-    if (els.length) tl.to(els, { scaleY: 1.2, y: -4, duration: 0.07, ease: 'power3.out' }, LAND).to(els, { scaleY: 1, y: 0, duration: 0.3, ease: 'power3.inOut' }, LAND + 0.07);
-    tl.to(root, { scale: 1, duration: 0.4, ease: 'power3.out' }, LAND);
-    tl.add(shockwave(root, wall, walls, o.angle, ink), LAND);
-    if (pop) tl.to(pop, { opacity: 0, scale: 1.25, duration: 0.12, ease: 'power2.in' }, LAND - 0.05);
-    if (score) tl.to(score, { opacity: 0, duration: 0.08 }, LAND - 0.02);
-    tl.fromTo(title, { scale: 1.9, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.16, ease: 'power4.in' }, LAND - 0.03);
-    tl.fromTo(q('[data-moment-under]'), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.2, ease: 'power3.out' }, LAND + 0.24);
-    tl.to(title, { opacity: 0, y: -12, duration: 0.25, ease: 'power2.in' }, LAND + 1.75);
-    return () => { hush(); tl.kill(); root.querySelectorAll('path[data-sweep], polygon[data-sweep]:not([data-fk] *)').forEach((el) => el.remove()); finish(); };
+    const lit = { o: 0.45 };
+    tl.to(lit, { o: 0, duration: 0.6, ease: 'power2.out', onStart: () => sweep.flash(0.45), onUpdate: () => sweep.flash(lit.o) }, LAND);
+    // The same few pixels on a tall wall as on a low one.
+    const lift = 1 + Math.min(0.06, 6 / Math.max(1, ...els.map((e) => e.getBoundingClientRect().height)));
+    if (els.length) tl.to(els, { scaleY: lift, y: -2, duration: 0.14, ease: 'power3.out' }, LAND).to(els, { scaleY: 1, y: 0, duration: 0.4, ease: 'power3.inOut' }, LAND + 0.14);
+    if (pop) tl.to(pop, { opacity: 0, y: -14, duration: 0.2, ease: 'power2.in' }, SPEED * 0.36);
+    if (score) tl.to(score, { opacity: 0, duration: 0.12 }, LAND - 0.1);
+    tl.fromTo(title, { scale: 1.18, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.26, ease: 'power3.out' }, LAND - 0.02);
+    tl.fromTo(q('[data-moment-under]'), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.24, ease: 'power3.out' }, LAND + 0.24);
+    tl.to(title, { opacity: 0, y: -12, duration: 0.25, ease: 'power2.in' }, LAND + 2);
+    return () => { hush(); ticks.end(); tl.kill(); gsap.killTweensOf(marks); gsap.set(marks, { clearProps: 'transform' }); root.querySelectorAll('path[data-sweep], polygon[data-sweep]:not([data-fk] *)').forEach((el) => el.remove()); finish(); };
   }, []);
 
   return (

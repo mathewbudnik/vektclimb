@@ -6,6 +6,7 @@ class FakeCtx {
   state = 'suspended';
   currentTime = 0;
   destination = {};
+  /** The speed each sound was played at. */
   starts: number[] = [];
   stops = 0;
   constructor() { made.push(this); }
@@ -13,7 +14,10 @@ class FakeCtx {
   suspend = vi.fn(() => ((this.state = 'suspended'), Promise.resolve()));
   decodeAudioData = () => Promise.resolve({} as AudioBuffer);
   createGain = () => ({ gain: { setTargetAtTime: () => {} }, connect: (n: unknown) => n });
-  createBufferSource = () => ({ buffer: null, connect: (n: unknown) => n, start: (_: number, from: number) => this.starts.push(from), stop: () => this.stops++ });
+  createBufferSource = () => {
+    const playbackRate = { value: 1 };
+    return { buffer: null, playbackRate, connect: (n: unknown) => n, start: () => this.starts.push(playbackRate.value), stop: () => this.stops++ };
+  };
 }
 const settle = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 /** A page that is only its events: a touch lands on a climb, or not. */
@@ -46,11 +50,19 @@ describe('the capture sounds', () => {
     expect(made).toHaveLength(0);
   });
 
-  it('plays after a touch, from the point asked for', async () => {
+  it('plays after a touch, at the speed asked for', async () => {
     touch('pointerup');
     await settle();
-    sound.playSound('take', sound.TAKE_HIT);
-    expect(made[0]!.starts).toEqual([0.18]);
+    sound.playSound('take');
+    sound.playSound('pick', 0.9);
+    expect(made[0]!.starts).toEqual([1, 0.9]);
+  });
+
+  it('moves each pop by a little, both ways, and never the same twice running', () => {
+    const steps = Array.from({ length: 18 }, (_, i) => 12 * Math.log2(sound.pickRate(i)));
+    expect(Math.max(...steps)).toBeCloseTo(1);
+    expect(Math.min(...steps)).toBeCloseTo(-1.5);
+    steps.slice(1).forEach((s, i) => expect(s).not.toBeCloseTo(steps[i]!));
   });
 
   it('keeps asking until a touch is let through (a drag is not, on an iPhone)', async () => {
@@ -76,8 +88,9 @@ describe('the capture sounds', () => {
   it('cuts a sound short', async () => {
     touch('pointerup');
     await settle();
-    sound.playSound('take')();
-    expect(made[0]!.stops).toBe(1);
+    const run = [sound.playSound('pick'), sound.playSound('pick'), sound.playSound('take')];
+    run.forEach((stop) => stop());
+    expect(made[0]!.stops).toBe(3);
   });
 
   it('sleeps when nothing has played, and only a finger on a climb wakes it', async () => {

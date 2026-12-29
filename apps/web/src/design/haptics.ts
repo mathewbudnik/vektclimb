@@ -1,6 +1,6 @@
 // Touch feedback: haptics where the device has them, plus an optional Web Audio click (default off).
 
-import { nativeHaptic } from '../native/feel';
+import { nativeHaptic, nativeTicks } from '../native/feel';
 
 export type HapticKind = 'tick' | 'commit' | 'flip';
 
@@ -51,6 +51,11 @@ export const haptics = {
   selectionChanged: (): void => {
     void nativeHaptic('selection');
     vibrate(4);
+  },
+  /** Selection ticks in quick succession (a wall's climbs picked up one by one). Call `end` when the run is over or cut short. */
+  selectionRun: (): { tick: () => void; end: () => void } => {
+    const native = nativeTicks();
+    return { tick: () => { native.tick(); vibrate(4); }, end: native.end };
   },
 };
 

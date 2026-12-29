@@ -1,13 +1,12 @@
 # The capture's sounds
 
-Chosen by the owner by ear on 2026-12-29 ("C, marimba"). Real recordings, all CC0 1.0 (no credit needed), mixed by hand.
+Chosen by the owner by ear on 2026-12-29. Real recordings, all CC0 1.0 (no credit needed).
 
-- `send.flac`: a send lands. One marimba note.
-- `take.flac`: a wall changes hands. A whoosh, then the hit and the chord at 0.18 s (`TAKE_HIT` in `sound.ts`).
+- `send.flac`: a send lands without taking a wall. One marimba note.
+- `pick.flac`: one climb picked up while a wall is taken ("Cork pop, barely there"). Quiet, with a soft start and little above 1 kHz. `pickRate` in `sound.ts` moves each one a little up or down.
+- `take.flac`: the wall is yours. The same pop, a fifth lower and 6 dB louder. Made to match the pick; the owner has not chosen it yet.
 
 | Part | Source |
 | --- | --- |
-| Marimba C4, G4, C6 and glockenspiel C6 | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) |
-| Low hit (the recording overdriven for upper tones, so a phone speaker plays it) | [Dramatic Hit, qubodup](https://freesound.org/people/qubodup/sounds/222517/) |
-| Whoosh | [Whoosh #1, Kinoton](https://freesound.org/people/Kinoton/sounds/427823/) |
-| Latch | [Latch_03, Q.K.](https://freesound.org/people/Q.K./sounds/56245/) |
+| Marimba | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) |
+| Pop (made with a finger and mouth) | [ppop.wav, Narjara](https://freesound.org/people/Narjara/sounds/527522/) |

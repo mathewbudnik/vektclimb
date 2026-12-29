@@ -1,14 +1,17 @@
 // The capture's sounds (owner, 2026-12-29; sources in sounds/README.md). Web Audio, which an iPhone mutes with its silent switch and
 // mixes with whatever music is playing. A phone only allows sound after a touch and keeps its speaker awake while a context runs, so
 // the context is made on the first touch, woken when a finger lands on a climb, and put back to sleep when nothing has played.
+import pickUrl from './sounds/pick.flac?url';
 import sendUrl from './sounds/send.flac?url';
 import takeUrl from './sounds/take.flac?url';
 
-const URLS = { send: sendUrl, take: takeUrl };
+const URLS = { send: sendUrl, pick: pickUrl, take: takeUrl };
 export type SoundName = keyof typeof URLS;
 
-/** Where the hit is in `take`: what comes before it is the whoosh leading in. */
-export const TAKE_HIT = 0.18;
+/** Semitones each climb's pop is moved by: small steps round one note, never a scale (the order the owner picked it in, 2026-12-29). */
+const WANDER = [0, -1, 0.5, 0, -0.5, 1, -1.5, 0, 0.5, -1];
+/** The speed to play the `i`th climb's pop at. */
+export const pickRate = (i: number): number => 2 ** (WANDER[i % WANDER.length]! / 12);
 /** A sound that could not start within this long is dropped: late is worse than silent. */
 const LATE_MS = 120;
 const SLEEP_MS = 6000;
@@ -30,8 +33,7 @@ function wake(): void {
   try {
     if (!ctx) {
       ctx = new AudioContext({ latencyHint: 'interactive' });
-      decode('send');
-      decode('take');
+      for (const name of Object.keys(URLS) as SoundName[]) decode(name);
     }
     if (ctx.state !== 'running') ctx.resume().then(() => { unlocked = true; }, () => {});
     clearTimeout(sleep);
@@ -61,8 +63,8 @@ export function armSounds(): () => void {
   };
 }
 
-/** Plays a sound now, `from` seconds into it. Returns what cuts it short. Silent when it is not ready. */
-export function playSound(name: SoundName, from = 0): () => void {
+/** Plays a sound now, at `rate` times its speed. Returns what cuts it short. Silent when it is not ready. */
+export function playSound(name: SoundName, rate = 1): () => void {
   const c = ctx;
   const buffer = ready[name];
   if (!c || !buffer || document.hidden) return () => {};
@@ -75,7 +77,8 @@ export function playSound(name: SoundName, from = 0): () => void {
     const gain = c.createGain();
     src.buffer = buffer;
     src.connect(gain).connect(c.destination);
-    src.start(0, from);
+    src.playbackRate.value = rate;
+    src.start();
     quiet = () => {
       gain.gain.setTargetAtTime(0, c.currentTime, 0.02);
       src.stop(c.currentTime + 0.12);
