@@ -16,7 +16,7 @@ const maya = wall([p('maya', 'Maya', 400), p('sam', 'Sam', 390), p('me', 'Me', 3
 const way = (i: number, adds = 30) => ({ climbId: `c${i}`, points: 120, adds });
 const target = (sends: number, n: number): Target => ({ sends, ways: Array.from({ length: n }, (_, i) => way(i)) });
 const html = (lost: Lost | null) => renderToStaticMarkup(<LostWall lost={lost!} onClose={() => {}} onClimb={() => {}} />);
-const text = (lost: Lost | null) => html(lost).replace(/<br\/>/g, ' ').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+const text = (lost: Lost | null) => html(lost).replace(/<br\/>/g, ' ').replace(/<\/?span[^>]*>/g, '').replace(/<[^>]+>/g, '|');
 
 describe('lostOn: what is true about a wall I lost', () => {
   it('the score is its holder against me, whoever stands between us', () => {
