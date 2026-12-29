@@ -36,6 +36,8 @@ type Props = { payload: GymPayload; layers: readonly LayerStateDTO[]; overlay: M
 const HALF = 128;
 const SCORE_H = 62;
 const TOP = 74;
+/** The times below run this much faster: the slam lands about half a second after the send, as in the film the owner approved (2026-12-29). */
+const SPEED = 2;
 /** Half the widest "V10 flash +180" can be. */
 const POP = 100;
 
@@ -155,7 +157,7 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
       // React draws the wall in its new colour first; then this drawing of it can go.
       requestAnimationFrame(() => requestAnimationFrame(() => sweep?.clear()));
     };
-    const tl = gsap.timeline({ onComplete: () => { finish(); onDone(m.id); } });
+    const tl = gsap.timeline({ onComplete: () => { finish(); onDone(m.id); } }).timeScale(SPEED);
 
     const start = mine(m.before, eyes);
     const end = mine(m.after, eyes);
