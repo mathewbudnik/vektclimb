@@ -134,7 +134,7 @@ export function LostWall({ lost: { wall, holder, mine, sends, ways }, onClose, o
             {ways.slice(0, SHOWN).map((w) => {
               const look = holdLook(w.hex);
               return (
-                <button key={w.id} type="button" data-lost-climb={w.id} onClick={() => onClimb(w.id)} aria-label={`${w.grade}, ${look.family}, adds ${w.adds}`} className="vekt-glass-row flex cursor-pointer flex-col items-center gap-1.5 rounded-[11px]" {...rowLight}>
+                <button key={w.id} type="button" data-lost-climb={w.id} onClick={() => onClimb(w.id)} aria-label={`${w.grade}, ${look.family}, adds ${w.adds}`} className="vekt-glass-row flex cursor-pointer flex-col items-center gap-1.5 after:!inset-x-0 after:!top-0 after:!bottom-auto after:!h-8 after:!rounded-[11px] focus-visible:after:shadow-[0_0_0_3px_#1F1F23,0_0_0_5px_var(--fg)]" {...rowLight}>
                   <span className="grid place-items-center text-[15px] font-semibold tabular-nums" style={{ width: markWidth(MARK), height: MARK, borderRadius: MARK * 0.34, background: look.background, color: look.color, boxShadow: `inset 0 0 0 1px ${look.edge}` }}>{w.grade}</span>
                   <span className="text-[13px] leading-4 font-normal text-fg-muted tabular-nums">+{w.adds}</span>
                 </button>
