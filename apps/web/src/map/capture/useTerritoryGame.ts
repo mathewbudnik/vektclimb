@@ -8,7 +8,7 @@ import type { MapLogClimb } from '../hold/useMapLog';
 import type { Eyes } from '../territoryView';
 import { nextFight, wallLook, type WallLook } from '../wallLook';
 import { wake } from './dialPreview';
-import { pointsOf, withPending, withSend, type Me, type Pending } from './predict';
+import { pointsOf, waysToTake, withPending, withSend, type Me, type Pending, type Way } from './predict';
 import type { SendMoment } from './TerritoryLayer';
 
 type Args = {
@@ -32,6 +32,8 @@ export type TerritoryGame = {
   sent: (climb: MapLogClimb, onTry: number | null, counts: boolean) => void;
   /** What a send would do to its wall: the points it adds and the wall after it. */
   outcome: (climb: MapLogClimb, onTry: number | null, counts: boolean) => Outcome | null;
+  /** The climbs that would each take a wall somebody else holds, easiest first (predict.ts waysToTake). `sent`: the climbs I have sent. */
+  ways: (wallId: string, sent: ReadonlySet<string>) => Way[];
   undone: () => void;
   /** The server answered for a wall, and the layers have been read again. */
   settled: (wallId: string, status: string) => void;
@@ -64,6 +66,7 @@ export function useTerritoryGame({ on, payload, layers: live, eyes, me }: Args):
     );
   }, [payload, layers, moment, eyes.me?.id, eyes.me?.ink, eyes.hiddenIds]);
 
+  const level = me ? (me.level ?? bandLevel(me.tier, { ...DEFAULT_CONFIG, tierBands: payload?.gym.config.tierBands ?? DEFAULT_CONFIG.tierBands })) : 0;
   const outcome = useCallback(
     (climb: MapLogClimb, onTry: number | null, counts: boolean): Outcome | null => {
       const wall = payload?.walls.find((w) => w.id === climb.wallId);
@@ -73,13 +76,21 @@ export function useTerritoryGame({ on, payload, layers: live, eyes, me }: Args):
       const grades = payload.climbs.flatMap((x) => (x.wallId === wall.id && x.gradeNumeric !== null ? [x.gradeNumeric] : []));
       const bands = payload.gym.config.tierBands;
       const worth = !counts || wall.setStatus !== 'turf' || c.gradeNumeric === null ? 0
-        : handicap ? handicapPoints(c.gradeNumeric, me.level ?? bandLevel(me.tier, { ...DEFAULT_CONFIG, tierBands: bands }), onTry, handicap)
+        : handicap ? handicapPoints(c.gradeNumeric, level, onTry, handicap)
         : predictPoints([{ climb: c, isFlash: onTry === 1 }], me.tier, bands, grades);
       const after = worth > 0 ? withSend(before, wall.id, me, worth, handicap) : before;
       // What it adds: less than it is worth when it only replaces one of my best, and nothing when it betters none.
       return { before, after, worth, points: pointsOf(after, me.userId) - pointsOf(before, me.userId) };
     },
     [on, payload, me?.userId, me?.ink, me?.tier, me?.level],
+  );
+  const ways = useCallback(
+    (wallId: string, sentIds: ReadonlySet<string>): Way[] => {
+      const wall = payload?.walls.find((w) => w.id === wallId);
+      if (!on || !payload || !me || !handicap || wall?.setStatus !== 'turf') return [];
+      return waysToTake(layers.find((l) => l.unit === wallId), me, level, payload.climbs.filter((c) => c.wallId === wallId), sentIds, handicap);
+    },
+    [on, payload, layers, me?.userId, me?.ink, level],
   );
   const sent = useCallback(
     (climb: MapLogClimb, onTry: number | null, counts: boolean) => {
@@ -110,7 +121,7 @@ export function useTerritoryGame({ on, payload, layers: live, eyes, me }: Args):
   }, []);
   const done = useCallback((id: number) => setMoment((m) => (m?.id === id ? null : m)), []);
   const next = useMemo(() => nextFight(layers, eyes), [layers, eyes.me?.id]);
-  return on ? { looks, layers, next, moment, outcome, sent, undone, settled, done } : null;
+  return on ? { looks, layers, next, moment, outcome, ways, sent, undone, settled, done } : null;
 }
 
 export const meOf = (d: { id: string; displayName: string; ink: Me['ink']; tier: { tier: TierName; level?: number } }): Me & { tier: TierName; level?: number } => ({ userId: d.id, displayName: d.displayName, ink: d.ink ?? defaultInk(d.id), tier: d.tier.tier, level: d.tier.level });

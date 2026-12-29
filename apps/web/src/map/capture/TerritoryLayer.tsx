@@ -63,7 +63,7 @@ const LIST_HALF = 124;
 const listH = (n: number) => 54 + Math.min(n, ROWS) * 26;
 
 /** The score over a wall: one line, or everybody with points on it once it is tapped. */
-function Score({ name, ends, all, open, toTake = null }: { name: string; ends: Scorer[]; all: Scorer[]; open: boolean; toTake?: number | null }) {
+function Score({ name, took, ends, all, open, toTake = null }: { name: string; /** I have just taken it, and am still here. */ took: boolean; ends: Scorer[]; all: Scorer[]; open: boolean; toTake?: number | null }) {
   if (open) {
     return (
       <div data-wall-points className="vekt-glass-menu flex w-[248px] flex-col rounded-[18px] px-4 pt-3 pb-3.5">
@@ -89,7 +89,7 @@ function Score({ name, ends, all, open, toTake = null }: { name: string; ends: S
   );
   return (
     <div data-fight className="vekt-glass-menu flex flex-col items-center gap-1 rounded-[18px] px-4 py-2 whitespace-nowrap">
-      <span className="text-[15px] leading-tight font-bold text-fg">{name}</span>
+      <span data-took={took ? '' : undefined} className={`${took ? 'text-[17px]' : 'text-[15px]'} leading-tight font-bold text-fg`}>{took ? `You took ${name}` : name}</span>
       <span className="flex items-center gap-2 text-[14px] leading-tight">
         {side(l!, false)}
         {r && (
@@ -153,6 +153,8 @@ export function scoreBox(o: MapOverlay, layers: readonly LayerStateDTO[], eyes: 
 export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, onDone, dialing = false, toTake = null }: Props) {
   // The wall whose list is open; looking at another wall, a send, or a tap anywhere else closes it.
   const [opened, setOpened] = useState<string | null>(null);
+  // The wall I took last: its score says so until I look elsewhere or log another send (owner 2026-12-29; KYRO's "Captured" line over the area).
+  const [won, setWon] = useState<string | null>(null);
   const wall = o.painted.find((p) => p.wall.id === (moment?.wallId ?? at))?.wall;
   const layer = moment ? moment.before : layers.find((l) => l.unit === wall?.id);
   const ends = scoreOn(layer, eyes, dialing || moment?.points != null);
@@ -162,7 +164,8 @@ export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, 
   const shown = ends.length > 0 && wall !== undefined && (moment !== null || (!o.focusing && !place!.off));
   const tap = useTap(shown && !moment, () => setOpened(open ? null : wall!.id));
   useEffect(() => { if (opened && opened !== wall?.id) setOpened(null); }, [opened, wall?.id]);
-  useEffect(() => { if (moment) setOpened(null); }, [moment]);
+  useEffect(() => { if (moment) { setOpened(null); setWon(null); } }, [moment]);
+  useEffect(() => { if (won && won !== wall?.id) setWon(null); }, [won, wall?.id]);
   useEffect(armSounds, []);
   useEffect(() => {
     if (!open) return;
@@ -180,16 +183,18 @@ export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, 
         {shown && (
           <div ref={tap} data-moment-score="" role="button" tabIndex={moment ? -1 : 0} aria-expanded={open} aria-label={`${wall.name} points`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpened(open ? null : wall.id); } }} className={`absolute bottom-0 left-0 -translate-x-1/2 ${moment ? '' : 'pointer-events-auto cursor-pointer'}`}>
             <div key={`${wall.id}:${open ? 'all' : 'one'}`} className={open ? 'origin-bottom transition-[opacity,scale] duration-200 ease-out motion-reduce:transition-none starting:scale-95 starting:opacity-0' : ''}>
-              <Score name={wall.name} ends={r ? [l!, r] : [l!]} all={all} open={open} toTake={toTake} />
+              <Score name={wall.name} took={!moment && won === wall.id && layer?.holder?.userId === eyes.me?.id} ends={r ? [l!, r] : [l!]} all={all} open={open} toTake={toTake} />
             </div>
           </div>
         )}
       </div>
-      {moment && <Moment key={moment.id} m={moment} wall={wall} payload={payload} o={o} eyes={eyes} x={x} y={y} anchor={anchor} onDone={onDone} />}
+      {moment && <Moment key={moment.id} m={moment} wall={wall} payload={payload} o={o} eyes={eyes} x={x} y={y} anchor={anchor} onDone={(id) => { if (takes(moment, eyes)) setWon(moment.wallId); onDone(id); }} />}
     </>
   );
 }
 
+/** A send that takes the wall: it counts, and it was not mine before. */
+const takes = (m: SendMoment, eyes: Eyes) => m.points !== null && m.before?.holder?.userId !== eyes.me?.id && m.after?.holder?.userId === eyes.me?.id;
 const myPoints = (l: LayerStateDTO | undefined, me: string) => Math.round(l?.standings.find((s) => s.userId === me)?.live ?? 0);
 /** My stretch of a wall as it is drawn, or null when none of it is mine. */
 function mine(layer: LayerStateDTO | undefined, eyes: Eyes): Stretch | null {
@@ -205,8 +210,7 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
   const me = eyes.me!;
   const ink = myInk(eyes);
   const { walls } = payload;
-  const wasMine = m.before?.holder?.userId === me.id;
-  const taken = m.points !== null && !wasMine && m.after?.holder?.userId === me.id;
+  const taken = takes(m, eyes);
   const from = taken && m.before?.holder ? m.before.holder : null;
   const spot = (climbsByWall(payload.climbs).get(wall.id) ?? []).findIndex((c) => c.id === m.climbId);
   const pin = wall.iso.pins[spot];

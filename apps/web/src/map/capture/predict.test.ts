@@ -3,7 +3,7 @@ import type { LayerStateDTO } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import type { Eyes } from '../territoryView';
 import { fightOn, nextFight, pointsOn, scoreOn, wallLook } from '../wallLook';
-import { withPending, withSend, type Me } from './predict';
+import { waysToTake, withPending, withSend, type Me } from './predict';
 
 const me: Me = { userId: 'me', displayName: 'Me', ink: 'pink' };
 const p = (id: string, live: number, ink: 'blue' | 'green' | 'pink' = 'blue') => ({ userId: id, displayName: id, ink, live });
@@ -41,6 +41,26 @@ describe('withSend under the handicap: my best three count', () => {
   });
   it('the first send on a wall counts in full', () => {
     expect(live(withSend(wall([p('ana', 340)]), 'w', me, 109, HANDICAP))).toBe(109);
+  });
+});
+
+describe('waysToTake: the climbs that would each take the wall', () => {
+  const mine = (...best: number[]) => ({ ...p('me', best.reduce((a, b) => a + b, 0), 'pink'), best });
+  const climbs = [7, 6, 3, 2, 6, 4].map((g, i) => ({ id: `${i}:V${g}`, gradeNumeric: g }));
+  const ways = (l: LayerStateDTO | undefined, sent: string[] = []) => waysToTake(l, me, 4, [...climbs, { id: 'x', gradeNumeric: null }], new Set(sent), HANDICAP);
+  it('easiest first, with what each adds over the send it replaces', () => {
+    expect(ways(wall([p('ana', 400), mine(140, 140, 100)]))).toEqual([
+      { climbId: '1:V6', points: 130, adds: 30 }, { climbId: '4:V6', points: 130, adds: 30 }, { climbId: '0:V7', points: 130, adds: 30 },
+    ]);
+  });
+  it('a tie is not enough, and a climb already sent is left out', () => {
+    expect(ways(wall([p('ana', 410), mine(140, 140, 100)]))).toEqual([]);
+    expect(ways(wall([p('ana', 400), mine(140, 140, 100)]), ['1:V6', '0:V7']).map((w) => w.climbId)).toEqual(['4:V6']);
+  });
+  it('none when one send is not enough, on my own wall, or on one nobody holds', () => {
+    expect(ways(wall([p('ana', 340)]))).toEqual([]);
+    expect(ways(wall([mine(100), p('ana', 90)]))).toEqual([]);
+    expect(ways(wall([]))).toEqual([]);
   });
 });
 

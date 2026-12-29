@@ -1,6 +1,6 @@
 // What a send does to its wall, worked out on the phone so the map can answer at the press. The server still decides: when it has
 // answered, its own layers are shown and the guess is dropped.
-import { bestTotal, type Handicap } from '@vekt/engine';
+import { bestTotal, handicapPoints, type Handicap } from '@vekt/engine';
 import type { InkId, LayerStateDTO } from '@vekt/shared';
 
 /** The engine's own limit (packages/engine/src/config.ts contestedWithinPoints). */
@@ -27,6 +27,26 @@ export function withSend(layer: LayerStateDTO | undefined, wallId: string, me: M
   const contested = top.userId !== me.userId && (base.contested || top.live - mine.live <= CLOSE);
   const sum = standings.reduce((s, x) => s + x.live, 0);
   return { ...base, standings, holder: { userId: top.userId, displayName: top.displayName, ink: top.ink, character: "character" in top ? top.character : undefined }, heldPct: top.live / sum, contested };
+}
+
+/** A climb whose send would take a wall. `points`: what the send is worth. `adds`: what it adds to my score, less when it replaces one of my best. */
+export type Way = { climbId: string; points: number; adds: number };
+
+/**
+ * The climbs that would take a wall somebody else holds, each with one send, easiest first. Counted without a bonus for the try, so it
+ * is true however many tries the send takes. Empty when no single send does it.
+ */
+export function waysToTake(layer: LayerStateDTO | undefined, me: Me, level: number, climbs: readonly { id: string; gradeNumeric: number | null }[], sent: ReadonlySet<string>, handicap: Handicap): Way[] {
+  if (!layer?.holder || layer.holder.userId === me.userId) return [];
+  return climbs
+    .flatMap((c) => {
+      if (c.gradeNumeric === null || sent.has(c.id)) return [];
+      const points = handicapPoints(c.gradeNumeric, level, null, handicap);
+      const after = withSend(layer, layer.unit, me, points, handicap);
+      return after.holder?.userId === me.userId ? [{ climbId: c.id, points, adds: pointsOf(after, me.userId) - pointsOf(layer, me.userId), grade: c.gradeNumeric }] : [];
+    })
+    .sort((a, b) => a.grade - b.grade)
+    .map(({ grade: _, ...way }) => way);
 }
 
 /** The layers to draw: the server's, plus my sends it has not counted yet. */
