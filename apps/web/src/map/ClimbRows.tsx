@@ -61,11 +61,11 @@ type Props = {
   tries?: ClimbTries;
 };
 
-/** Tries on a climb not sent yet: a notch each along the bottom of its mark, in the grade's own colour, three at most, as the points for a send stop dropping there (owner 2026-12-29: "small notches, as long as it doesn't look cluttered"). */
+/** Tries on a climb not sent yet: a notch each along the bottom of its mark, in the grade's own colour, three at most, as the points for a send stop dropping there (owner 2026-12-29: "small notches, as long as it doesn't look cluttered"). One size in whole pixels on every mark, big or small: scaled with the mark they came out uneven. */
 function Tries({ n, d }: { n: number; d: number }) {
   return (
-    <span data-tries={n} className="absolute inset-x-0 flex justify-center gap-[2px]" style={{ bottom: d * 0.11 }}>
-      {Array.from({ length: Math.min(n, 3) }, (_, i) => <i key={i} className="origin-left rounded-full bg-current transition-[scale] duration-[120ms] ease-out motion-reduce:transition-none starting:scale-x-0" style={{ width: d * 0.24, height: Math.max(1.5, d * 0.085) }} />)}
+    <span data-tries={n} className="absolute inset-x-0 flex justify-center gap-[2px]" style={{ bottom: Math.round(d * 0.12) }}>
+      {Array.from({ length: Math.min(n, 3) }, (_, i) => <i key={i} className="h-[2px] w-[4px] origin-left rounded-full bg-current transition-[scale] duration-[120ms] ease-out motion-reduce:transition-none starting:scale-x-0" />)}
     </span>
   );
 }
