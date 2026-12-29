@@ -113,7 +113,8 @@ Proposed next, not built and not yet agreed:
 | Undo | wall jumps back | the color runs back the way it came | Kokonut UI's Hold Button |
 | Wall lost while watching | wall jumps, old wipe over it | their color runs across, quietly | our own capture run |
 | Opening the map next day | already in its new colors | changed walls run from yesterday's color to today's | our own capture run |
-| The capture | marks hop and grow 45% | a smaller lift, the same beat | "a climbing wall is heavy and rigid" (Don't Juice It or Lose It) |
+
+The wall capture stays as it is (owner, 2026-12-29, asked whether to calm it: "Keep it as is").
 
 Script: `.audit-logs/sim/sim2.ts` (not in the repo).
 
