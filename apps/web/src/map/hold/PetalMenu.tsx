@@ -28,8 +28,8 @@ export type PetalMenuState = {
    * petal under the finger and the ring round the grade take this colour; unset, the flick-log prototype's grey glass.
    */
   accent?: string | null;
-  /** At a gym playing Territory: what each petal does to the wall. `line` stands under its name, `end` once a finger is on it. */
-  does?: { line: string | null; end: string | null }[];
+  /** At a gym playing Territory: what each petal adds to my score on the wall, under its name. */
+  does?: (string | null)[];
   /** Leaves the map sharp behind the petals, so the wall can be seen to change. */
   clear?: boolean;
   /** How wide the climb's mark is on the map, px. */
@@ -125,14 +125,14 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                     <b data-petal-label={dark && menu.clear ? undefined : ''} className="text-[15px] leading-[1.2] font-semibold">
                       {NAMES[petal.action]}
                     </b>
-                    {menu.does?.[i]?.line && (
+                    {menu.does?.[i] && (
                       <span data-petal-does={dark && menu.clear ? undefined : ''} className={`text-[13px] leading-[16px] font-medium tabular-nums ${dark ? '' : 'text-fg-muted'}`}>
-                        {menu.does[i]!.line}
+                        {menu.does[i]}
                       </span>
                     )}
-                    {picked && (menu.does ? menu.does[i]!.end !== null : true) && (
+                    {picked && !menu.does && (
                       <small className="text-[10.5px] leading-[14px] text-fg-muted" style={accent ? { color: 'rgb(16 17 19 / 0.7)' } : undefined}>
-                        {menu.does?.[i]?.end ?? 'Release to log'}
+                        Release to log
                       </small>
                     )}
                   </motion.div>

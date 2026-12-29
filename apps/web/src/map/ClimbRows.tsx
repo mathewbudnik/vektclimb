@@ -57,7 +57,7 @@ type Props = {
   friends?: Readonly<Record<string, number>>;
   /** The tapped zone's wall lifts (GymMap LIFT_PX): its marks ride up with it, on the same spring. */
   lift?: { wallId: string; px: number } | null;
-  /** PROTOTYPE (?dial=b): a mark gives under the finger, and shows the tries on a climb not sent yet, as notches. */
+  /** At a gym playing Territory: a mark gives under the finger, and shows the tries on a climb not sent yet, as notches. */
   tries?: ClimbTries;
 };
 

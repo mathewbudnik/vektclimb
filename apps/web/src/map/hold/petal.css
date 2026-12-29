@@ -26,7 +26,7 @@
   box-shadow: var(--petal-shadow), inset 0 1px 0 var(--glass-line), inset 0 -1px 0 var(--glass-low);
 }
 
-/* A climb's mark gives under the finger while the dial is on its way (?dial=b). */
+/* A climb's mark gives under the finger while the dial is on its way. */
 [data-press] {
   transition: scale 120ms var(--ease-out);
 }

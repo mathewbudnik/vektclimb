@@ -1,4 +1,4 @@
-// PROTOTYPE (?dial=b): while a finger rests on the dial, my colour runs over as much of the wall as that choice would win. A send that
+// While a finger rests on the dial, my colour runs over as much of the wall as that choice would win. A send that
 // does not take the wall goes on from there; one that does draws it back for a tenth of a second, the wind-up, and runs (TerritoryLayer.tsx).
 import type { GymPayload, LayerStateDTO } from '@vekt/shared';
 import gsap from 'gsap';

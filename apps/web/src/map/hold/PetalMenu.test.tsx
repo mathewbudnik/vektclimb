@@ -43,6 +43,12 @@ describe('PetalMenu', () => {
     expect(render(menu(), null)).not.toContain('Release to log');
   });
 
+  it('at a gym playing Territory each choice says what it adds, and the release line goes', () => {
+    const html = render(menu({ clear: true, accent: '#FF4FA3', does: ['+130', '+100', null] }), 1);
+    expect([...html.matchAll(/data-petal-does[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['+130', '+100']);
+    expect(html).not.toContain('Release to log');
+  });
+
   it('marks a disabled petal', () => {
     const tags = petalTags(render(menu({ enabled: [false, true, true] })));
     expect(tags.find((t) => t.includes('data-petal="flash"'))).toContain('data-petal-disabled');
