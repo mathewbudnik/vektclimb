@@ -1,6 +1,6 @@
 import type { Ascent, Climb, GymConfig, LayerKey, LayerState, Standing, Tier, Wall } from './types';
-import { tierForGrade } from './tiers';
-import { sendPoints, standInTier } from './points';
+import { bandLevel, tierForGrade } from './tiers';
+import { bestTotal, handicapPoints, sendPoints, standInTier } from './points';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
@@ -67,8 +67,9 @@ export function scoreSends(args: {
   const warmups = new Map<string, number>();
   const sends: ScoredSend[] = [];
 
-  /** A counted send's points, after the warm-up cap. */
+  /** A counted send's points, after the warm-up cap. With the handicap there is none: scoreLayers counts only the best few. */
   const score = (a: Ascent, c: Climb, isFlash: boolean): number => {
+    if (cfg.handicap) return handicapPoints(c.grade, a.levelAtSend ?? bandLevel(a.tierAtSend, cfg), isFlash, cfg.handicap);
     const { points, kind } = sendPoints(tierForGrade(c.grade, cfg), a.tierAtSend, isFlash, cfg, standInFor(c.wallId, c.setId, a.tierAtSend));
     if (kind !== 'warmup') return points;
     const wk = `${a.userId}|${c.wallId}|${c.setId}`;
@@ -111,6 +112,8 @@ export function latestTierOn(sends: ScoredSend[], userId: string, wallId: string
 
 interface Acc {
   raw: number;
+  /** The sends' points that `raw` is made of. */
+  best: number[];
   last: number;
   reachedAt: number;
   lastRepeatRefresh: number;
@@ -136,11 +139,13 @@ export function scoreLayers(args: {
     const acc = l?.users.get(userId);
     if (s.kind === 'first') {
       if (!l) layers.set(key, (l = { unit: s.wallId, users: new Map() }));
-      if (!acc) l.users.set(userId, { raw: s.points, last: s.at, reachedAt: s.at, lastRepeatRefresh: -Infinity });
+      if (!acc) l.users.set(userId, { raw: s.points, best: [s.points], last: s.at, reachedAt: s.at, lastRepeatRefresh: -Infinity });
       else {
-        acc.raw += s.points;
+        const { total, best } = bestTotal([...acc.best, s.points], cfg);
         if (s.at > acc.last) acc.last = s.at;
-        if (s.points > 0) acc.reachedAt = s.at;
+        if (total > acc.raw) acc.reachedAt = s.at;
+        acc.raw = total;
+        acc.best = best;
       }
     } else if (acc && s.at - acc.lastRepeatRefresh >= cfg.crew.repeatRefreshDays * DAY_MS) {
       // A repeat is 0 points and only refreshes fade, at most once per refresh window.
@@ -153,7 +158,7 @@ export function scoreLayers(args: {
   for (const [key, l] of layers) {
     const standings: Standing[] = [...l.users].map(([userId, acc]) => {
       const multiplier = fadeMultiplier(acc.last, now, cfg);
-      return { userId, raw: acc.raw, live: acc.raw * multiplier, multiplier, lastActivityAt: acc.last, reachedAt: acc.reachedAt };
+      return { userId, raw: acc.raw, live: acc.raw * multiplier, ...(cfg.handicap && { best: acc.best }), multiplier, lastActivityAt: acc.last, reachedAt: acc.reachedAt };
     });
     standings.sort(
       (x, y) =>

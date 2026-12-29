@@ -6,7 +6,7 @@ import { requirePlayer } from '../auth';
 import { blockedWith } from '../blocks';
 import { crewOf } from '../feed/audience';
 import { inChunks, marks } from '../names';
-import { weekOf } from '@vekt/engine';
+import { weekOf, type Handicap } from '@vekt/engine';
 import { gameOn } from '../game';
 import type { Env } from '../index';
 import { topCrews } from './crew';
@@ -92,8 +92,8 @@ const CLIMBS_SQL = `
 
 /** The slice of the gym config the client uses. Anti-abuse thresholds stay server-side. */
 function publicConfig(configJson: string): GymPayload['gym']['config'] {
-  const cfg = JSON.parse(configJson) as { tierBands: GymPayload['gym']['config']['tierBands']; points: { atTier: number } };
-  return { tierBands: cfg.tierBands, atTierPoints: cfg.points.atTier };
+  const cfg = JSON.parse(configJson) as { tierBands: GymPayload['gym']['config']['tierBands']; points: { atTier: number }; handicap?: Handicap | null };
+  return { tierBands: cfg.tierBands, atTierPoints: cfg.points.atTier, ...(cfg.handicap && { handicap: cfg.handicap }) };
 }
 
 function parseZone(w: WallRow, slug: string): Pt[] | null {

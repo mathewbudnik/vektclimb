@@ -4,6 +4,9 @@
 import {
   DEFAULT_CONFIG,
   isGeoVerified,
+  bandLevel,
+  climberLevel,
+  handicapPoints,
   sendPoints,
   standInTier,
   tierForGrade,
@@ -62,6 +65,7 @@ type StoredRow = {
   is_flash: number;
   is_repeat: number;
   tier_at_send: Tier;
+  level_at_send: number | null;
   counts_for_territory: number;
   reason: LogReason | null;
   grade_numeric: number | null;
@@ -100,7 +104,7 @@ async function gradesOfSets(db: D1Database, setIds: string[]): Promise<Map<strin
  * territory itself come later, in scoreLayers), 0 for repeats and for sends that don't count.
  */
 function resultOf(
-  row: Pick<StoredRow, 'id' | 'client_id' | 'is_flash' | 'is_repeat' | 'tier_at_send' | 'counts_for_territory' | 'reason' | 'grade_numeric' | 'tries_before' | 'xp'>,
+  row: Pick<StoredRow, 'id' | 'client_id' | 'is_flash' | 'is_repeat' | 'tier_at_send' | 'level_at_send' | 'counts_for_territory' | 'reason' | 'grade_numeric' | 'tries_before' | 'xp'>,
   cfg: GymConfig,
   /** The graded climbs on the send's wall-set: they decide its stand-in tier (as GymRoom's scoring does). */
   setGrades: number[],
@@ -111,7 +115,11 @@ function resultOf(
   let kind: LogAccepted['kind'];
   if (row.grade_numeric === null) kind = 'ungraded';
   else if (row.is_repeat === 1) kind = 'repeat';
-  else {
+  else if (cfg.handicap) {
+    const level = row.level_at_send ?? bandLevel(row.tier_at_send, cfg);
+    kind = row.grade_numeric > level ? 'stretch' : row.is_flash === 1 ? 'flash' : row.grade_numeric < level ? 'warmup' : 'at';
+    if (counts) points = handicapPoints(row.grade_numeric, level, row.is_flash === 1, cfg.handicap);
+  } else {
     const p = sendPoints(tierForGrade(row.grade_numeric, cfg), row.tier_at_send, row.is_flash === 1, cfg, standInTier(setGrades, row.tier_at_send, cfg));
     kind = p.kind;
     if (counts) points = p.points; // `held` still counts (later): nominal points
@@ -219,7 +227,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   // clientId is refused without saying anything about that row.
   const { results: stored } = await db
     .prepare(
-      `SELECT a.id, a.set_id, a.client_id, a.user_id, a.is_flash, a.is_repeat, a.tier_at_send, a.counts_for_territory,
+      `SELECT a.id, a.set_id, a.client_id, a.user_id, a.is_flash, a.is_repeat, a.tier_at_send, a.level_at_send, a.counts_for_territory,
               a.reason, a.tries_before, c.grade_numeric, a.gym_id, a.climb_id, a.logged_at, a.effective_at, a.hold_until, ${NOT_VOID} AS live,
               COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind IN ('send', 'capture', 'capture_wall') AND x.ref_id = a.id), 0) AS xp
        FROM ascents a JOIN climbs c ON c.id = a.climb_id WHERE a.client_id IN (${placeholders(sends.length)})`,
@@ -301,6 +309,8 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     for (const r of triedRows) triesOn.set(r.climb_id, r.n);
   }
   const window = await placementSends(db, userId, gym.id, now, cfg);
+  // The climber's V grade for the whole batch, as their tier is: from the sends before it.
+  const level = climberLevel(window, before.tier, now, cfg);
 
   // 3. Hourly cap on new sends (replays above don't count against it).
   const { n: lastHour } = (await db
@@ -315,9 +325,9 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   // may have saved this climb's counting first send since the read above, and then this one is a repeat (no flash, no tries).
   const insertAscent = db.prepare(
     `INSERT INTO ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat,
-       tier_at_send, logged_at, effective_at, geo_status, geo_json, hold_until, counts_for_territory, reason, tries_before)
+       tier_at_send, logged_at, effective_at, geo_status, geo_json, hold_until, counts_for_territory, reason, tries_before, level_at_send)
      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'vekt', CASE WHEN r = 1 THEN 0 ELSE ?8 END, r,
-       ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, CASE WHEN r = 1 THEN NULL ELSE ?18 END
+       ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, CASE WHEN r = 1 THEN NULL ELSE ?18 END, ?19
      FROM (SELECT CASE WHEN ?9 = 1 OR EXISTS (
        SELECT 1 FROM ascents p WHERE p.user_id = ?3 AND p.climb_id = ?4 AND p.is_repeat = 0 AND p.counts_for_territory = 1) THEN 1 ELSE 0 END AS r)`,
   );
@@ -416,7 +426,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     statements.push(
       insertAscent.bind(
         id, s.clientId, userId, climb.id, climb.set_id, climb.wall_id, gym.id, isFlash ? 1 : 0, isRepeat ? 1 : 0,
-        before.tier, now, effectiveAt, geoStatus, geo ? JSON.stringify(geo) : null, holdUntil, counts ? 1 : 0, reason, tries,
+        before.tier, now, effectiveAt, geoStatus, geo ? JSON.stringify(geo) : null, holdUntil, counts ? 1 : 0, reason, tries, level,
       ),
     );
     if (!isRepeat) sentBefore.add(climb.id);
@@ -440,6 +450,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
       wallId: climb.wall_id,
       setId: climb.set_id,
       tierAtSend: before.tier,
+      levelAtSend: level,
       isFlash,
       isRepeat,
       effectiveAt,
@@ -454,6 +465,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
           is_flash: isFlash ? 1 : 0,
           is_repeat: isRepeat ? 1 : 0,
           tier_at_send: before.tier,
+          level_at_send: level,
           counts_for_territory: counts ? 1 : 0,
           reason,
           grade_numeric: climb.grade_numeric,

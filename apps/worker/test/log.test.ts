@@ -1,7 +1,7 @@
 // POST /api/log: the append-only ascent ledger (spec §4.3, §5.0–5.2, §5.10, §7.2).
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CONFIG } from '@vekt/engine';
+import { DEFAULT_CONFIG, HANDICAP } from '@vekt/engine';
 import { LogResponseSchema, ProgressSchema, type LogResponse, type LogSend } from '@vekt/shared';
 import { app, type Env } from '../src/index';
 import { SEND_XP_SQL, isOpenAt, type OpenHours } from '../src/routes/log';
@@ -320,6 +320,31 @@ describe('POST /api/log: scoring a send', () => {
     const { cookie } = await player();
     expect((await log(cookie, ['v3a', 'v3b', 'v3c', 'v3d'].map((c) => send(c)))).tier).toEqual({ tier: 'CORE', provisional: false });
     expect((await log(cookie, [send('cave1')])).accepted[0]).toMatchObject({ points: 100, kind: 'at' });
+  });
+});
+
+describe('POST /api/log: a gym that scores by the handicap', () => {
+  beforeEach(() => db.exec(`update gyms set config_json = '${JSON.stringify({ ...DEFAULT_CONFIG, handicap: HANDICAP })}' where id = 'sst'`));
+
+  it('scores each send against the climber’s own V grade, saves that grade, and says it on /api/me', async () => {
+    const { cookie } = await player();
+    // Four V3s, first ever: no grade known yet, so each counts as one grade above them.
+    const first = await log(cookie, ['v3a', 'v3b', 'v3c', 'v3d'].map((id) => send(id)));
+    expect(first.accepted.map((a) => [a.points, a.kind])).toEqual(Array(4).fill([116, 'stretch']));
+    expect(ascent(first.accepted[0]!.clientId).level_at_send).toBe(0);
+    const me = await app.fetch(new Request(`${ORIGIN}/api/me?gym=sst`, { headers: { cookie } }), env);
+    expect(((await me.json()) as { tier: { level: number } }).tier.level).toBe(3);
+    const next = await log(cookie, [send('v1', { isFlash: true }), send('v5')]);
+    expect(next.accepted.map((a) => [a.points, a.kind])).toEqual([[109, 'flash'], [122, 'stretch']]);
+    expect(applied.at(-1)).toEqual([expect.objectContaining({ levelAtSend: 3 }), expect.objectContaining({ levelAtSend: 3 })]);
+  });
+
+  it('a replayed send answers with the points it had then, whatever the climber’s grade is now', async () => {
+    const { cookie } = await player();
+    const s = send('v3a');
+    const was = (await log(cookie, [s])).accepted[0]!.points;
+    await log(cookie, ['v3b', 'v3c', 'v3d'].map((id) => send(id)));
+    expect((await log(cookie, [s])).accepted[0]!.points).toBe(was);
   });
 });
 

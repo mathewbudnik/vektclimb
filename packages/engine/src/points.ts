@@ -1,4 +1,4 @@
-import type { GymConfig, Tier } from './types';
+import type { GymConfig, Handicap, Tier } from './types';
 import { tierForGrade, tierIndex } from './tiers';
 
 /**
@@ -34,4 +34,19 @@ export function sendPoints(
   return isFlash
     ? { points: cfg.points.flash, kind: 'flash' }
     : { points: cfg.points.atTier, kind: 'at' };
+}
+
+/**
+ * A send's points under the handicap. A climb more than one grade above the climber counts as if they climbed one grade
+ * below it, so a climber whose grade is not known yet is not paid a fortune for their first sends.
+ */
+export function handicapPoints(climbGrade: number, level: number, isFlash: boolean, h: Handicap): number {
+  const l = Math.max(level, climbGrade - 1);
+  return Math.max(h.floor, h.base + h.perGrade * climbGrade - h.perLevel * l) + (isFlash ? h.flash : 0);
+}
+
+/** What a climber's sends on a wall add up to: the best few under the handicap, all of them without it. */
+export function bestTotal(points: number[], cfg: Pick<GymConfig, 'handicap'>): { total: number; best: number[] } {
+  const best = [...points].sort((a, b) => b - a).slice(0, cfg.handicap?.best);
+  return { total: best.reduce((a, b) => a + b, 0), best };
 }

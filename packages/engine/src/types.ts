@@ -10,9 +10,25 @@ export interface LeagueConfig {
   inactiveWeeks: number;
 }
 
+/** The territory game's scoring: a send is worth more the harder the climb is for this climber, as in golf (owner, 2026-12-29). */
+export interface Handicap {
+  base: number;
+  /** Added per V grade of the climb. */
+  perGrade: number;
+  /** Taken off per V grade of the climber. */
+  perLevel: number;
+  flash: number;
+  /** A send is never worth less than this, before the flash. */
+  floor: number;
+  /** How many of a climber's sends count on a wall: the best ones. */
+  best: number;
+}
+
 export interface GymConfig {
   tierBands: { tier: Tier; min: number; max: number | null }[];
   points: { atTier: number; flash: number; stretch: number; warmup: number; warmupCapPerWall: number };
+  /** Set: this gym scores by the handicap, and `points` is not used for sends. Absent: by tier, as before. */
+  handicap?: Handicap | null;
   shieldHours: number;
   fadePerDay: number;
   /** A wall is contested when a challenger is within this many live points and scored in the window, after the holder last did. */
@@ -77,6 +93,8 @@ export interface Ascent {
   wallId: string;
   setId: string;
   tierAtSend: Tier;
+  /** The climber's V grade when they sent it, for the handicap; null on sends saved before it was kept. */
+  levelAtSend?: number | null;
   isFlash: boolean;
   isRepeat: boolean;
   effectiveAt: number;
@@ -90,6 +108,8 @@ export interface Standing {
   userId: string;
   raw: number;
   live: number;
+  /** With the handicap: the points of the sends that count, most first. */
+  best?: number[];
   multiplier: number;
   lastActivityAt: number;
   /** effective time of the user's last point-earning send on this layer (first activity if none earned points) */

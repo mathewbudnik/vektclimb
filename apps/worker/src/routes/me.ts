@@ -15,7 +15,7 @@ import {
   type StyleName,
   pieceName,
 } from '@vekt/shared';
-import { rank, weekOf } from '@vekt/engine';
+import { climberLevel, rank, weekOf } from '@vekt/engine';
 import { Hono } from 'hono';
 import * as z from 'zod';
 import { DisplayName, deletedError, refuseIfSuspended, requirePlayer, requireUser } from '../auth';
@@ -23,6 +23,7 @@ import { gradeBadges } from '../grade';
 import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
+import { placementSends } from '../placement';
 import { BANK_STANDS_SQL } from '../sets/putBack';
 import { NOT_VOID } from '../voids';
 import { gymFromQuery, type GymRow } from './gymParam';
@@ -73,12 +74,15 @@ meRoutes.get('/', async (c) => {
   ]);
   const g = gym ? await gymLeague(db, gym.id) : null;
   const grade = g ? (await gradeBadges(db, gym!.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
+  // The V grade their sends are scored against, so the map can answer a send at the press.
+  const now = Date.now();
+  const level = g?.cfg.handicap ? climberLevel(await placementSends(db, u.id, gym!.id, now, g.cfg), tier?.tier ?? 'BASE', now, g.cfg) : null;
   const me: Me = {
     id: u.id,
     displayName: u.displayName,
     birthYear: u.birthYear,
     profileComplete: u.profileComplete,
-    tier: tier ? { tier: tier.tier, provisional: tier.provisional === 1 } : { tier: 'BASE', provisional: true },
+    tier: { ...(tier ? { tier: tier.tier, provisional: tier.provisional === 1 } : { tier: 'BASE' as const, provisional: true }), ...(level !== null && { level }) },
     kaya: kaya ? { linked: true, username: kaya.kaya_username } : { linked: false },
     crewId: crew?.crew_id ?? null,
     ink: InkIdSchema.safeParse(privacy?.ink).data ?? null,

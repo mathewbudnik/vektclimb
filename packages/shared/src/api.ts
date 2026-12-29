@@ -97,6 +97,7 @@ export const GymClimbSchema = z.object({
   scout: ClimbScoutSchema.optional(),
 });
 
+export const HandicapSchema = z.object({ base: z.number(), perGrade: z.number(), perLevel: z.number(), flash: z.number(), floor: z.number(), best: z.number().int() });
 export const TierBandSchema = z.object({ tier: TierSchema, min: z.number(), max: z.number().nullable() });
 
 /** A weekly bounty as a phone sees it. `rewardXp` is null while sealed and not yet claimed by the viewer. */
@@ -127,7 +128,7 @@ export const GymPayloadSchema = z.object({
     /** False when this gym runs with the territory game off (worker var GAME_OFF_GYMS). */
     game: z.boolean().default(true),
     /** Only what the client needs; the rest of the gym config stays server-side. Unknown keys are stripped. */
-    config: z.object({ tierBands: z.array(TierBandSchema), atTierPoints: z.number().default(100) }),
+    config: z.object({ tierBands: z.array(TierBandSchema), atTierPoints: z.number().default(100), /** Set: this gym scores by the handicap (the engine's `Handicap`). */ handicap: HandicapSchema.optional() }),
     /** Traced floor outlines (pad edges, building edges, stairs), plan coordinates. */
     floorLines: z.array(z.array(Pt)).default([]),
     /** Traced pad floors per region; a gym or region without one keeps the merged per-wall floor. */
@@ -154,7 +155,7 @@ export const LayerStateSchema = z.object({
   fading: z.boolean(),
   /** Top 5 by live points. */
   standings: z.array(
-    z.object({ userId: z.string(), displayName: z.string(), live: z.number(), ink: InkIdSchema.nullable().optional(), character: z.boolean().optional() }),
+    z.object({ userId: z.string(), displayName: z.string(), live: z.number(), /** With the handicap: the points of the sends that count, most first. */ best: z.array(z.number()).optional(), ink: InkIdSchema.nullable().optional(), character: z.boolean().optional() }),
   ),
 });
 
@@ -269,7 +270,8 @@ export const MeSchema = z.object({
   displayName: z.string(),
   birthYear: z.number().int().nullable(),
   profileComplete: z.boolean(),
-  tier: z.object({ tier: TierSchema, provisional: z.boolean() }),
+  /** `level`: the climber's V grade for the handicap; absent from an older server. */
+  tier: z.object({ tier: TierSchema, provisional: z.boolean(), level: z.number().optional() }),
   kaya: z.object({ linked: z.boolean(), username: z.string().optional() }),
   crewId: z.string().nullable(),
   /** The ink the climber picked for the map; null if not picked. */

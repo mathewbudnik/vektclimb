@@ -296,6 +296,7 @@ export const ascents = sqliteTable(
     isFlash: bool('is_flash').notNull().default(false),
     isRepeat: bool('is_repeat').notNull().default(false),
     tierAtSend: text('tier_at_send', { enum: ['BASE', 'CORE', 'PRIME', 'APEX'] }).notNull(),
+    levelAtSend: integer('level_at_send'), // 0086: the climber's V grade then; null on older sends
     loggedAt: integer('logged_at').notNull(),
     effectiveAt: integer('effective_at').notNull(),
     geoStatus: text('geo_status', { enum: ['verified', 'unverified', 'none'] }).notNull(),

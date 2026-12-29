@@ -1,4 +1,4 @@
-import type { GymConfig, LeagueConfig } from './types';
+import type { GymConfig, Handicap, LeagueConfig } from './types';
 
 export const DEFAULT_LEAGUE: LeagueConfig = {
   floors: ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Terranova', 'Alphane'],
@@ -10,6 +10,9 @@ export const DEFAULT_LEAGUE: LeagueConfig = {
 };
 
 export const leagueOf = (cfg: GymConfig): LeagueConfig => cfg.league ?? DEFAULT_LEAGUE;
+
+/** Off in DEFAULT_CONFIG: a gym plays by it once its config has `handicap`. */
+export const HANDICAP: Handicap = { base: 100, perGrade: 10, perLevel: 7, flash: 20, floor: 10, best: 3 };
 
 export const DEFAULT_CONFIG: GymConfig = {
   tierBands: [

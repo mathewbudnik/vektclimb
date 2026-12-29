@@ -1,3 +1,4 @@
+import { HANDICAP } from '@vekt/engine';
 import type { LayerStateDTO } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import type { Eyes } from '../territoryView';
@@ -24,6 +25,22 @@ describe('withSend', () => {
   it('coming within 100 points starts a fight; further off does not', () => {
     expect(withSend(wall([p('ana', 300)]), 'w', me, 200).contested).toBe(true);
     expect(withSend(wall([p('ana', 300)]), 'w', me, 100).contested).toBe(false);
+  });
+});
+
+describe('withSend under the handicap: my best three count', () => {
+  const mine = (...best: number[]) => ({ ...p('me', best.reduce((a, b) => a + b, 0), 'pink'), best });
+  const live = (l: LayerStateDTO) => l.standings.find((s) => s.userId === 'me')?.live;
+  it('a better send replaces my worst of the three', () => {
+    const l = withSend(wall([p('ana', 340), mine(119, 109, 90)]), 'w', me, 129, HANDICAP);
+    expect([live(l), l.standings.find((s) => s.userId === 'me')?.best]).toEqual([357, [129, 119, 109]]);
+    expect(l.holder?.userId).toBe('me');
+  });
+  it('a send that betters none of them changes nothing', () => {
+    expect(live(withSend(wall([p('ana', 340), mine(119, 109, 109)]), 'w', me, 95, HANDICAP))).toBe(337);
+  });
+  it('the first send on a wall counts in full', () => {
+    expect(live(withSend(wall([p('ana', 340)]), 'w', me, 109, HANDICAP))).toBe(109);
   });
 });
 

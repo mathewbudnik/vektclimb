@@ -1,0 +1,90 @@
+# The territory game loop
+
+Started 2026-12-29. A plan to settle piece by piece with the owner. "Proposed" means not decided.
+
+## The loop
+
+1. **Open the map.** See who holds what, and one thing worth doing today.
+2. **Pick a wall.** Know who holds it and what it takes.
+3. **Climb and log.** The send counts at once.
+4. **The wall answers.** It moves closer, turns into a fight, or is yours.
+5. **You leave.** Somebody else climbs. You hear about it only if it matters to you.
+6. **You come back.** See what changed, and the fight waiting for you. Back to 1.
+
+## Where each piece stands
+
+| Piece | State |
+|---|---|
+| 1. Open the map: colors, dividers, fights | Built on this branch |
+| 1. One thing worth doing today | Partly: your closest fight shows its score. Nothing if you have no fight |
+| 2. Tapped wall: closest rival, then everybody's points | Built |
+| 2. What it takes to win it ("two V4s") | Missing |
+| 3. Hold and flick to log | Built |
+| 3. A send logged from the climb's own page | Counts, but nothing plays |
+| 4. Capture moment | Animation built, sound in progress in its own session |
+| 4. A send that doesn't take the wall | Built: the front moves and the score counts |
+| 5. "Maya took Wave Wall 5" alert | Built on the server. Its effect on the new map is not checked |
+| 5. Warning that a wall is close to being lost | Missing |
+| 6. What changed since your last visit | An old version exists, not on the new map |
+| 7. A wall is re-set: how a hold ends | The rule exists. No moment on the new map |
+| 8. First day: new climber, nothing held | Missing |
+| 9. Climbers who will rarely hold a wall | Missing |
+| 10. Trust: false sends, hiding your name | Partly: presence check, and a 24-hour wait on big grade jumps |
+
+## Problem 1: leveling up can make you weaker
+
+Points depend on four level bands (V0-2, V3-4, V5-7, V8+). Moving into a new band turns most climbs you can do into warm-ups worth
+25, at most two per wall. Over Silver Street's 25 walls, the most a climber could score on a typical wall:
+
+| Grade | V1 | V2 | V3 | V4 | V5 | V6 | V7 | V8 | V9 | V10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Today | 220 | 340 | 150 | 370 | 250 | 390 | 610 | 250 | 290 | 390 |
+| Proposed | 216 | 328 | 337 | 346 | 365 | 374 | 373 | 372 | 371 | 350 |
+
+Going from V2 to V3 lowers your best possible score on 19 of the 25 walls, V4 to V5 on 21, and V7 to V8 on 15.
+(Assumes a climber sends everything up to their grade and flashes everything below it.)
+
+**First idea, dropped:** the same points for everybody. The owner spotted the hole (2026-12-29): a V5 climber can do about 8 climbs on a
+typical wall and a V3 climber 5, so the stronger climber has more chances and better-paid ones.
+
+**Decided (owner, 2026-12-29): a handicap, as in golf:**
+- A send is worth 100, plus 10 per V grade of the climb, minus 7 per V grade of the climber, plus 20 for a flash.
+- Only your best three on a wall count, so having more climbs to choose from is not a head start.
+- A V3 climber can then reach about 95% of a V5's best and 89% of a V8's. The stronger climber keeps a small edge.
+- Moving up a grade can still cost a few points on some walls, but no longer a cliff.
+
+**Built 2026-12-29, off everywhere until switched on.** A gym plays by it once its `config_json` has `handicap` (the values are `HANDICAP` in
+`packages/engine/src/config.ts`); without it, scoring is as before. It needs migration `0086_ascents_level.sql` first.
+- A climber's grade is their fourth-hardest send in 60 days at that gym (the easiest, with fewer than four), never under the band they are placed in.
+- Each send keeps the grade its climber had then. Older sends have none and are read from the band, so holders can change when it is switched on.
+- A climb more than one grade above the climber is paid as if it were one grade above, so a new climber's first sends are not a jackpot.
+- A climb sent again after three weeks still counts once more (rule of 2026-12-02), so it can fill a second of the three places.
+- The old wall sheet (`?mapfirst=0`) still predicts with the old points. "2 sends to take it" lines elsewhere still count a send as 100.
+
+## Problem 2: walls go quiet
+
+Simulated eight weeks, 60 climbers, 12 runs, guessed climbing habits. Read it as a comparison between rules, not a forecast.
+
+**Decided (owner, 2026-12-29): a send counts until the wall is re-set,** as in the rule of 2026-12-02.
+
+| | Walls changing hands per week, weeks 1-2 | weeks 7-8 | Climbers who ever hold a wall | V1-2 climbers who ever hold one |
+|---|---|---|---|---|
+| Today | 40 | 9 | 69% | 73% |
+| Same points for everybody, best four | 25 | 6 | 67% | 45% |
+| Handicap, best three | 26 | 9 | 71% | 51% |
+
+The last two rows also give a tie to the challenger and keep a new hold safe for 3 days (both proposed). Beginners hold fewer walls than
+today because a V1 climber can do about two climbs per wall, so piece 9 has to give them something of their own.
+
+Script: `.audit-logs/sim/sim2.ts` (not in the repo).
+
+## Order (proposed)
+
+1. **The rules:** scoring, ties, a safe period.
+2. **The target:** what it takes to win a wall, shown on the wall.
+3. **Coming back:** what changed, and the alert that brings you.
+4. **First day,** and something to win for climbers who rarely hold a wall.
+5. **Re-set day:** how a wall ends and starts again.
+6. **Trust.**
+
+Each one: decide it with a mock-up, build it on the real map, then the next. Staging with friends comes after 3.

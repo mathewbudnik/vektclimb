@@ -38,6 +38,23 @@ export function placeTier(
   return { tier: tierForGrade(g, cfg), provisional: false };
 }
 
+/**
+ * A climber's V grade for the handicap: their nth-hardest send in the placement window (the easiest, with fewer than n), and never
+ * under the band they are placed in, so its demotion lock holds here too.
+ */
+export function climberLevel(sends: { grade: number; at: number }[], tier: Tier, now: number, cfg: GymConfig): number {
+  const { nth, windowDays } = cfg.placement;
+  const grades = sends.filter((s) => s.at >= now - windowDays * DAY_MS).map((s) => s.grade).sort((a, b) => b - a);
+  const floor = cfg.tierBands.find((b) => b.tier === tier)?.min ?? 0;
+  return Math.max(floor, grades[Math.min(nth, grades.length) - 1] ?? 0);
+}
+
+/** The V grade a band stands for, for a send saved before the climber's own was kept: its middle, or its start when it has no top. */
+export function bandLevel(tier: Tier, cfg: GymConfig): number {
+  const b = cfg.tierBands.find((x) => x.tier === tier);
+  return b ? Math.floor((b.min + (b.max ?? b.min)) / 2) : 0;
+}
+
 export function applyDemotionLock(
   prev: { tier: Tier; promotedAt: number } | null,
   next: Tier,
