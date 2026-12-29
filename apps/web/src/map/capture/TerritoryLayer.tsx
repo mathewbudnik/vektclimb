@@ -6,7 +6,7 @@ import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { haptics } from '../../design/haptics';
-import { armSounds, pickRate, playSound } from '../../design/sound';
+import { armSounds, pickRate, playSound, TAKE_LEAD } from '../../design/sound';
 import type { MapOverlay } from '../GymMap';
 import { liveAttrs, planAt3 } from '../liveOverlay';
 import { climbsByWall, toScreen, type Box, type Pt } from '../model';
@@ -319,7 +319,8 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
     });
     tl.to(front, { at: 1, duration: LAND - last, ease: 'power2.in', onUpdate: wash }, last);
     // All of it is mine: the wall lifts once, and its name comes up.
-    tl.call(() => { ticks.end(); haptics.impactHeavy(); playing.push(playSound('take')); }, [], LAND);
+    tl.call(() => { playing.push(playSound('take')); }, [], LAND - SPEED * TAKE_LEAD);
+    tl.call(() => { ticks.end(); haptics.impactHeavy(); }, [], LAND);
     tl.set(band, { thick: 0, onComplete: draw }, LAND).call(draw, [], LAND);
     const lit = { o: 0.45 };
     tl.to(lit, { o: 0, duration: 0.6, ease: 'power2.out', onStart: () => sweep.flash(0.45), onUpdate: () => sweep.flash(lit.o) }, LAND);

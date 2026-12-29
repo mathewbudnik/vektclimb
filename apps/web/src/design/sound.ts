@@ -12,6 +12,8 @@ export type SoundName = keyof typeof URLS;
 const WANDER = [0, -1, 0.5, 0, -0.5, 1, -1.5, 0, 0.5, -1];
 /** The speed to play the `i`th climb's pop at. */
 export const pickRate = (i: number): number => 2 ** (WANDER[i % WANDER.length]! / 12);
+/** Seconds into `take` that its hit lands: the climbs snapping together come before it. */
+export const TAKE_LEAD = 0.135;
 /** A sound that could not start within this long is dropped: late is worse than silent. */
 const LATE_MS = 120;
 const SLEEP_MS = 6000;
