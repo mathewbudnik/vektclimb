@@ -1,5 +1,5 @@
 // The "last visit" mark that the since-last-visit replay starts from, one per gym.
-import { DEFAULT_GYM, type GymSlug } from '@vekt/shared';
+import { DEFAULT_GYM, type GymSlug, type ReplayEvent } from '@vekt/shared';
 
 /** The mark from before gyms had their own: it was Silver Street's. */
 export const LEGACY_LAST_VISIT_KEY = 'vekt.lastVisit';
@@ -27,3 +27,11 @@ export function writeLastVisit(gym: GymSlug, ms: number) {
 }
 
 export const replayUrl = (gym: GymSlug, since: number) => `/api/replay?since=${since}&gym=${gym}`;
+
+/** What changed for me at a gym since `since`, newest first. */
+export async function fetchReplay(gym: GymSlug, since: number): Promise<ReplayEvent[]> {
+  const res = await fetch(replayUrl(gym, since), { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`/api/replay → ${res.status}`);
+  const api = await import('@vekt/shared');
+  return api.ReplaySchema.parse(await res.json()).events;
+}

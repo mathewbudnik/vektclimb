@@ -7,7 +7,7 @@ import { useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { useGym } from '../gym/GymContext';
 import { useMe } from '../session';
-import { readLastVisit, replayUrl, writeLastVisit } from './lastVisit';
+import { fetchReplay, readLastVisit, writeLastVisit } from './lastVisit';
 
 export const STEP_MS = 600;
 /** The replay plays the newest few; the static list shows all of them. */
@@ -26,13 +26,6 @@ export function caption(e: ReplayEvent): string {
     case 'banked':
       return `Banked ${e.wall}`;
   }
-}
-
-async function fetchReplay(gym: GymSlug, since: number): Promise<ReplayEvent[]> {
-  const res = await fetch(replayUrl(gym, since), { credentials: 'same-origin' });
-  if (!res.ok) throw new Error(`/api/replay → ${res.status}`);
-  const api = await import('@vekt/shared');
-  return api.ReplaySchema.parse(await res.json()).events;
 }
 
 const started = new Set<GymSlug>(); // once per gym per page load, however often the map remounts
