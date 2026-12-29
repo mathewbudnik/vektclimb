@@ -330,19 +330,19 @@ describe('POST /api/log: a gym that scores by the handicap', () => {
     const { cookie } = await player();
     // Four V3s, first ever: no grade known yet, so each counts as one grade above them.
     const first = await log(cookie, ['v3a', 'v3b', 'v3c', 'v3d'].map((id) => send(id)));
-    expect(first.accepted.map((a) => [a.points, a.kind])).toEqual(Array(4).fill([116, 'stretch']));
+    expect(first.accepted.map((a) => [a.points, a.kind])).toEqual(Array(4).fill([120, 'stretch']));
     expect(ascent(first.accepted[0]!.clientId).level_at_send).toBe(0);
     const me = await app.fetch(new Request(`${ORIGIN}/api/me?gym=sst`, { headers: { cookie } }), env);
     expect(((await me.json()) as { tier: { level: number } }).tier.level).toBe(3);
     const next = await log(cookie, [send('v1', { isFlash: true }), send('v5')]);
-    expect(next.accepted.map((a) => [a.points, a.kind])).toEqual([[109, 'flash'], [122, 'stretch']]);
+    expect(next.accepted.map((a) => [a.points, a.kind])).toEqual([[120, 'flash'], [120, 'stretch']]);
     expect(applied.at(-1)).toEqual([expect.objectContaining({ levelAtSend: 3 }), expect.objectContaining({ levelAtSend: 3 })]);
   });
 
-  it('pays 10 for a second try and 5 for a third, and the wall is scored with the same tries', async () => {
+  it('pays 20 for a second try and 10 for a third, and the wall is scored with the same tries', async () => {
     const { cookie } = await player();
     const r = await log(cookie, [send('v3a'), send('v3b', { tries: 1 }), send('v3c', { tries: 2 }), send('v3d', { tries: 3 })]);
-    expect(r.accepted.map((a) => a.points)).toEqual([116, 126, 121, 116]);
+    expect(r.accepted.map((a) => a.points)).toEqual([120, 140, 130, 120]);
     expect(applied.at(-1)!.map((a) => (a as { triesBefore: number | null }).triesBefore)).toEqual([0, 1, 2, 3]);
   });
 

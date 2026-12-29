@@ -48,7 +48,7 @@ export function tryOf(triesBefore: number | null | undefined, isFlash: boolean):
  */
 export function handicapPoints(climbGrade: number, level: number, onTry: number | null, h: Handicap): number {
   const l = Math.max(level, climbGrade - 1);
-  return Math.max(h.floor, h.base + h.perGrade * climbGrade - h.perLevel * l) + (onTry === null ? 0 : (h.onTry[onTry - 1] ?? 0));
+  return Math.max(h.floor, Math.round((h.base + h.perGrade * climbGrade - h.perLevel * l) / h.step) * h.step) + (onTry === null ? 0 : (h.onTry[onTry - 1] ?? 0));
 }
 
 /** What a climber's sends on a wall add up to: the best few under the handicap, all of them without it. */

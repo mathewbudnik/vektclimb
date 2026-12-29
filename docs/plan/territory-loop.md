@@ -78,7 +78,7 @@ today because a V1 climber can do about two climbs per wall, so piece 9 has to g
 
 **Decided (owner, 2026-12-29): the holder keeps a tie.** A challenger needs at least one point more. That is how the engine already works.
 
-**Attempts count (owner's idea, 2026-12-29; built).** A flash stays +20, a second try +10, a third +5. Only when the tries were counted
+**Attempts count (owner's idea, 2026-12-29; built).** A flash adds 30, a second try 20, a third 10. Only when the tries were counted
 with "+ Try" before the send; a plain send gets no bonus. Simulated with the holder keeping ties, 60 climbers, 30 runs, guessed habits:
 
 | Set age | Walls somebody could still take, flash only | With attempts |
@@ -91,9 +91,13 @@ with "+ Try" before the send; a plain send gets no bonus. Simulated with the hol
 Attempts do not make walls change hands more often (about 4 a week by week 8 either way). A bigger winning margin (10 points) halves it.
 Exact ties are rare, about 4 in 100 close calls. Silver Street's sets were 0 to 8 weeks old in the saved copy. Script: `.audit-logs/sim/age.ts`.
 
-**The dial (owner, 2026-12-29):** "give more emphasis to what flashing would do, what attempts would do, what a send would do", with sound and
+**Every score ends in 0 (owner, 2026-12-29: 139 and 119 "read odd"; built).** A send is rounded to the nearest 10. A climber's own grade pays 110
+(V2 to V4) or 120 (V5 to V8), each grade up 10 more, each grade down 10 less. Simulated, 60 climbers: close calls that end in a tie go from 2% to 13%, and
+late in a set about 2.5 walls a week change hands instead of 3.8. The tables above were run before the rounding. Script: `.audit-logs/sim/round.ts`.
+
+**The dial (owner, 2026-12-29; B chosen):** "give more emphasis to what flashing would do, what attempts would do, what a send would do", with sound and
 feel adding to it. Two versions run on the real map behind `?dial=a` (points and result on the petals) and `?dial=b` (points on the petals, and the
-wall and score change under the finger before it lifts). Proposed feel: Try a light tap, Send firmer, Flash the hardest. Not decided.
+wall and score change under the finger before it lifts). Proposed feel: Try a light tap, Send firmer, Flash the hardest. The feel is not decided.
 
 Script: `.audit-logs/sim/sim2.ts` (not in the repo).
 

@@ -8,15 +8,21 @@ const pts = (grade: number, level: number, flash = false) => handicapPoints(grad
 
 describe('handicapPoints (owner, 2026-12-29)', () => {
   it('pays by how hard the climb is for the climber', () => {
-    expect([pts(3, 3), pts(3, 5), pts(3, 8)]).toEqual([109, 95, 74]);
-    expect([pts(5, 5), pts(8, 8)]).toEqual([115, 124]);
+    expect([pts(3, 3), pts(3, 5), pts(3, 8)]).toEqual([110, 100, 70]);
+    expect([pts(5, 5), pts(8, 8)]).toEqual([120, 120]);
   });
-  it('a climb above your grade pays more, a flash 20 on top', () => {
-    expect(pts(4, 3)).toBe(119);
-    expect(pts(3, 3, true)).toBe(129);
+  it('a climb above your grade pays more, a flash 30 on top', () => {
+    expect(pts(4, 3)).toBe(120);
+    expect(pts(3, 3, true)).toBe(140);
   });
-  it('a second try adds 10 and a third 5; later tries, and tries nobody counted, add nothing (owner, 2026-12-29)', () => {
-    expect([1, 2, 3, 4, null].map((t) => handicapPoints(3, 3, t, HANDICAP))).toEqual([129, 119, 114, 109, 109]);
+  it('a second try adds 20 and a third 10; later tries, and tries nobody counted, add nothing (owner, 2026-12-29)', () => {
+    expect([1, 2, 3, 4, null].map((t) => handicapPoints(3, 3, t, HANDICAP))).toEqual([140, 130, 120, 110, 110]);
+  });
+  it('every score ends in 0 (owner, 2026-12-29)', () => {
+    for (let g = 0; g <= 17; g++) for (let l = 0; l <= 17; l++) for (const t of [1, 2, 3, 4, null]) expect(handicapPoints(g, l, t, HANDICAP) % 10).toBe(0);
+  });
+  it('a harder climb never pays less', () => {
+    for (let l = 0; l <= 17; l++) for (let g = 1; g <= 17; g++) expect(pts(g, l)).toBeGreaterThanOrEqual(pts(g - 1, l));
   });
   it('a climb far above your grade pays no more than if you climbed one grade below it: a new climber is not a jackpot', () => {
     expect(pts(8, 0)).toBe(pts(8, 7));
@@ -53,7 +59,7 @@ describe('a wall under the handicap', () => {
 
   it('only the best three sends count', () => {
     const l = wall([send('v3', 0, 3), send('v3', 1, 3), send('v3', 2, 3), send('v3', 3, 3)]);
-    expect(l.standings[0]).toMatchObject({ live: 327, best: [109, 109, 109] });
+    expect(l.standings[0]).toMatchObject({ live: 330, best: [110, 110, 110] });
   });
   it('a send that does not better the best three does not renew the climb time', () => {
     const sends = [0, 1, 2, 3].map((i) => send('v3', i, 3));
@@ -66,7 +72,7 @@ describe('a wall under the handicap', () => {
   it('reads the try from what was counted before the send; a comeback send earns no bonus', () => {
     const first = send('u', 0, 3, { triesBefore: 1 });
     const back = send('u', 0, 3, { isRepeat: true, triesBefore: null, effectiveAt: T0 + 30 * DAY });
-    expect(scoreSends({ ascents: [first, back], climbs, cfg, turfStartAt: {} }).map((x) => x.points)).toEqual([119, 109]);
+    expect(scoreSends({ ascents: [first, back], climbs, cfg, turfStartAt: {} }).map((x) => x.points)).toEqual([130, 110]);
   });
   it('the holder keeps a tie, and a second-try send breaks it (owner, 2026-12-29)', () => {
     const maya = [0, 1, 2].map((i) => send('maya', i, 3));
@@ -74,7 +80,7 @@ describe('a wall under the handicap', () => {
     expect(wall([...maya, ...[0, 1, 2].map((i) => send('me', i, 3, i === 2 ? { triesBefore: 1 } : {}))]).holder).toBe('me');
   });
   it('a send with no saved level is scored from its band', () => {
-    expect(scoreSends({ ascents: [send('u', 0, null)], climbs, cfg, turfStartAt: {} })[0]!.points).toBe(109);
+    expect(scoreSends({ ascents: [send('u', 0, null)], climbs, cfg, turfStartAt: {} })[0]!.points).toBe(110);
   });
   it('a gym without the handicap scores as before', () => {
     const l = wall([0, 1, 2, 3].map((i) => send('v3', i, 3)), DEFAULT_CONFIG);

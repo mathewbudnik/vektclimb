@@ -19,6 +19,8 @@ export interface Handicap {
   perLevel: number;
   /** Added by which try it was: the first is the flash, then the second try, and so on. Later tries add nothing. */
   onTry: number[];
+  /** A send's points are rounded to this step, so every score ends in 0. */
+  step: number;
   /** A send is never worth less than this, before the try's bonus. */
   floor: number;
   /** How many of a climber's sends count on a wall: the best ones. */

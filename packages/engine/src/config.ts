@@ -12,7 +12,7 @@ export const DEFAULT_LEAGUE: LeagueConfig = {
 export const leagueOf = (cfg: GymConfig): LeagueConfig => cfg.league ?? DEFAULT_LEAGUE;
 
 /** Off in DEFAULT_CONFIG: a gym plays by it once its config has `handicap`. */
-export const HANDICAP: Handicap = { base: 100, perGrade: 10, perLevel: 7, onTry: [20, 10, 5], floor: 10, best: 3 };
+export const HANDICAP: Handicap = { base: 100, perGrade: 10, perLevel: 7, onTry: [30, 20, 10], step: 10, floor: 10, best: 3 };
 
 export const DEFAULT_CONFIG: GymConfig = {
   tierBands: [
