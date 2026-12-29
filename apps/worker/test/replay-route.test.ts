@@ -58,14 +58,6 @@ describe('GET /api/replay with ?gym=', () => {
     ]);
   });
 
-  it('a wall that changed hands a month ago is still told: sets stay up for weeks', async () => {
-    const me = await player('Mat');
-    event('sst', 'w1', me.id, NOW - 30 * 24 * HOUR, 1);
-    event('sst', 'w1', me.id, NOW - 91 * 24 * HOUR, 2);
-    const res = await app.request(`${ORIGIN}/api/replay?since=0`, { headers: { origin: ORIGIN, cookie: me.cookie, 'cf-connecting-ip': `10.8.4.${++ip}` } }, f.env);
-    expect(((await res.json()) as { events: { at: number }[] }).events.map((e) => e.at)).toEqual([NOW - 30 * 24 * HOUR]);
-  });
-
   it('an unknown gym is 404', async () => {
     const me = await player('Mat');
     const res = await app.request(`${ORIGIN}/api/replay?since=0&gym=nonsense`, { headers: { origin: ORIGIN, cookie: me.cookie, 'cf-connecting-ip': `10.8.2.${++ip}` } }, f.env);

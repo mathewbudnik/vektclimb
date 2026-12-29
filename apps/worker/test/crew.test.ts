@@ -396,10 +396,10 @@ describe('GET /api/replay', () => {
     expect(events[0]!.at).toBeGreaterThan(events[49]!.at);
   });
 
-  it('clamps since to the last 14 days', async () => {
+  it('clamps since to the last 90 days, longer than a set stays up', async () => {
     const a = await player('Ada');
-    event({ user: a.id, type: 'held', at: NOW - 20 * DAY });
-    event({ user: a.id, type: 'lost', at: NOW - 10 * DAY });
+    event({ user: a.id, type: 'held', at: NOW - 91 * DAY });
+    event({ user: a.id, type: 'lost', at: NOW - 30 * DAY });
     expect((await replay(a, 0)).events.map((e) => e.type)).toEqual(['lost']);
   });
 
