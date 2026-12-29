@@ -582,10 +582,11 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     let heldSince: number | null = null;
     try {
       const row = await db
-        .prepare(`SELECT max(at) AS at FROM layer_events WHERE gym_id = ? AND unit = ? AND type = 'held' AND user_id = ?`)
-        .bind(gym.id, t.wallId, t.from.userId)
-        .first<{ at: number | null }>();
-      heldSince = row?.at ?? null;
+        // The last hold before this one. Somebody else's: the wall came to them by a change of rules, which writes no event.
+        .prepare(`SELECT user_id, at FROM layer_events WHERE gym_id = ? AND unit = ? AND type = 'held' AND user_id <> ? ORDER BY at DESC LIMIT 1`)
+        .bind(gym.id, t.wallId, userId)
+        .first<{ user_id: string; at: number }>();
+      heldSince = row?.user_id === t.from.userId ? row.at : null;
     } catch (e) {
       console.error('takes heldSince failed', e);
     }

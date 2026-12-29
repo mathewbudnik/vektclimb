@@ -470,11 +470,11 @@ export function MapScreen() {
     // Signed out or profile unfinished: a send is blocked with the sign-in note on the bar, nothing is logged.
     onBlocked: (climb) => mapLog.logSend(climb, false),
   });
-  // At a gym playing Territory the wall and its score show what the choice under the finger would do (owner 2026-12-29).
+  // At a gym playing Territory by the handicap the wall and its score show what the choice under the finger would do (owner 2026-12-29).
   const dialled = useMemo(() => {
     const climb = holdMenu.hotClimbId ? payload?.climbs.find((c) => c.id === holdMenu.hotClimbId) : null;
     const held = climb ? climbOf(climb.id, climb.wallId) : null;
-    if (!game || !held) return null;
+    if (!game || !held || !payload?.gym.config.handicap) return null;
     const tries = mapLog.triesOf(held.id);
     const again = Boolean(sentOrQueued?.has(held.id)) || mapLog.localSent.has(held.id);
     const of = (onTry: number | null) => game.outcome(held, onTry, !again && takes());
@@ -491,7 +491,7 @@ export function MapScreen() {
     after: holdMenu.hover === 0 || holdMenu.hover === 1 ? dialled.of[holdMenu.hover]?.after : null,
   } : null, game?.moment ? { id: game.moment.id, wallId: game.moment.wallId, takes: game.moment.points !== null && game.moment.before?.holder?.userId !== userId && game.moment.after?.holder?.userId === userId } : null, game?.layers);
   const triesNow = (id: string) => Math.max(mapLog.triesOf(id), mapLog.bar?.kind === 'try' && mapLog.bar.climb.id === id ? mapLog.bar.tries : 0);
-  const tries = game && userId ? triesNow : null;
+  const tries = game && userId && payload?.gym.config.handicap ? triesNow : null;
   // The bar as it is now, for after the await: a newer send may own it by then and must not be dismissed.
   const barNow = useRef(mapLog.bar);
   barNow.current = mapLog.bar;
@@ -639,14 +639,17 @@ export function MapScreen() {
   const [onlyOf, setOnlyOf] = useState<string | null>(null);
   const wallIds = useMemo(() => (mapFirst && mapLayers.layer === 'territory' && payload ? new Set(payload.walls.map((w) => w.id)) : null), [mapFirst, mapLayers.layer, payload]);
   const [atWall, setAtWall] = useState<string | null>(null);
-  // The score is the held climb's wall while the dial is open, else the wall being looked at, else my closest fight.
-  const scoreWall = dialled?.held.wallId ?? atWall ?? game?.next ?? null;
+  // The wall I took last, until I look at another one or send again.
+  const [won, setWon] = useState<string | null>(null);
+  useEffect(() => setWon(null), [atWall]);
+  // The score is the held climb's wall while the dial is open, else the wall just taken, else the one being looked at, else my closest fight.
+  const scoreWall = dialled?.held.wallId ?? won ?? atWall ?? game?.next ?? null;
   // Under it, what it takes to hold that wall, counting the choice under the finger or the send playing.
   const toTake = (() => {
     const wallId = game?.moment?.wallId ?? scoreWall;
     const now = game?.layers.find((l) => l.unit === wallId);
     const was = game?.moment ? game.moment.before : now;
-    if (!was?.holder || was.holder.userId === userId) return null;
+    if (!payload?.gym.config.handicap || !was?.holder || was.holder.userId === userId) return null;
     return gapOn(game?.moment ? game.moment.after : dialled && holdMenu.hover !== null && holdMenu.hover < 2 ? dialled.of[holdMenu.hover]?.after : now);
   })();
   const held = wallIds && shares(layers, wallIds, eyes);
@@ -834,7 +837,7 @@ export function MapScreen() {
             mapFirst
               ? (o) => {
                   lastOverlay.current = o;
-                  return <><MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={(id) => { setLooking(id); setAtWall(id); }} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} keepOff={game && scoreBox(o, game.layers, eyes, scoreWall, toTake !== null)} tries={tries} />{game && <TerritoryLayer payload={payload} layers={game.layers} overlay={o} eyes={eyes} at={scoreWall} dialing={dialled !== null} toTake={toTake} moment={game.moment} onDone={game.done} />}</>;
+                  return <><MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={(id) => { setLooking(id); setAtWall(id); }} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} keepOff={game && scoreBox(o, game.layers, eyes, scoreWall, toTake !== null)} tries={tries} />{game && <TerritoryLayer payload={payload} layers={game.layers} overlay={o} eyes={eyes} at={scoreWall} dialing={dialled !== null} toTake={toTake} moment={game.moment} won={won} onDone={(id, took) => { setWon(took); game.done(id); }} />}</>;
                 }
               : undefined
           }

@@ -141,6 +141,9 @@ export const GymPayloadSchema = z.object({
 });
 
 /** One contest layer's live state (spec §5). Display names only: never email or birth year. */
+/** Climbers a layer lists at most: a climber missing from a full list has points nobody can see, from a shorter one none. More with the handicap, where the map needs my own best three. */
+export const standingsShown = (handicap: boolean) => (handicap ? 50 : 5);
+
 export const LayerStateSchema = z.object({
   /** `<unitId>` */
   key: z.string(),
@@ -153,7 +156,7 @@ export const LayerStateSchema = z.object({
   heldPct: z.number(),
   contested: z.boolean(),
   fading: z.boolean(),
-  /** Top 5 by live points. */
+  /** The top by live points, `standingsShown` of them at most. */
   standings: z.array(
     z.object({ userId: z.string(), displayName: z.string(), live: z.number(), /** With the handicap: the points of the sends that count, most first. */ best: z.array(z.number()).optional(), ink: InkIdSchema.nullable().optional(), character: z.boolean().optional() }),
   ),

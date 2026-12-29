@@ -1,6 +1,6 @@
 // What a send did, for the climb page with the game on (territory-core plan, step 1): XP and one line about the
 // wall, from the server's answer and nothing else. Pure, so the wording is tested here.
-import { withThe, type LayerStateDTO, type LogReason } from '@vekt/shared';
+import { standingsShown, withThe, type LayerStateDTO, type LogReason } from '@vekt/shared';
 import { sendsToTake } from '../map/race';
 import { noteStatus } from '../log/tickView';
 import type { LogOutcome } from '../log/useLogQueue';
@@ -35,9 +35,9 @@ export function wallLine(layer: LayerStateDTO | undefined, wall: string, me: str
     if (!next || step) return `You hold ${wall}`;
     return `You hold ${wall} · ${nameOf(next)} needs ${sends(Math.max(1, sendsToTake(mine, next.live, perSend)))}`;
   }
-  // Standings list the top five: missing from a full list, your points can't be seen; from a shorter one, you have none.
+  // Standings list the top few: missing from a full list, your points can't be seen; from a shorter one, you have none.
   const mine = live(me);
-  if (mine === undefined && layer.standings.length >= 5) return `${nameOf(holder)} holds ${wall}`;
+  if (mine === undefined && layer.standings.length >= standingsShown(step !== undefined)) return `${nameOf(holder)} holds ${wall}`;
   if (step) return `${Math.round((live(holder.userId) ?? 0) - (mine ?? 0)) + step} to take ${wall} from ${nameOf(holder)}`;
   const n = Math.max(1, sendsToTake(live(holder.userId) ?? 0, mine ?? 0, perSend));
   return `${n}${after ? ' more' : ''} ${n === 1 ? 'send takes' : 'sends take'} ${wall} from ${nameOf(holder)}`;

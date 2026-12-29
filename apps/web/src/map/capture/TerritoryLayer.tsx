@@ -33,7 +33,7 @@ export type SendMoment = {
   walls: number;
 };
 
-type Props = { payload: GymPayload; layers: readonly LayerStateDTO[]; overlay: MapOverlay; eyes: Eyes; /** The wall whose score shows: the one being looked at, else my closest fight. */ at: string | null; moment: SendMoment | null; onDone: (id: number) => void; /** The dial is open on `at`: I am in its score from 0. */ dialing?: boolean; /** Points I need to hold that wall, under its score. */ toTake?: number | null };
+type Props = { payload: GymPayload; layers: readonly LayerStateDTO[]; overlay: MapOverlay; eyes: Eyes; /** The wall whose score shows: the one being looked at, else my closest fight. */ at: string | null; moment: SendMoment | null; /** The wall I took last: its score says so (owner 2026-12-29; modeled on KYRO's "Captured" line over the area). */ won: string | null; /** `took`: the wall the send took, if it did. */ onDone: (id: number, took: string | null) => void; /** The dial is open on `at`: I am in its score from 0. */ dialing?: boolean; /** Points I need to hold that wall, under its score. */ toTake?: number | null };
 
 /** Half the widest a score can be, and the room it needs over a wall: it stays on the screen. */
 const HALF = 128;
@@ -150,11 +150,9 @@ export function scoreBox(o: MapOverlay, layers: readonly LayerStateDTO[], eyes: 
   return off ? null : [x - HALF, y - h, x + HALF, y];
 }
 
-export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, onDone, dialing = false, toTake = null }: Props) {
+export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, won, onDone, dialing = false, toTake = null }: Props) {
   // The wall whose list is open; looking at another wall, a send, or a tap anywhere else closes it.
   const [opened, setOpened] = useState<string | null>(null);
-  // The wall I took last: its score says so until I look elsewhere or log another send (owner 2026-12-29; KYRO's "Captured" line over the area).
-  const [won, setWon] = useState<string | null>(null);
   const wall = o.painted.find((p) => p.wall.id === (moment?.wallId ?? at))?.wall;
   const layer = moment ? moment.before : layers.find((l) => l.unit === wall?.id);
   const ends = scoreOn(layer, eyes, dialing || moment?.points != null);
@@ -164,8 +162,7 @@ export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, 
   const shown = ends.length > 0 && wall !== undefined && (moment !== null || (!o.focusing && !place!.off));
   const tap = useTap(shown && !moment, () => setOpened(open ? null : wall!.id));
   useEffect(() => { if (opened && opened !== wall?.id) setOpened(null); }, [opened, wall?.id]);
-  useEffect(() => { if (moment) { setOpened(null); setWon(null); } }, [moment]);
-  useEffect(() => { if (won && won !== wall?.id) setWon(null); }, [won, wall?.id]);
+  useEffect(() => { if (moment) setOpened(null); }, [moment]);
   useEffect(armSounds, []);
   useEffect(() => {
     if (!open) return;
@@ -188,7 +185,7 @@ export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, 
           </div>
         )}
       </div>
-      {moment && <Moment key={moment.id} m={moment} wall={wall} payload={payload} o={o} eyes={eyes} x={x} y={y} anchor={anchor} onDone={(id) => { if (takes(moment, eyes)) setWon(moment.wallId); onDone(id); }} />}
+      {moment && <Moment key={moment.id} m={moment} wall={wall} payload={payload} o={o} eyes={eyes} x={x} y={y} anchor={anchor} onDone={(id) => onDone(id, takes(moment, eyes) ? moment.wallId : null)} />}
     </>
   );
 }

@@ -100,7 +100,7 @@ Exact ties are rare, about 4 in 100 close calls. Silver Street's sets were 0 to 
 late in a set about 2.5 walls a week change hands instead of 3.8. The tables above were run before the rounding. Script: `.audit-logs/sim/round.ts`.
 
 **The dial (owner, 2026-12-29; B chosen):** "give more emphasis to what flashing would do, what attempts would do, what a send would do", with sound and
-feel adding to it. On at every gym playing Territory: points on the petals, and the wall and score change under the finger before it lifts. The other
+feel adding to it. On at every gym playing Territory with the handicap: points on the petals, and the wall and score change under the finger before it lifts. The other
 version and the `?dial` switch are gone. Proposed feel: Try a light tap, Send firmer, Flash the hardest. The feel is not decided.
 
 **Motion (owner, 2026-12-29):** not "too playful"; "relatively professional, minimalist", sleek, nothing over the top. Modeled on things that

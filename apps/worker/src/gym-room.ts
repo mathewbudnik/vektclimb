@@ -3,7 +3,7 @@
 // in its own storage (so getState survives eviction without a D1 read), and fans diffs out to sockets.
 import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_CONFIG, crewMap, latestTierOn, monthOf, scoreLayers, scoreSends, sectionPodium, territorySummary, weekOf, type Ascent, type Climb, type GymConfig, type LayerKey, type LayerState, type ScoredSend, type Tier, type Wall } from '@vekt/engine';
-import { CREW_MAX_MEMBERS, InkIdSchema, isCharacterId, type CrewMapDTO, type InkId, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
+import { CREW_MAX_MEMBERS, InkIdSchema, isCharacterId, type CrewMapDTO, type InkId, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState, standingsShown } from '@vekt/shared';
 import { claimClimbBounties } from './bounties';
 import { tagList } from './db/snapshot';
 import { gameOn } from './game';
@@ -18,8 +18,6 @@ const MAX_SOCKETS = 500;
 /** Per client address, so one script cannot fill the room. Generous: everyone on the gym's Wi-Fi shares one address. */
 const MAX_SOCKETS_PER_IP = 100;
 const STANDINGS_SHOWN = 5;
-/** With the handicap the map works out what a send adds from my own best three, and lists everybody with points on a wall. */
-const STANDINGS_SHOWN_HANDICAP = 50;
 const CREWS_TTL_MS = 60_000;
 
 /** What POST /api/log hands over: the engine's ascent plus its hold. */
@@ -53,6 +51,9 @@ export type PodiumPayout = { userId: string; regionId: string; tier: Tier; place
 
 /** `rules`: the handicap the layers were scored with, as JSON; absent without one. */
 type Meta = { version: number; asOf: number; keys: string[]; lastTick: number; rules?: string };
+
+/** The handicap a room scores with, to tell when it changed. */
+const rulesOf = (cfg: GymConfig) => (cfg.handicap ? JSON.stringify(cfg.handicap) : undefined);
 
 const dtoJson = (l: LayerStateDTO) => JSON.stringify(l);
 
@@ -477,7 +478,7 @@ export class GymRoom extends DurableObject<Env> {
     const now = Date.now();
     if (this.crews && now - this.crewsAt >= CREWS_TTL_MS) this.crews = null; // expired: cold, so the recount below isn't skipped
     const scored = scoreLayers({ ascents: [...x.ascents.values()], climbs: x.climbs, walls: x.walls, cfg: x.cfg, now, turfStartAt: x.turfStartAt });
-    const shown = x.cfg.handicap ? STANDINGS_SHOWN_HANDICAP : STANDINGS_SHOWN;
+    const shown = standingsShown(Boolean(x.cfg.handicap));
     await this.fillNames([...scored.values()].flatMap((l) => l.standings.slice(0, shown).map((s) => s.userId)));
     const next = new Map([...scored.values()].map((l) => [l.key as string, this.toDto(l, shown)]));
 
@@ -490,7 +491,7 @@ export class GymRoom extends DurableObject<Env> {
     const removed = [...this.layers.keys()].filter((k) => !next.has(k));
     const first = this.meta === null;
     // Scoring switched to or from the handicap, or its values changed: holders may move, but nobody took anything, so no wall counts as flipped.
-    const rules = x.cfg.handicap ? JSON.stringify(x.cfg.handicap) : undefined;
+    const rules = rulesOf(x.cfg);
     const newRules = !first && this.meta!.rules !== rules;
     // The summary only moves with the layers, the crews or the month: skip it when none of them did.
     if (this.territoryMonth !== monthOf(now, x.timeZone).key) this.crews = null; // a new month starts from a fresh read
@@ -597,10 +598,16 @@ export class GymRoom extends DurableObject<Env> {
     await this.load(new Set(ascents.map((a) => a.id)));
     const now = Date.now();
     const counting = ascents.filter((a) => a.countsForTerritory && (a.holdUntil == null || a.holdUntil <= now));
-    // An unknown climb means the set changed since the context loaded: reload (the rows are already in D1).
+    // An unknown climb means the set changed since the context loaded: reload.
     const known = this.context && counting.every((a) => this.context!.climbs.some((c) => c.id === a.climbId));
-    if (known) for (const a of counting) this.context!.ascents.set(a.id, a);
-    const diffs = await this.recompute(!known);
+    if (!known) {
+      // Without these rows first: if the scoring changed since the layers were saved, that settles before the sends count,
+      // so a wall they take is still theirs.
+      this.context = await this.loadContext(new Set(ascents.map((a) => a.id)));
+      if (this.meta?.rules !== rulesOf(this.context.cfg)) this.announce(await this.recompute(false));
+    }
+    for (const a of counting) this.context!.ascents.set(a.id, a);
+    const diffs = await this.recompute(false);
     this.announce(diffs);
     return diffs;
   }

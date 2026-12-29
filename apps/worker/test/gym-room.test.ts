@@ -169,6 +169,15 @@ describe('GymRoom layer_events (the replay history)', () => {
     expect(events().slice(n).map((e) => (e as { type: string }).type)).toEqual(['held', 'lost']);
   });
 
+  it('a wall taken by the first log after the handicap went on, into a room that was asleep, is still a capture', async () => {
+    await send(room(), [asc('1', 'ua', 'a')]);
+    db.exec(`update gyms set config_json = '${JSON.stringify({ ...DEFAULT_CONFIG, handicap: HANDICAP })}'`);
+    const n = events().length;
+    const diffs = await send(room(), [asc('2', 'ub', 'a'), asc('3', 'ub', 'b')]);
+    expect(diffs.map((d) => [d.before?.holder?.userId, d.after.holder?.userId, d.flipped])).toEqual([['ua', 'ub', true]]);
+    expect(events().slice(n).map((e) => (e as { type: string }).type)).toEqual(['held', 'lost']);
+  });
+
   it('a failed write is logged and does not fail the recompute', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     db.exec('drop table layer_events');
