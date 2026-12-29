@@ -18,7 +18,7 @@ Started 2026-12-29. A plan to settle piece by piece with the owner. "Proposed" m
 | 1. Open the map: colors, dividers, fights | Built on this branch |
 | 1. One thing worth doing today | Partly: your closest fight shows its score. Nothing if you have no fight |
 | 2. Tapped wall: closest rival, then everybody's points | Built |
-| 2. What it takes to win it ("two V4s") | Missing |
+| 2. What it takes to win it | Built: "30 to take it" under the score, and the game knows which climbs would do it. Showing those climbs on the wall is an open choice |
 | 3. Hold and flick to log | Built |
 | 3. A send logged from the climb's own page | Counts, but nothing plays |
 | 4. Capture moment | Animation built, sound in progress in its own session |
@@ -59,7 +59,11 @@ typical wall and a V3 climber 5, so the stronger climber has more chances and be
 - Each send keeps the grade its climber had then. Older sends have none and are read from the band, so holders can change when it is switched on.
 - A climb more than one grade above the climber is paid as if it were one grade above, so a new climber's first sends are not a jackpot.
 - A climb sent again after three weeks still counts once more (rule of 2026-12-02), so it can fill a second of the three places.
-- The old wall sheet (`?mapfirst=0`) still predicts with the old points. "2 sends to take it" lines elsewhere still count a send as 100.
+- The new map, its log bar and the inbox say points ("40 to take the Arch from Maya"), not a count of sends.
+- Switching the handicap on or off moves holders without telling anybody they lost a wall.
+- With the handicap the map gets up to 50 climbers a wall, not five, so "everybody's points" is everybody and a sixth-placed climber sees true numbers.
+- A send two level bands up waits 24 hours on the server; the dial no longer promises the wall for it.
+- Still on the old points: the old wall sheet (`?mapfirst=0`), the old capture panel, the crew section sheet, game characters (off), the weekly podium.
 
 ## Problem 2: walls go quiet
 
@@ -96,11 +100,11 @@ Exact ties are rare, about 4 in 100 close calls. Silver Street's sets were 0 to 
 late in a set about 2.5 walls a week change hands instead of 3.8. The tables above were run before the rounding. Script: `.audit-logs/sim/round.ts`.
 
 **The dial (owner, 2026-12-29; B chosen):** "give more emphasis to what flashing would do, what attempts would do, what a send would do", with sound and
-feel adding to it. Two versions run on the real map behind `?dial=a` (points and result on the petals) and `?dial=b` (points on the petals, and the
-wall and score change under the finger before it lifts). Proposed feel: Try a light tap, Send firmer, Flash the hardest. The feel is not decided.
+feel adding to it. On at every gym playing Territory: points on the petals, and the wall and score change under the finger before it lifts. The other
+version and the `?dial` switch are gone. Proposed feel: Try a light tap, Send firmer, Flash the hardest. The feel is not decided.
 
 **Motion (owner, 2026-12-29):** not "too playful"; "relatively professional, minimalist", sleek, nothing over the top. Modeled on things that
-exist and look good, in our own style. Built behind `?dial=b`: one highlight swings between the petals (idea from Kokonut UI's Marking Menu, MIT; no
+exist and look good, in our own style. Built: one highlight swings between the petals (idea from Kokonut UI's Marking Menu, MIT; no
 code copied), the wall's color and the score move with the finger, and letting go runs into the send without a jump.
 Also built there: the climb presses in under the finger, the dial opens like a fan from Send, a send that takes no wall goes on from where the preview
 left the color, tries stay on the climb as small notches, three at most (owner's pick over a number: "as long as it doesn't look cluttered and it feels clean"), and a line under the score says what is left ("30 to take it").
@@ -118,9 +122,31 @@ The wall capture stays as it is (owner, 2026-12-29, asked whether to calm it: "K
 
 Script: `.audit-logs/sim/sim2.ts` (not in the repo).
 
+**Winning and losing a wall (owner, 2026-12-29: "Win A, lose B"):** after a capture the score over the wall says "You took Wave Wall 5" (modeled on KYRO's
+"Captured"); built. A lost wall gets a panel from the bottom with the score and the climbs that take it back (modeled on Stryde's "Take it back"); in
+progress in its own session.
+
+**Which climbs would win a wall (settled from research, 2026-12-29; built):** up to one grade above the climber. A climb two above usually pays the same,
+and each V grade takes about three times as many tries (Drummond and Popinga, arXiv 2111.08140, 100 climbers' logbooks). Check it against our own logs once
+tries are counted. One send: every climb that does it alone. Two or three: the easiest set that does it. Never counts a try bonus, so it is always true.
+
+**A safe period after a capture: none for now (2026-12-29).** Research does not settle it; no published test was found. Simulated with walls re-set in turn, 60 climbers,
+guessed habits:
+
+| | none | 1 day | 2 days | 3 days |
+|---|---|---|---|---|
+| Walls changing hands per week | 11.8 | 10.2 | 9.4 | 8.7 |
+| Times a week somebody scores enough and is told no | 0 | 4.4 | 8.1 | 11.0 |
+| Climbers who take a wall in 8 weeks | 70% | 68% | 65% | 63% |
+
+In the first run (all walls set on one day) a safe period also cut walls lost before their holder came back, from 47% to 22% at 3 days. Ask friends on staging how losing one the same day feels. If it
+stings, try 1 day, and only for walls taken from somebody.
+
+Choices waiting for the owner: `docs/plan/taste-list.md`.
+
 ## Order (proposed)
 
-1. **The rules:** scoring and ties are decided. Attempts are built. Still open: a safe period.
+1. **The rules:** scoring and ties are decided. Attempts are built. No safe period for now.
 2. **The target:** what it takes to win a wall, shown on the wall.
 3. **Coming back:** what changed, and the alert that brings you.
 4. **First day,** and something to win for climbers who rarely hold a wall.
