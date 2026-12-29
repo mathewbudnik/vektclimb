@@ -7,7 +7,7 @@
 import type { GymPayload } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useMemo } from 'react';
-import { ClimbRows, useRowLayout } from './ClimbRows';
+import { ClimbRows, useRowLayout, type ClimbTries } from './ClimbRows';
 import { LIFT_PX, type MapOverlay } from './GymMap';
 import { HeatCanvas, type HeatPrint } from './HeatCanvas';
 import { lookedAt } from './lookedAt';
@@ -36,6 +36,7 @@ type Props = {
   layer?: MapLayer | null;
   popularity?: Readonly<Record<string, number>>;
   friends?: Readonly<Record<string, number>>;
+  tries?: ClimbTries;
   projects?: ReadonlySet<string>;
   /** Screen room the Territory score has: names keep out of it. */
   keepOff?: Box | null;
@@ -56,7 +57,7 @@ export const climbsFrom = (open: number) => Math.max(CLIMBS_K, open * CLIMBS_FRO
  */
 const COUNTS_FROM = 1.4;
 
-export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, onLook, layer = null, popularity, friends, projects, keepOff }: Props) {
+export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, onLook, layer = null, popularity, friends, projects, keepOff, tries }: Props) {
   const o: MapOverlay = { ...overlay, level: overlay.view.k >= climbsFrom(overlay.open) ? 'zone' : 'gym' };
   const reduced = useReducedMotion() ?? false;
   // A tapped zone: only its own climbs (still narrowed by the filter); the others' come back when the climber leaves it.
@@ -85,7 +86,7 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
       {print && <HeatCanvas view={o.view} size={o.size} angle={o.angle} painted={o.painted} print={print} live={o.live} />}
       <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} counts={layer !== 'territory' && o.view.k >= o.open * COUNTS_FROM} focus={focus} />
       <WallNames overlay={o} labels={labels} focus={focus} />
-      {rows && <ClimbRows layout={layout} at={at} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} friends={layer === 'friends' ? friends : undefined} lift={focus && !reduced ? { wallId: focus, px: LIFT_PX } : null} />}
+      {rows && <ClimbRows layout={layout} at={at} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} friends={layer === 'friends' ? friends : undefined} tries={tries} lift={focus && !reduced ? { wallId: focus, px: LIFT_PX } : null} />}
     </>
   );
 }

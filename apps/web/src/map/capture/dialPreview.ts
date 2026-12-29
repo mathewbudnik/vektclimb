@@ -1,9 +1,10 @@
-// PROTOTYPE (?dial=b): while a finger rests on the dial, my colour runs over as much of the wall as that choice would win. Letting go
-// draws it back for a tenth of a second, the wind-up, and the real send runs from there (TerritoryLayer.tsx).
+// PROTOTYPE (?dial=b): while a finger rests on the dial, my colour runs over as much of the wall as that choice would win. A send that
+// does not take the wall goes on from there; one that does draws it back for a tenth of a second, the wind-up, and runs (TerritoryLayer.tsx).
 import type { GymPayload, LayerStateDTO } from '@vekt/shared';
 import gsap from 'gsap';
-import { useEffect, useRef } from 'react';
-import { SPRING_S, springEase } from '../../design/spring';
+import { motionValue, type MotionValue } from 'motion/react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { springTo, stopSpring } from '../../design/interruptible';
 import { climbsByWall, type Pt } from '../model';
 import type { Eyes } from '../territoryView';
 import { pinSpot } from '../viewWalls';
@@ -28,8 +29,22 @@ function mine(layer: LayerStateDTO | undefined, eyes: Eyes): Stretch | null {
 }
 const points = (l: LayerStateDTO | undefined, me: string) => l?.standings.find((s) => s.userId === me)?.live ?? 0;
 
-export function useDialPreview(payload: GymPayload | undefined, eyes: Eyes, ahead: Ahead | null) {
-  const run = useRef<{ sweep: Sweep; at: { lo: number; hi: number; n: number }; home: Stretch; tell: () => void } | null>(null);
+/** Where the dial left my colour, for the send that follows it. */
+let front: { wallId: string; lo: number; hi: number; n: number } | null = null;
+export const frontLeft = (wallId: string) => (front?.wallId === wallId ? front : null);
+
+/** Shares of a wall are sprung in thousandths, so a spring rests within a thousandth of the wall. */
+const K = 1000;
+
+/** The send playing on the map: it writes its own wall's score. `takes` false: it draws on from where the front is. */
+export type Playing = { id: number; wallId: string; takes: boolean };
+
+export function useDialPreview(payload: GymPayload | undefined, eyes: Eyes, ahead: Ahead | null, playing: Playing | null, layers: readonly LayerStateDTO[] | undefined) {
+  const run = useRef<{ at: Record<'lo' | 'hi' | 'n', MotionValue<number>>; home: Stretch; draw: () => void } | null>(null);
+  const send = useRef(playing);
+  send.current = playing;
+  const live = useRef(layers);
+  live.current = layers;
   const wall = payload?.walls.find((w) => w.id === ahead?.wallId);
   useEffect(() => {
     const root = document.querySelector('[data-map-viewport]');
@@ -39,25 +54,43 @@ export function useDialPreview(payload: GymPayload | undefined, eyes: Eyes, ahea
     const c = axisOf(wall).shareAt((pinSpot(wall, spot)?.slice(0, 2) as Pt | undefined) ?? centroid(wall.polyline));
     const rival = ahead.before?.holder;
     const home: Stretch = mine(ahead.before, eyes) ?? (rival ? (me.id > rival.userId ? [1, 1] : [0, 0]) : [c, c]);
-    const at = { lo: home[0], hi: home[1], n: points(ahead.before, me.id) };
-    const num = root.querySelector('[data-score="mine"]');
-    const bar = root.querySelector<HTMLElement>('[data-score-bar]');
-    const first = bar?.closest('[data-fight]')?.querySelector('[data-score]')?.getAttribute('data-score') === 'mine';
-    const other = Math.max(0, ...(ahead.before?.standings ?? []).filter((s) => s.userId !== me.id).map((s) => s.live));
+    const n0 = points(ahead.before, me.id);
+    const at = { lo: motionValue(home[0] * K), hi: motionValue(home[1] * K), n: motionValue(n0) };
+    /** A send still playing here as the dial opens has the wall to itself. */
+    const busy = send.current?.wallId === wall.id ? send.current.id : null;
+    const now = () => live.current?.find((l) => l.unit === wall.id);
     const sweep = sweepOn(root, wall, inkPaint(myInk(eyes)));
-    const tell = () => {
-      sweep.to([at.lo, at.hi], 1.6);
-      if (num) num.textContent = String(Math.round(at.n / 10) * 10);
-      if (num && bar) bar.style.width = `${(first ? at.n : other) / (at.n + other || 1) * 100}%`;
+    const tell = (n: number) => {
+      const other = Math.max(0, ...(now()?.standings ?? []).filter((s) => s.userId !== me.id).map((s) => s.live));
+      // Only this wall's score, and never while a send is counting in it.
+      const score = send.current?.wallId === wall.id ? null : root.querySelector(`[data-live-key="fight:${CSS.escape(wall.id)}"]`);
+      const num = score?.querySelector('[data-score="mine"]');
+      const bar = score?.querySelector<HTMLElement>('[data-score-bar]');
+      const first = bar?.closest('[data-fight]')?.querySelector('[data-score]')?.getAttribute('data-score') === 'mine';
+      if (num) num.textContent = String(Math.round(n / 10) * 10);
+      if (num && bar) bar.style.width = `${(first ? n : other) / (n + other || 1) * 100}%`;
     };
-    run.current = { sweep, at, home, tell };
+    const draw = () => {
+      const [lo, hi, n] = [at.lo.get() / K, at.hi.get() / K, at.n.get()];
+      front = { wallId: wall.id, lo, hi, n };
+      if (send.current?.wallId !== wall.id) sweep.to([lo, hi], 1.6);
+      tell(n);
+    };
+    front = null;
+    const off = Object.values(at).map((v) => v.on('change', draw));
+    run.current = { at, home, draw };
     return () => {
       run.current = null;
+      off.forEach((f) => f());
+      Object.values(at).forEach(stopSpring);
+      front = null;
+      if (send.current?.wallId === wall.id && (!send.current.takes || send.current.id === busy)) return sweep.clear();
+      // What the score says by now, not when the dial opened.
+      tell(points(now(), me.id));
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return sweep.clear();
       wake();
-      gsap.killTweensOf(at);
-      at.n = points(ahead.before, me.id);
-      tell();
-      gsap.to(at, { lo: home[0], hi: home[1], duration: WIND_UP_S, ease: 'power2.inOut', onUpdate: () => sweep.to([at.lo, at.hi], 0), onComplete: sweep.clear });
+      const back = { lo: at.lo.get() / K, hi: at.hi.get() / K };
+      gsap.to(back, { lo: home[0], hi: home[1], duration: WIND_UP_S, ease: 'power2.inOut', onUpdate: () => sweep.to([back.lo, back.hi], 0), onComplete: sweep.clear });
     };
   }, [wall?.id, ahead?.climbId]);
   useEffect(() => {
@@ -65,8 +98,11 @@ export function useDialPreview(payload: GymPayload | undefined, eyes: Eyes, ahea
     if (!r || !ahead || !eyes.me) return;
     const to = ahead.after ?? ahead.before;
     const [lo, hi] = mine(to, eyes) ?? r.home;
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    wake();
-    gsap.to(r.at, { lo, hi, n: points(to, eyes.me.id), duration: calm ? 0 : SPRING_S, ease: springEase, overwrite: true, onUpdate: r.tell });
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    springTo(r.at.lo, lo * K, { reduced, clamp: [0, K] });
+    springTo(r.at.hi, hi * K, { reduced, clamp: [0, K] });
+    springTo(r.at.n, points(to, eyes.me.id), { reduced });
   }, [ahead?.climbId, ahead?.after]);
+  // A send that ends under an open dial leaves the real wall and score behind: the dial's go back over them.
+  useLayoutEffect(() => { run.current?.draw(); }, [playing?.id]);
 }

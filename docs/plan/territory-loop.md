@@ -102,16 +102,16 @@ wall and score change under the finger before it lifts). Proposed feel: Try a li
 **Motion (owner, 2026-12-29):** not "too playful"; "relatively professional, minimalist", sleek, nothing over the top. Modeled on things that
 exist and look good, in our own style. Built behind `?dial=b`: one highlight swings between the petals (idea from Kokonut UI's Marking Menu, MIT; no
 code copied), the wall's color and the score move with the finger, and letting go runs into the send without a jump.
+Also built there: the climb presses in under the finger, the dial opens like a fan from Send, a send that takes no wall goes on from where the preview
+left the color, tries stay on the climb as notches (`&tries=count`: a number; not picked yet), and a line under the score says what is left ("30 to take it").
 
 Proposed next, not built and not yet agreed:
 
 | Moment | Today | Proposal | Modeled on |
 |---|---|---|---|
-| Finger down | nothing for 0.22 s | the climb presses in slightly | Apple, Designing Fluid Interfaces |
-| Try logged | nothing on the map | one small tick that stays on the climb | Kowalski: the more often seen, the less it moves |
 | Score changes | counts up | only the digits that change roll | NumberFlow (MIT, 5.4 KB, a new package) |
 | Undo | wall jumps back | the color runs back the way it came | Kokonut UI's Hold Button |
-| Wall lost while watching | wall jumps, old wipe over it | their color runs across, quietly | our own capture run |
+| Wall lost while watching | the old wipe | their color runs across, quietly | our own capture run |
 | Opening the map next day | already in its new colors | changed walls run from yesterday's color to today's | our own capture run |
 
 The wall capture stays as it is (owner, 2026-12-29, asked whether to calm it: "Keep it as is").

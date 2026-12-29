@@ -38,6 +38,8 @@ export function useRowLayout({ payload, overlay, shown, off = false, focus = nul
   return useMemo(() => (rows ? { runs, rows, info } : null), [runs, rows, info]);
 }
 
+export type ClimbTries = { of: (climbId: string) => number; as: 'notch' | 'count' } | null;
+
 type Props = {
   layout: RowLayout | null;
   /** The wall being looked at (lookedAt.ts): the other walls' climbs dim, and still take a tap or a hold. */
@@ -55,7 +57,24 @@ type Props = {
   friends?: Readonly<Record<string, number>>;
   /** The tapped zone's wall lifts (GymMap LIFT_PX): its marks ride up with it, on the same spring. */
   lift?: { wallId: string; px: number } | null;
+  /** PROTOTYPE (?dial=b): a mark gives under the finger, and shows the tries on a climb not sent yet, as notches or a number. */
+  tries?: ClimbTries;
 };
+
+/** Tries on a climb not sent yet: a notch each, up to three; past that, or as a count, the number. */
+function Tries({ n, as, d }: { n: number; as: 'notch' | 'count'; d: number }) {
+  if (as === 'notch' && n <= 3)
+    return (
+      <span data-tries={n} className="absolute inset-x-0 flex justify-center gap-[3px]" style={{ top: d + 4 }}>
+        {Array.from({ length: n }, (_, i) => <i key={i} className="h-[3px] origin-left rounded-full bg-fg shadow-[0_0_0_1.5px_#121214] transition-[scale] duration-[120ms] ease-out motion-reduce:transition-none starting:scale-x-0" style={{ width: Math.max(6, d * 0.32) }} />)}
+      </span>
+    );
+  return (
+    <span data-tries={n} className="absolute grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#121214] px-1 text-[12px] leading-none font-semibold text-fg tabular-nums transition-opacity duration-[120ms] starting:opacity-0" style={{ right: -9, top: -9 }}>
+      {n}
+    </span>
+  );
+}
 
 /** Sent and flashed read apart at a glance (owner 2026-12-15: "hard to see what I sent or flashed"): white for sent, amber for a flash. */
 export const DONE_INK = { sent: '#F2F2F3', flash: '#FFC53D' } as const;
@@ -77,7 +96,7 @@ function Badge({ icon, h }: { icon: 'check' | 'flash'; h: number }) {
 /** A wall beside the one being looked at (owner's pick 2026-12-19, "Other walls dim"). */
 const BESIDE = 0.28;
 
-export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, friends, lift = null }: Props) {
+export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, friends, lift = null, tries = null }: Props) {
   if (!layout) return null;
   const { runs, rows, info } = layout;
 
@@ -123,8 +142,9 @@ export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, fr
                 fontSize: Math.max(10, d * 0.46),
               };
               const body = (
-                <span data-mark data-packed={m.packed ? '' : undefined} className="pointer-events-none relative flex size-full items-center justify-center font-semibold tabular-nums" style={face}>
+                <span data-mark data-press={tries ? '' : undefined} data-packed={m.packed ? '' : undefined} className="pointer-events-none relative flex size-full items-center justify-center font-semibold tabular-nums" style={face}>
                   {c.grade}
+                  {!done && tries && !m.packed && tries.of(m.id) > 0 && <Tries n={tries.of(m.id)} as={tries.as} d={d} />}
                   {done && !m.packed && <Badge icon={first ? 'flash' : 'check'} h={d} />}
                 </span>
               );

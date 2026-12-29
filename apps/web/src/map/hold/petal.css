@@ -26,6 +26,15 @@
   box-shadow: var(--petal-shadow), inset 0 1px 0 var(--glass-line), inset 0 -1px 0 var(--glass-low);
 }
 
+/* A climb's mark gives under the finger while the dial is on its way (?dial=b). */
+[data-press] {
+  transition: scale 120ms var(--ease-out);
+}
+[data-climb-id]:active > [data-press] {
+  scale: 0.92;
+  transition-duration: 60ms;
+}
+
 /* The log in the dock (LogDock.tsx): new words rise in when a send is answered. */
 @media (prefers-reduced-motion: no-preference) {
   .vekt-log-swap {

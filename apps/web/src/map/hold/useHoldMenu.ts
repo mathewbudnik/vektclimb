@@ -44,7 +44,7 @@ const CLOSED: HoldMenuState = { menu: null, hover: null, hotClimbId: null };
 
 export function createHoldMenu(deps: () => HoldMenuDeps) {
   /** The open menu: what is needed to pick again from any finger position. */
-  let open: { climb: MapLogClimb; origin: Pt; layout: PetalLayout; enabled: [boolean, boolean, boolean] } | null = null;
+  let open: { climb: MapLogClimb; origin: Pt; chip: number; layout: PetalLayout; enabled: [boolean, boolean, boolean] } | null = null;
   let hover: number | null = null;
   /** The finger's last moves on the page, for its speed as it lifts. */
   let moves: { t: number; p: Pt }[] = [];
@@ -53,7 +53,7 @@ export function createHoldMenu(deps: () => HoldMenuDeps) {
     d.onChange(
       open
         ? {
-            menu: { origin: open.origin, layout: open.layout, grade: open.climb.grade, hold: open.climb.hold, hold2: open.climb.hold2, enabled: open.enabled, wallName: open.climb.wallName },
+            menu: { origin: open.origin, layout: open.layout, grade: open.climb.grade, hold: open.climb.hold, hold2: open.climb.hold2, enabled: open.enabled, wallName: open.climb.wallName, chip: open.chip },
             hover,
             hotClimbId: open.climb.id,
           }
@@ -87,6 +87,7 @@ export function createHoldMenu(deps: () => HoldMenuDeps) {
       open = {
         climb,
         origin,
+        chip: chip.width,
         layout: petalLayout(origin, [layer.width, layer.height], d.side),
         enabled: [d.canFlash(climbId), true, true],
       };

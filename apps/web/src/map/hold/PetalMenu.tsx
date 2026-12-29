@@ -32,6 +32,10 @@ export type PetalMenuState = {
   does?: { line: string | null; end: string | null }[];
   /** Leaves the map sharp behind the petals, so the wall can be seen to change. */
   clear?: boolean;
+  /** How wide the climb's mark is on the map, px. */
+  chip?: number;
+  /** Pressed size of the climb's mark over the size it has in the middle of the dial: the middle starts there. */
+  from?: number;
 };
 
 /** Text on a petal filled with the zone's colour (climbsheet/zoneTint.ts ON_ACCENT). */
@@ -101,14 +105,19 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
               style={{ left: menu.origin[0], top: menu.origin[1] }}
               initial={{ opacity: 1 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              exit={{ opacity: 0, transition: menu.clear ? { duration: 0.04, delay: 0.14 } : { duration: 0.12 } }}
             >
               {menu.layout.petals.map((petal, i) => {
                 const enabled = menu.enabled[i] ?? true;
                 const picked = hover === i && enabled;
                 const rest = menu.clear ? 1 : !enabled ? 0.38 : picking && !picked ? 0.72 : 1;
+                // Clear: the three start as one, on Send, and open like a fan. The words go with them and stay level.
+                const fan = menu.clear && !calm ? menu.layout.petals[1].angle - petal.angle : 0;
                 const words = (dark: boolean) => (
-                  <div
+                  <motion.div
+                    initial={{ rotate: -fan }}
+                    animate={{ rotate: 0 }}
+                    transition={HOUSE_CURVE}
                     className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-px whitespace-nowrap text-fg"
                     style={{ left: petal.label[0], top: petal.label[1], opacity: menu.clear && !enabled ? 0.35 : 1, ...(accent && dark ? { color: ON_ACCENT } : {}) }}
                   >
@@ -126,7 +135,7 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                         {menu.does?.[i]?.end ?? 'Release to log'}
                       </small>
                     )}
-                  </div>
+                  </motion.div>
                 );
                 return (
                   <motion.div
@@ -136,10 +145,11 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                     data-petal-disabled={!enabled || undefined}
                     className="absolute"
                     style={{ left: -BOX, top: -BOX, width: BOX * 2, height: BOX * 2, transformOrigin: `${BOX}px ${BOX}px` }}
-                    initial={calm ? { opacity: 0 } : { scale: 0.55, opacity: 0 }}
-                    animate={{ scale: !calm && picked ? GROW : 1, opacity: rest }}
-                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                    transition={{ ...HOUSE_CURVE, delay: calm || entered ? 0 : i * 0.03 }}
+                    initial={calm ? { opacity: 0 } : menu.clear ? { scale: 0.8, rotate: fan, opacity: 0 } : { scale: 0.55, opacity: 0 }}
+                    animate={{ scale: !calm && picked && !menu.clear ? GROW : 1, rotate: 0, opacity: rest }}
+                    // The picked petal goes into the climb; the others only go.
+                    exit={menu.clear && picked && !calm ? { scale: 0.5, opacity: 0, transition: { duration: 0.16, ease: 'easeOut' } } : { opacity: 0, transition: { duration: menu.clear ? 0.08 : 0.12 } }}
+                    transition={menu.clear ? { ...HOUSE_CURVE, opacity: { duration: 0.06 } } : { ...HOUSE_CURVE, delay: calm || entered ? 0 : i * 0.03 }}
                     onAnimationComplete={() => open.current && setEntered(true)}
                   >
                     <div
@@ -193,8 +203,9 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                 data-petal-core
                 className="absolute"
                 style={{ left: 0, top: 0, x: '-50%', y: '-50%' }}
-                initial={calm ? { opacity: 0 } : { scale: 0.45, opacity: 0 }}
+                initial={calm ? { opacity: 0 } : menu.from ? { scale: menu.from, opacity: 1 } : { scale: 0.45, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
+                exit={menu.clear ? { opacity: 0, transition: { duration: 0.08 } } : undefined}
                 transition={HOUSE_CURVE}
               >
                 <div

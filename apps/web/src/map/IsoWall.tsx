@@ -200,7 +200,8 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
     const prev = seen.current;
     seen.current = flipSeq;
     const g = wipe.current;
-    if (!g || flipSeq <= prev) return;
+    // The Territory map has already played a wall I took (capture/TerritoryLayer.tsx).
+    if (!g || flipSeq <= prev || (look && layer?.holder && layer.holder.userId === viewer.userId)) return;
     gsap.killTweensOf(g);
     const soft = reduced || quietFlip;
     // The wipe is in the drawing only while it plays (see the group's `display`).

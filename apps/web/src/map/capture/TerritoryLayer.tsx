@@ -16,6 +16,7 @@ import { readableInk } from '../print';
 import type { Eyes } from '../territoryView';
 import { fightOn, inkPaint, myInk, pointsOn, scoreOn, type Scorer } from '../wallLook';
 import { axisOf, type Stretch } from '../wallCut';
+import { frontLeft } from './dialPreview';
 import { settle, sweepOn } from './sweep';
 
 /** One send playing on the map. `points` null: it is logged, but nothing says it counts for the wall. */
@@ -32,11 +33,13 @@ export type SendMoment = {
   walls: number;
 };
 
-type Props = { payload: GymPayload; layers: readonly LayerStateDTO[]; overlay: MapOverlay; eyes: Eyes; /** The wall whose score shows: the one being looked at, else my closest fight. */ at: string | null; moment: SendMoment | null; onDone: (id: number) => void };
+type Props = { payload: GymPayload; layers: readonly LayerStateDTO[]; overlay: MapOverlay; eyes: Eyes; /** The wall whose score shows: the one being looked at, else my closest fight. */ at: string | null; moment: SendMoment | null; onDone: (id: number) => void; /** The dial is open on `at`: I am in its score from 0. */ dialing?: boolean; /** Points I need to hold that wall, under its score. */ toTake?: number | null };
 
 /** Half the widest a score can be, and the room it needs over a wall: it stays on the screen. */
 const HALF = 128;
 const SCORE_H = 62;
+/** The line under the score. */
+const LINE_H = 19;
 const TOP = 74;
 /** The times below run this much faster: the slam lands about half a second after the send, as in the film the owner approved (2026-12-29). */
 const SPEED = 2;
@@ -60,7 +63,7 @@ const LIST_HALF = 124;
 const listH = (n: number) => 54 + Math.min(n, ROWS) * 26;
 
 /** The score over a wall: one line, or everybody with points on it once it is tapped. */
-function Score({ name, ends, all, open }: { name: string; ends: Scorer[]; all: Scorer[]; open: boolean }) {
+function Score({ name, ends, all, open, toTake = null }: { name: string; ends: Scorer[]; all: Scorer[]; open: boolean; toTake?: number | null }) {
   if (open) {
     return (
       <div data-wall-points className="vekt-glass-menu flex w-[248px] flex-col rounded-[18px] px-4 pt-3 pb-3.5">
@@ -100,6 +103,9 @@ function Score({ name, ends, all, open }: { name: string; ends: Scorer[]; all: S
           </>
         )}
       </span>
+      {toTake !== null && (
+        <span data-to-take className="text-[13px] leading-[15px] font-medium text-fg-muted tabular-nums">{toTake > 0 ? `${toTake} to take it` : 'Takes it'}</span>
+      )}
     </div>
   );
 }
@@ -136,22 +142,23 @@ function scoreAt(o: MapOverlay, wall: GymWall, half = HALF, h = SCORE_H) {
 }
 
 /** The room the score takes on the screen, or null when none shows: the walls' names keep out of it. */
-export function scoreBox(o: MapOverlay, layers: readonly LayerStateDTO[], eyes: Eyes, at: string | null): Box | null {
+export function scoreBox(o: MapOverlay, layers: readonly LayerStateDTO[], eyes: Eyes, at: string | null, line = false): Box | null {
   const wall = o.painted.find((p) => p.wall.id === at)?.wall;
   if (!wall || o.focusing || !scoreOn(layers.find((l) => l.unit === wall.id), eyes).length) return null;
-  const { x, y, off } = scoreAt(o, wall);
-  return off ? null : [x - HALF, y - SCORE_H, x + HALF, y];
+  const h = SCORE_H + (line ? LINE_H : 0);
+  const { x, y, off } = scoreAt(o, wall, HALF, h);
+  return off ? null : [x - HALF, y - h, x + HALF, y];
 }
 
-export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, onDone }: Props) {
+export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, onDone, dialing = false, toTake = null }: Props) {
   // The wall whose list is open; looking at another wall, a send, or a tap anywhere else closes it.
   const [opened, setOpened] = useState<string | null>(null);
   const wall = o.painted.find((p) => p.wall.id === (moment?.wallId ?? at))?.wall;
   const layer = moment ? moment.before : layers.find((l) => l.unit === wall?.id);
-  const ends = scoreOn(layer, eyes, moment?.points != null);
+  const ends = scoreOn(layer, eyes, dialing || moment?.points != null);
   const open = !moment && wall !== undefined && opened === wall.id;
   const all = open ? pointsOn(layer, eyes) : [];
-  const place = wall && scoreAt(o, wall, open ? LIST_HALF : HALF, open ? listH(all.length) : SCORE_H);
+  const place = wall && scoreAt(o, wall, open ? LIST_HALF : HALF, open ? listH(all.length) : SCORE_H + (toTake !== null ? LINE_H : 0));
   const shown = ends.length > 0 && wall !== undefined && (moment !== null || (!o.focusing && !place!.off));
   const tap = useTap(shown && !moment, () => setOpened(open ? null : wall!.id));
   useEffect(() => { if (opened && opened !== wall?.id) setOpened(null); }, [opened, wall?.id]);
@@ -172,8 +179,8 @@ export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, 
       <div className={`absolute ${open ? 'z-30' : ''}`} {...anchor(x, y, `fight:${wall.id}`)}>
         {shown && (
           <div ref={tap} data-moment-score="" role="button" tabIndex={moment ? -1 : 0} aria-expanded={open} aria-label={`${wall.name} points`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpened(open ? null : wall.id); } }} className={`absolute bottom-0 left-0 -translate-x-1/2 ${moment ? '' : 'pointer-events-auto cursor-pointer'}`}>
-            <div key={open ? 'all' : 'one'} className={open ? 'origin-bottom transition-[opacity,scale] duration-200 ease-out motion-reduce:transition-none starting:scale-95 starting:opacity-0' : ''}>
-              <Score name={wall.name} ends={r ? [l!, r] : [l!]} all={all} open={open} />
+            <div key={`${wall.id}:${open ? 'all' : 'one'}`} className={open ? 'origin-bottom transition-[opacity,scale] duration-200 ease-out motion-reduce:transition-none starting:scale-95 starting:opacity-0' : ''}>
+              <Score name={wall.name} ends={r ? [l!, r] : [l!]} all={all} open={open} toTake={toTake} />
             </div>
           </div>
         )}
@@ -207,12 +214,15 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
   // The words stay on the screen when the climb is near its edge.
   const px = Math.max(POP + 8, Math.min(o.size[0] - POP - 8, cx));
 
+  // Where the dial left the front on a wall this send does not take: it goes on from there. Read once, before the dial lets go of it.
+  const left = useRef(taken ? null : frontLeft(wall.id)).current;
+
   useLayoutEffect(() => {
     const root = box.current?.closest<HTMLElement>('[data-map-viewport]');
     if (!root || !box.current) return;
     const words = box.current.parentElement!;
     const q = <T extends Element = HTMLElement>(s: string) => words.querySelector<T & HTMLElement>(s);
-    const [pop, plus, score, title, num, bar] = [q('[data-moment-pop]'), q('[data-moment-plus]'), q('[data-moment-score]'), q('[data-moment-title]'), q('[data-score="mine"]'), q('[data-score-bar]')];
+    const [pop, plus, score, title, num] = [q('[data-moment-pop]'), q('[data-moment-plus]'), q('[data-moment-score]'), q('[data-moment-title]'), q('[data-score="mine"]')];
     const sweep = m.points === null || m.after === undefined ? null : sweepOn(root, wall, inkPaint(ink));
     const els = [...root.querySelectorAll<SVGGElement>(`[data-walls] > [data-wall-id="${CSS.escape(wall.id)}"], [data-react="lift"]`)].filter((e) => !e.matches('[data-react="lift"]') || e.closest('[data-layer]')?.getAttribute('data-wall') === wall.id);
     let cleared = false;
@@ -241,14 +251,20 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
     const s0: Stretch = start ?? (rival ? myEnd : [c, c]);
     const band = { lo: s0[0], hi: s0[1], thick: 1.6 };
     const draw = () => sweep?.to([band.lo, band.hi], band.thick);
-    const [n0, n1] = [myPoints(m.before, me.id), myPoints(m.after, me.id)];
+    if (left) Object.assign(band, { lo: left.lo, hi: left.hi });
+    const [n0, n1] = [left ? left.n : myPoints(m.before, me.id), myPoints(m.after, me.id)];
     const other = Math.max(0, ...(m.before?.standings ?? []).filter((s) => s.userId !== me.id).map((s) => s.live));
     const count = { n: n0 };
     const tell = () => {
+      // Looked up each time: turning the map can swap the two sides.
+      const [num, bar] = [q('[data-score="mine"]'), q('[data-score-bar]')];
+      if (bar) bar.dataset.mine = bar.closest('[data-fight]')?.querySelector('[data-score]')?.getAttribute('data-score') === 'mine' ? '1' : '0';
       if (num) num.textContent = String(Math.round(count.n));
       if (num && bar) bar.style.width = `${(bar.dataset.mine === '0' ? 1 - count.n / (count.n + other) : count.n / (count.n + other)) * 100}%`;
     };
-    if (bar) bar.dataset.mine = bar.closest('[data-fight]')?.querySelector('[data-score]')?.getAttribute('data-score') === 'mine' ? '1' : '0';
+    tell();
+    /** The count is written over React's own number: put that back, or an undone send leaves its points on the wall. */
+    const restore = () => { count.n = myPoints(m.before, me.id); tell(); };
 
     if (reduced) {
       // No movement: the words fade in and out, and the wall changes under them.
@@ -258,8 +274,8 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
       if (taken && score) score.style.opacity = '0';
       count.n = n1;
       tell();
-      tl.fromTo([pop, title].filter(Boolean), { opacity: 0 }, { opacity: 1, duration: 0.15 }).to({}, { duration: 1.6 }).to([pop, title, score].filter(Boolean), { opacity: 0, duration: 0.15 });
-      return () => { hush(); tl.kill(); finish(); };
+      tl.fromTo([pop, title].filter(Boolean), { opacity: 0 }, { opacity: 1, duration: 0.15 }).to({}, { duration: 1.6 }).to([pop, title, taken && score].filter(Boolean), { opacity: 0, duration: 0.15 });
+      return () => { hush(); tl.kill(); restore(); finish(); };
     }
 
     // The press: the climb's own mark pops, big, where the finger was.
@@ -272,7 +288,7 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
     if (!sweep || !end) {
       if (num) tl.to(count, { n: n1, duration: 0.35, ease: 'power2.out', onUpdate: tell }, 0.15);
       tl.to(pop, { opacity: 0, y: -14, duration: 0.2, ease: 'power2.in' }, 0.95);
-      return () => { hush(); tl.kill(); finish(); };
+      return () => { hush(); tl.kill(); restore(); finish(); };
     }
 
     draw();
@@ -282,7 +298,7 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
       tl.to(band, { lo: end[0], hi: end[1], duration: 0.42, ease: 'power3.out', onUpdate: draw }, 0.16);
       tl.to(band, { thick: 3.4, duration: 0.1, onUpdate: draw }, 0.16).to(band, { thick: end[0] <= 0 && end[1] >= 1 ? 0 : 1.6, duration: 0.3, onUpdate: draw }, 0.4);
       tl.to(pop, { opacity: 0, y: -14, duration: 0.2, ease: 'power2.in' }, 1);
-      return () => { hush(); tl.kill(); finish(); };
+      return () => { hush(); tl.kill(); restore(); finish(); };
     }
 
     // The capture. My colour runs along the wall at one steady beat, from my end of it, and picks up each climb as it passes.
@@ -332,7 +348,7 @@ function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMo
     tl.fromTo(title, { scale: 1.18, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.26, ease: 'power3.out' }, LAND - 0.02);
     tl.fromTo(q('[data-moment-under]'), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.24, ease: 'power3.out' }, LAND + 0.24);
     tl.to(title, { opacity: 0, y: -12, duration: 0.25, ease: 'power2.in' }, LAND + 2);
-    return () => { hush(); ticks.end(); tl.kill(); gsap.killTweensOf(marks); gsap.set(marks, { clearProps: 'transform' }); root.querySelectorAll('path[data-sweep], polygon[data-sweep]:not([data-fk] *)').forEach((el) => el.remove()); finish(); };
+    return () => { hush(); ticks.end(); tl.kill(); gsap.killTweensOf(marks); gsap.set(marks, { clearProps: 'transform' }); root.querySelectorAll('path[data-sweep], polygon[data-sweep]:not([data-fk] *)').forEach((el) => el.remove()); restore(); finish(); };
   }, []);
 
   return (

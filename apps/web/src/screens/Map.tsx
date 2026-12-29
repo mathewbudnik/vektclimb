@@ -481,9 +481,11 @@ export function MapScreen() {
     return { held, tries, of: [of(1), of(tryOf(tries, false)), of(tries + 2)] };
   }, [holdMenu.hotClimbId, dial]);
   const mineIn = (l: LayerStateDTO | undefined) => l?.standings.find((s) => s.userId === userId)?.live ?? 0;
-  const endOf = (l: LayerStateDTO | undefined) => (l?.holder?.userId === userId ? 'Yours' : l?.standings[0] ? `${l.standings[0].live - mineIn(l) + 1} short` : null);
+  // The holder keeps a tie, so it takes one step more than they have.
+  const gapOn = (l: LayerStateDTO | undefined) => (!l?.holder ? null : l.holder.userId === userId ? 0 : Math.round((l.standings.find((s) => s.userId === l.holder!.userId)?.live ?? 0) - mineIn(l)) + (payload?.gym.config.handicap?.step ?? 1));
+  const endOf = (l: LayerStateDTO | undefined) => { const gap = gapOn(l); return gap === null ? null : gap === 0 ? 'Yours' : `${gap} short`; };
   const dialMenu = holdMenu.menu && dialled
-    ? { ...holdMenu.menu, accent: eyes.me ? myInk(eyes) : holdMenu.menu.accent, clear: dial === 'b', does: dialled.of.map((o, i) => ({
+    ? { ...holdMenu.menu, from: dial === 'b' && holdMenu.menu.chip ? (holdMenu.menu.chip * 0.92) / 60 : undefined, accent: eyes.me ? myInk(eyes) : holdMenu.menu.accent, clear: dial === 'b', does: dialled.of.map((o, i) => ({
         line: !o || !holdMenu.menu!.enabled[i] ? null : i === 2 ? `then +${o.points}` : `+${o.points}`,
         end: i === 2 || dial === 'b' ? null : endOf(o?.after),
       })) }
@@ -491,7 +493,9 @@ export function MapScreen() {
   useDialPreview(payload, eyes, dial === 'b' && dialled && game ? {
     wallId: dialled.held.wallId, climbId: dialled.held.id, before: dialled.of[1]?.before,
     after: holdMenu.hover === 0 || holdMenu.hover === 1 ? dialled.of[holdMenu.hover]?.after : null,
-  } : null);
+  } : null, game?.moment ? { id: game.moment.id, wallId: game.moment.wallId, takes: game.moment.points !== null && game.moment.before?.holder?.userId !== userId && game.moment.after?.holder?.userId === userId } : null, game?.layers);
+  const triesNow = (id: string) => Math.max(mapLog.triesOf(id), mapLog.bar?.kind === 'try' && mapLog.bar.climb.id === id ? mapLog.bar.tries : 0);
+  const tries = dial === 'b' && game && userId ? { of: triesNow, as: new URLSearchParams(globalThis.window?.location?.search).get('tries') === 'count' ? 'count' as const : 'notch' as const } : null;
   // The bar as it is now, for after the await: a newer send may own it by then and must not be dismissed.
   const barNow = useRef(mapLog.bar);
   barNow.current = mapLog.bar;
@@ -639,6 +643,17 @@ export function MapScreen() {
   const [onlyOf, setOnlyOf] = useState<string | null>(null);
   const wallIds = useMemo(() => (mapFirst && mapLayers.layer === 'territory' && payload ? new Set(payload.walls.map((w) => w.id)) : null), [mapFirst, mapLayers.layer, payload]);
   const [atWall, setAtWall] = useState<string | null>(null);
+  // The score is the held climb's wall while the dial is open, else the wall being looked at, else my closest fight.
+  const dialB = dial === 'b' ? dialled : null;
+  const scoreWall = dialB?.held.wallId ?? atWall ?? game?.next ?? null;
+  // ?dial=b: under it, what it takes to hold that wall, counting the choice under the finger or the send playing.
+  const toTake = (() => {
+    const wallId = game?.moment?.wallId ?? scoreWall;
+    const now = game?.layers.find((l) => l.unit === wallId);
+    const was = game?.moment ? game.moment.before : now;
+    if (dial !== 'b' || !was?.holder || was.holder.userId === userId) return null;
+    return gapOn(game?.moment ? game.moment.after : dialB && holdMenu.hover !== null && holdMenu.hover < 2 ? dialB.of[holdMenu.hover]?.after : now);
+  })();
   const held = wallIds && shares(layers, wallIds, eyes);
   // Someone picked who has since lost their last wall is no longer picked.
   const onlyShown = held?.people.some((p) => p.id === onlyOf) ? onlyOf : null;
@@ -824,7 +839,7 @@ export function MapScreen() {
             mapFirst
               ? (o) => {
                   lastOverlay.current = o;
-                  return <><MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={(id) => { setLooking(id); setAtWall(id); }} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} keepOff={game && scoreBox(o, game.layers, eyes, atWall ?? game.next)} />{game && <TerritoryLayer payload={payload} layers={game.layers} overlay={o} eyes={eyes} at={atWall ?? game.next} moment={game.moment} onDone={game.done} />}</>;
+                  return <><MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={(id) => { setLooking(id); setAtWall(id); }} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} keepOff={game && scoreBox(o, game.layers, eyes, scoreWall, toTake !== null)} tries={tries} />{game && <TerritoryLayer payload={payload} layers={game.layers} overlay={o} eyes={eyes} at={scoreWall} dialing={dialB !== null} toTake={toTake} moment={game.moment} onDone={game.done} />}</>;
                 }
               : undefined
           }
