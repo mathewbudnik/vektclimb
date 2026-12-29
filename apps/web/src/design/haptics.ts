@@ -43,6 +43,11 @@ function vibrate(pattern: number | number[]): void {
  */
 export const haptics = {
   impactLight: (): void => haptic('tick'),
+  /** A wall changes hands (map/capture): the hardest knock there is, on the frame the colour lands. */
+  impactHeavy: (): void => {
+    void nativeHaptic('heavy');
+    vibrate([30, 30, 50]);
+  },
   selectionChanged: (): void => {
     void nativeHaptic('selection');
     vibrate(4);

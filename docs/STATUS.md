@@ -3,6 +3,10 @@
 Read this first when you come back. Update it whenever a task lands or starts.
 Last updated: 2026-12-29.
 
+## In progress: the territory game (branch `claude/territory-walls`, not merged, not on staging)
+
+Built 2026-12-29 behind `VITE_TERRITORY=1`, so the live site and phone apps do not show it: held walls in their holders' colours, dividers, the contested wall with its score, the capture on the wall itself, and the Territory switch in Map layers (`apps/web/src/map/capture/`, `wallLook.ts`, `wallCut.ts`, `dividers.ts`). One rule changed in the engine, and that part is not behind the switch: a wall is contested only while a challenger within 100 points has climbed since its holder last did. Staging has the game off (`GAME_OFF_GYMS="*"` in `wrangler.staging.jsonc`), which has to change before it can be tried there. Known gap: a send logged from the climb sheet has no capture moment.
+
 ## Live now
 
 vektclimb.com runs `main` at `ffd9fbb4`, deployed 2026-12-28 (version `9293454e`, no migration; owner: "Ship it"). #250: while a gym still follows Plastic, the setting day says "View only. This gym still follows Plastic." under the status line. The owner could not find the strip start on the iPhone build: live Silver Street has `run_by_vekt` 0, which hides every strip and assignment control, and nothing said so. **The strip flow can only be tried on staging** (`run_by_vekt` 1 there). Checked on the deployed commit: type-check, 7,418 unit tests, the full browser suite (1,325 passed, none failed); on live, signed out: the map at 390 px and desktop, the setter sign-in page, the new code served, two cron triggers. Not checked: the notice on live behind sign-in. Not in the iPhone app (build 3098 predates it).

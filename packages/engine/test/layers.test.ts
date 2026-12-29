@@ -46,7 +46,7 @@ describe('scoreLayers', () => {
 
   it('200 vs 220 is contested and the leader holds', () => {
     const m = run([
-      asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[1], 'CORE', T0),
+      asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[1], 'CORE', T0 + 1),
       asc('3', 'v', core[2], 'CORE', T0), asc('4', 'v', core[3], 'CORE', T0, { isFlash: true }),
     ]).get('A')!;
     expect(m.holder).toBe('v');
@@ -59,7 +59,7 @@ describe('scoreLayers', () => {
     const l = scoreLayers({
       ascents: [
         asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[1], 'CORE', T0),
-        asc('3', 'v', core[2], 'CORE', T0), asc('4', 'v', base[0], 'CORE', T0),
+        asc('3', 'v', core[2], 'CORE', T0), asc('4', 'v', base[0], 'CORE', T0 + 1),
       ],
       climbs: base, walls, cfg: cfg2, now: T0 + H, turfStartAt: {},
     }).get('A')!;
@@ -182,7 +182,14 @@ describe('scoreLayers', () => {
       expect(contested(100, T0 + 1 * H, T0 + 48 * H).contested).toBe(true);
     });
     it.each([[100, true], [99, false]])('gap boundary: 300 vs 100+%i', (w, expected) => {
-      expect(contested(w, T0, T0 + H).contested).toBe(expected);
+      expect(contested(w, T0 + 1, T0 + H).contested).toBe(expected);
+    });
+    it('quiet once the holder has climbed here since: a wall just defended, or just taken, is nobody else\'s fight', () => {
+      expect(contested(100, T0 + 1 * H, T0 + 1.5 * H).contested).toBe(true);
+      // Level on points at T0 + 1 h; the challenger's next send takes the wall, and the last holder has not answered yet.
+      const take = [asc('1', 'u', core[0], 'CORE', T0), asc('2', 'v', core[1], 'CORE', T0 + H), asc('3', 'v', core[2], 'CORE', T0 + 2 * H)];
+      const l = run(take, T0 + 3 * H).get('A')!;
+      expect([l.holder, l.contested]).toEqual(['v', false]);
     });
     it('not contested once 48h pass since the challenger\'s last scoring send', () => {
       expect(contested(100, T0 + 1 * H, T0 + 50 * H).contested).toBe(false);

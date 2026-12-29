@@ -14,6 +14,9 @@ import { FloorScreen } from './FloorScreen';
 import { IsoWall } from './IsoWall';
 import { wallPaint, type WallPaint } from './wallColours';
 import { paintOrder } from './paintOrder';
+import { dividerPaths, dividersOf, withDividers, type Divider } from './dividers';
+import { Slab } from './Slab';
+import type { WallLook } from './wallLook';
 import { RESET_TOP, wallTops } from './wallTops';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, nearestFor, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
@@ -32,6 +35,7 @@ import {
   emphasisFor,
   graded,
   toScreen,
+  mutedOpacity,
   wallReadout,
   type Box,
   type Pt,
@@ -146,6 +150,8 @@ type Props = {
   zoneTops?: boolean;
   /** Territory: wall id to the ink its top takes instead (territoryView.ts). A wall being reset stays grey. */
   topInks?: ReadonlyMap<string, string>;
+  /** The Territory map (wallLook.ts): each wall in its holder's colour, with a divider wherever two zones meet. Left out: the plain grey walls. */
+  looks?: ReadonlyMap<string, WallLook>;
   /** Map-first: a handle to glide the camera (home, or frame some walls: from lab/halftone-map/HtMap.tsx). */
   api?: Ref<MapApi>;
   /** Map-first: the camera began to move (true) or settled (false). `away`: it settled somewhere other than the home view; `k`: the zoom it settled at. */
@@ -429,7 +435,9 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, zoneTops = false, topInks, api, onMoving, onZoom, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null, focusWallId = null }: Props) {
+const NO_SLABS: readonly Divider[] = [];
+
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, zoneTops = false, topInks, looks, api, onMoving, onZoom, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null, focusWallId = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -490,6 +498,11 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   /** Flat walls: the game-off map, or any map given one paint. */
   const flat = flatWalls || onePaint !== undefined;
   const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);
+  const slabs = useMemo(() => (looks ? dividersOf(payload.walls) : NO_SLABS), [Boolean(looks), payload]);
+  const slabsRef = useRef(slabs);
+  slabsRef.current = slabs;
+  const drawing = useMemo(() => withDividers(walls, slabs), [walls, slabs]);
+  const slabPaths = useMemo(() => (slabs.length > 0 ? dividerPaths(slabs, placed, { angle }) : null), [slabs, placed, angle]);
   // Keyed on whether an overlay is on, not on the callback itself (a new arrow each render), so the rows' layout only recomputes with the camera, angle or walls.
   const hasOverlay = Boolean(overlay);
   const painted = useMemo<PlacedWall[]>(() => (hasOverlay ? walls.map((w) => ({ wall: w, faces: facesOf.get(w.id) ?? [] })) : []), [hasOverlay, walls, facesOf]);
@@ -648,7 +661,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     t.raf = requestAnimationFrame(turnFrame);
     t.ix ??= indexWalls(viewportRef.current!);
     const placedNow = payload.walls.map((w) => placeWall(w, { angle: c.angle }, { all: true }));
-    if (t.ix) writeTurn(t.ix, placedNow, { angle: c.angle });
+    if (t.ix) writeTurn(t.ix, placedNow, { angle: c.angle }, true, slabsRef.current);
     floorLive.current?.(c.angle);
     // The overlay (marks, names, counts, heat) turns with the walls.
     const sz = sizeRef.current;
@@ -671,7 +684,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (!t.ix) return;
     // The print screens come back with the final frame, so React's settle starts from them.
     t.ix.flat = false;
-    if (final) writeTurn(t.ix, payload.walls.map((w) => placeWall(w, { angle: final.angle }, { all: true })), { angle: final.angle }, false);
+    if (final) writeTurn(t.ix, payload.walls.map((w) => placeWall(w, { angle: final.angle }, { all: true })), { angle: final.angle }, false, slabsRef.current);
     restoreOrder(t.ix);
   };
 
@@ -1455,9 +1468,16 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
                 <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={lifted !== null || areaIds !== null} areaDim={lifted === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} plain={flatWalls} hybrid={bare} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
-                {walls.map((w) => (
+                {drawing.map((item) => {
+                  if ('divider' in item) {
+                    const d = slabPaths?.get(item.divider.id);
+                    return d && <Slab key={item.divider.id} id={item.divider.id} paths={d} opacity={item.divider.walls.every((id) => emphasis.get(id) === 'muted') ? mutedOpacity(lifted !== null || areaIds !== null) : 1} />;
+                  }
+                  const w = item.wall;
+                  return (
                   <IsoWall
                     key={w.id}
+                    look={looks?.get(w.id)}
                     wall={w}
                     faces={facesOf.get(w.id) ?? []}
                     viewer={viewer}
@@ -1478,7 +1498,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
                     top={tops?.get(w.id)}
                     k={tops ? (baseView ?? committed).k : undefined}
                   />
-                ))}
+                  );
+                })}
                 </g>
               </g>
             </svg>
@@ -1491,7 +1512,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
             <svg ref={shadowRef} data-shadow aria-hidden="true" className="absolute inset-0 size-full overflow-visible opacity-0" style={worldStyle}>
               <g data-react="shadow">
               <g transform={transformOf(committed)}>
-                {liftWall && (
+                {liftWall && !looks && (
                   <IsoWall wall={liftWall} faces={facesOf.get(liftWall.id) ?? []} viewer={viewer} climbs={[]} layer={undefined} mode="shadow" />
                 )}
               </g>
@@ -1512,6 +1533,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
                 {liftWall && (
                   <IsoWall
                     wall={liftWall}
+                    look={looks?.get(liftWall.id)}
                     faces={facesOf.get(liftWall.id) ?? []}
                     viewer={viewer}
                     climbs={byWall.get(liftWall.id) ?? []}

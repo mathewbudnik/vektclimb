@@ -1,4 +1,4 @@
-import { plasticName, structureOf, type GymSlug, type InkId, type LayerStateDTO } from '@vekt/shared';
+import { gymInfo, plasticName, structureOf, type GymSlug, type InkId, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -19,7 +19,7 @@ import { pushDenied, usePush } from '../push/usePush';
 import type { PayoffRun } from '../log/Payoff';
 import { TagOnly, tagRunFor } from '../log/TagOnly';
 import { TickMoment, type CaptureContext, type TickRun } from '../log/TickMoment';
-import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
+import { cachedFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { showsTakeLine, tickView } from '../log/tickView';
 import { beatLine } from '../map/bountyCopy';
 import type { Prediction } from '../map/logReaction';
@@ -58,7 +58,13 @@ import { Glass } from '../design/GlassButton';
 import { readMapView, writeMapView } from '../map/mapViewStorage';
 import { climberHex, readableInk, type MapView } from '../map/print';
 import { ViewSwitch } from '../map/ViewSwitch';
-import { CheckInStatus } from '../log/CheckInStatus';
+import { CheckInStatus, useCheckIn } from '../log/CheckInStatus';
+import { canTake, fixAtGym } from '../log/checkIn';
+import { TERRITORY_GAME } from '../territoryGame';
+import { TerritoryLayer, scoreBox } from '../map/capture/TerritoryLayer';
+import { meOf, useTerritoryGame } from '../map/capture/useTerritoryGame';
+import { useTerritorySwitch } from '../map/territorySwitch';
+import { fightOn } from '../map/wallLook';
 import { TodayCapsule } from '../map/TodayCapsule';
 import { LOG_SHEET_FRAC } from '../log/logSheet';
 import { hideNames, wallStakes } from '../log/wallStake';
@@ -132,7 +138,7 @@ export function MapScreen() {
   const crew = useCrew(Boolean(me.data?.crewId));
   const reported = useMyReports(me.data?.profileComplete === true);
   const sent = useSent(slug, Boolean(me.data));
-  const mapLayers = useMapLayers(slug, Boolean(me.data), gameOn);
+  const mapLayers = useMapLayers(slug, Boolean(me.data), gameOn && !TERRITORY_GAME);
   const viewer = useMemo(
     () => ({
       userId: me.data?.id ?? null,
@@ -415,6 +421,14 @@ export function MapScreen() {
     const queued = [...queuedSent].filter(([, g]) => g === slug).map(([id]) => id);
     return queued.length === 0 ? sent.data : new Set([...(sent.data ?? []), ...queued]);
   }, [sent.data, queuedSent, slug]);
+  // The Territory map (territoryGame.ts): held walls in their holders' colours, and a send answered on the wall itself.
+  const [territoryOn, flipTerritory] = useTerritorySwitch();
+  const playing = TERRITORY_GAME && mapFirst && gameOn;
+  const nameFor = useNameFor();
+  const liveLayers = useMemo(() => [...live.layers.values()], [live.layers]);
+  const eyes: Eyes = { me: me.data ? { id: me.data.id, ink: me.data.ink } : null, hiddenIds: viewer.hiddenIds, nameFor };
+  const game = useTerritoryGame({ on: playing && territoryOn, payload, layers: liveLayers, eyes, me: me.data?.profileComplete ? meOf(me.data) : null });
+  const { state: checkIn, closed } = useCheckIn();
   const mapLog = useMapLog({
     gym: slug,
     userId,
@@ -423,8 +437,9 @@ export function MapScreen() {
     perSend,
     sentIds: sentOrQueued,
     serverSent: sent.data,
-    onSettled,
+    onSettled: (wallId, status) => void onSettled(wallId, status).then(() => game?.settled(wallId, status)),
     onOutcome: (climb, outcome) => {
+      if (playing) return;
       const run = captureRun(climb, outcome, { gameOn, me: userId, perSend });
       if (run) setMapCapture(run);
     },
@@ -441,7 +456,12 @@ export function MapScreen() {
     climbOf,
     canFlash: (id) => mapLog.triesOf(id) === 0,
     canLog: me.data === undefined ? null : userId !== null,
-    onPick: (action, climb) => (action === 'try' ? mapLog.logTry(climb) : mapLog.logSend(climb, action === 'flash')),
+    onPick: (action, climb) => {
+      if (action === 'try') return mapLog.logTry(climb);
+      const again = Boolean(sentOrQueued?.has(climb.id)) || mapLog.localSent.has(climb.id);
+      game?.sent(climb, action === 'flash' && !again && mapLog.triesOf(climb.id) === 0, !again && canTake(checkIn, 'today', fixAtGym(cachedFix(), gymInfo(slug)), closed));
+      mapLog.logSend(climb, action === 'flash');
+    },
     onOpen: mapLog.warm,
     // Signed out or profile unfinished: a send is blocked with the sign-in note on the bar, nothing is logged.
     onBlocked: (climb) => mapLog.logSend(climb, false),
@@ -517,7 +537,7 @@ export function MapScreen() {
     if (mapLog.localSent.size === 0) return sentOrQueued;
     return sentOrQueued ? new Set([...sentOrQueued, ...mapLog.localSent]) : mapLog.localSent;
   }, [signedIn, sentOrQueued, mapLog.localSent]);
-  const dockRows = layerRows(Boolean(me.data), gameOn, mapLayers, sentOnMap?.size ?? 0);
+  const dockRows = layerRows(Boolean(me.data), gameOn && !playing, mapLayers, sentOnMap?.size ?? 0);
   // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
   const [storedFilter, setFilter] = useClimbFilter(slug);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -587,13 +607,12 @@ export function MapScreen() {
   const clearFilter = useCallback(() => setFilter(cleared(filter)), [setFilter, filter]);
   // One territory for the whole gym; older servers sent one per tier, and the first stands in.
   const territory = live.territory?.territory[0] ?? null;
-  const layers = useMemo(() => [...live.layers.values()], [live.layers]);
+  const layers = liveLayers;
   layersNow.current = layers;
   // Territory (map/territoryView.ts): who holds which wall, in their inks. `onlyOf`: the one climber whose walls are shown.
   const [onlyOf, setOnlyOf] = useState<string | null>(null);
-  const nameFor = useNameFor();
-  const eyes: Eyes = { me: me.data ? { id: me.data.id, ink: me.data.ink } : null, hiddenIds: viewer.hiddenIds, nameFor };
   const wallIds = useMemo(() => (mapFirst && mapLayers.layer === 'territory' && payload ? new Set(payload.walls.map((w) => w.id)) : null), [mapFirst, mapLayers.layer, payload]);
+  const [atWall, setAtWall] = useState<string | null>(null);
   const held = wallIds && shares(layers, wallIds, eyes);
   // Someone picked who has since lost their last wall is no longer picked.
   const onlyShown = held?.people.some((p) => p.id === onlyOf) ? onlyOf : null;
@@ -779,7 +798,7 @@ export function MapScreen() {
             mapFirst
               ? (o) => {
                   lastOverlay.current = o;
-                  return <MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={setLooking} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} />;
+                  return <><MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={(id) => { setLooking(id); setAtWall(id); }} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} keepOff={game && scoreBox(o, game.layers, eyes, atWall ?? game.next)} />{game && <TerritoryLayer payload={payload} layers={game.layers} overlay={o} eyes={eyes} at={atWall ?? game.next} moment={game.moment} onDone={game.done} />}</>;
                 }
               : undefined
           }
@@ -791,6 +810,7 @@ export function MapScreen() {
           quiet={mapFirst}
           zoneTops={mapFirst}
           topInks={topInks}
+          looks={game?.looks}
           api={mapApi}
           onMoving={mapFirst ? onMoving : undefined}
           onZoom={mapFirst ? zoomTo : undefined}
@@ -862,7 +882,7 @@ export function MapScreen() {
                 calm={calm && !selected && !zonesOpen && !logging}
                 rows={dockRows}
                 layer={mapLayers.layer}
-                onUndo={mapLog.undo}
+                onUndo={() => { if (mapLog.bar?.kind === 'send') game?.undone(); mapLog.undo(); }}
                 onDetails={() => void openDetails()}
                 onDismiss={mapLog.dismiss}
                 onUp={setBarUp}
@@ -990,7 +1010,7 @@ export function MapScreen() {
   }
 
   const lookingAt = looking ? payload?.walls.find((w) => w.id === looking) : undefined;
-  const place = lookingAt && payload && { id: lookingAt.id, name: lookingAt.name, detail: zoneDetail(payload.climbs.filter((c) => c.wallId === lookingAt.id && graded(c)).length, lookingAt.setStatus === 'stripped', lookingAt.beingSet), score: wallIds ? wallScore(layers.find((l) => l.unitKind === 'wall' && l.unit === lookingAt.id), eyes) : [] };
+  const place = lookingAt && payload && { id: lookingAt.id, name: lookingAt.name, detail: zoneDetail(payload.climbs.filter((c) => c.wallId === lookingAt.id && graded(c)).length, lookingAt.setStatus === 'stripped', lookingAt.beingSet), score: wallIds || (game && !fightOn(game.layers.find((l) => l.unit === lookingAt.id), eyes)) ? wallScore((game?.layers ?? layers).find((l) => l.unitKind === 'wall' && l.unit === lookingAt.id), eyes) : [] };
 
   if (mapFirst)
     return (
@@ -1014,6 +1034,7 @@ export function MapScreen() {
               layer={mapLayers.layer}
               onLayer={(l) => { setOnlyOf(null); mapLayers.setLayer(l); }}
               onMenu={mapLayers.menuOpened}
+              territory={playing ? { on: territoryOn, flip: flipTerritory } : undefined}
               place={place && { ...place, onOpen: (anchor) => setZoneAsk({ wallId: place.id, anchor }) }}
               offline={netDown}
             />

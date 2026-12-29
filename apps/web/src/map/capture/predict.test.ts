@@ -1,0 +1,62 @@
+import type { LayerStateDTO } from '@vekt/shared';
+import { describe, expect, it } from 'vitest';
+import type { Eyes } from '../territoryView';
+import { fightOn, nextFight, wallLook } from '../wallLook';
+import { withPending, withSend, type Me } from './predict';
+
+const me: Me = { userId: 'me', displayName: 'Me', ink: 'pink' };
+const p = (id: string, live: number, ink: 'blue' | 'green' | 'pink' = 'blue') => ({ userId: id, displayName: id, ink, live });
+const wall = (standings: ReturnType<typeof p>[], contested = false, id = 'w'): LayerStateDTO => ({ key: id, unit: id, unitKind: 'wall', holder: standings[0] ? { userId: standings[0].userId, displayName: standings[0].displayName, ink: standings[0].ink } : null, heldPct: 0.6, contested, fading: false, standings });
+const eyes: Eyes = { me: { id: 'me', ink: 'pink' }, hiddenIds: new Set(), nameFor: (_, n) => n };
+
+describe('withSend', () => {
+  it('an empty wall is mine at once', () => {
+    const l = withSend(undefined, 'w', me, 100);
+    expect([l.holder?.userId, l.contested]).toEqual(['me', false]);
+  });
+  it('passing the holder takes it, and it is quiet until they climb again', () => {
+    const l = withSend(wall([p('ana', 340), p('me', 298, 'pink')], true), 'w', me, 100);
+    expect([l.holder?.userId, l.standings[0]!.live, l.contested]).toEqual(['me', 398, false]);
+  });
+  it('a tie leaves the wall with its holder', () => {
+    expect(withSend(wall([p('ana', 200), p('me', 100, 'pink')]), 'w', me, 100).holder?.userId).toBe('ana');
+  });
+  it('coming within 100 points starts a fight; further off does not', () => {
+    expect(withSend(wall([p('ana', 300)]), 'w', me, 200).contested).toBe(true);
+    expect(withSend(wall([p('ana', 300)]), 'w', me, 100).contested).toBe(false);
+  });
+});
+
+describe('withPending', () => {
+  const pending = [{ clientKey: 1, climbId: 'c', wallId: 'w', points: 100, reaches: 398 }];
+  it('counts a send until the server has it, and never twice', () => {
+    const before = wall([p('ana', 340), p('me', 298, 'pink')]);
+    expect(withPending([before], pending, me)[0]!.holder?.userId).toBe('me');
+    const after = wall([p('me', 398, 'pink'), p('ana', 340)]);
+    expect(withPending([after], pending, me)[0]).toBe(after);
+  });
+});
+
+describe('what a wall looks like', () => {
+  it('one colour when it is quiet, however many climbers are on it', () => {
+    const l = wall(Array.from({ length: 5 }, (_, i) => p(`c${i}`, 300 - i)));
+    expect(wallLook(l, eyes).rival).toBeNull();
+  });
+  it('two at most in a fight: the holder and the next, the holder never under half', () => {
+    const l = wall([p('ana', 340), p('me', 338, 'pink'), p('zed', 337, 'green')], true);
+    const f = fightOn(l, eyes)!;
+    expect(f.ends.map((e) => e.id)).toEqual(['ana', 'me']);
+    expect(f.share).toBeGreaterThanOrEqual(0.5);
+  });
+  it('each climber keeps their end of the wall when it changes hands', () => {
+    const a = fightOn(wall([p('ana', 340), p('me', 300, 'pink')], true), eyes)!;
+    const b = fightOn(wall([p('me', 400, 'pink'), p('ana', 340)], true), eyes)!;
+    expect(a.ends.map((e) => e.id)).toEqual(b.ends.map((e) => e.id));
+  });
+  it('the fight to show is my closest one, never somebody else’s', () => {
+    const theirs = wall([p('ana', 200), p('bo', 199, 'green')], true, 'x');
+    const far = wall([p('ana', 340), p('me', 260, 'pink')], true, 'far');
+    const near = wall([p('ana', 340), p('me', 320, 'pink')], true, 'near');
+    expect(nextFight([theirs, far, near], eyes)).toBe('near');
+  });
+});

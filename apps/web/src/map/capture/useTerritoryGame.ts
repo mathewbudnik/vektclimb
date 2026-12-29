@@ -1,0 +1,95 @@
+// The Territory map's state (owner 2026-12-29): who holds what as it is drawn, my own sends counted at the press, and the moment
+// playing. The server's layers win as soon as they have a send; one it refuses, or one undone, goes back quietly.
+import { defaultInk, type GymPayload, type LayerStateDTO, type TierName } from '@vekt/shared';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { predictPoints } from '../../log/Payoff';
+import type { MapLogClimb } from '../hold/useMapLog';
+import type { Eyes } from '../territoryView';
+import { nextFight, wallLook, type WallLook } from '../wallLook';
+import { pointsOf, withPending, withSend, type Me, type Pending } from './predict';
+import type { SendMoment } from './TerritoryLayer';
+
+type Args = {
+  on: boolean;
+  payload: GymPayload | undefined;
+  layers: readonly LayerStateDTO[];
+  eyes: Eyes;
+  me: (Me & { tier: TierName }) | null;
+};
+
+export type TerritoryGame = {
+  looks: ReadonlyMap<string, WallLook>;
+  /** The layers as drawn, my unconfirmed sends counted. */
+  layers: LayerStateDTO[];
+  /** The fight worth showing from the whole-gym view. */
+  next: string | null;
+  moment: SendMoment | null;
+  /** A send was just logged on the map. `counts`: it would take territory (here, today, a climb not sent before). */
+  sent: (climb: MapLogClimb, flash: boolean, counts: boolean) => void;
+  undone: () => void;
+  /** The server answered for a wall, and the layers have been read again. */
+  settled: (wallId: string, status: string) => void;
+  done: (id: number) => void;
+};
+
+export function useTerritoryGame({ on, payload, layers: live, eyes, me }: Args): TerritoryGame | null {
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [moment, setMoment] = useState<SendMoment | null>(null);
+  const seq = useRef(0);
+  const layers = useMemo(() => withPending(live, pending, me), [live, pending, me?.userId, me?.ink]);
+  const layersNow = useRef(layers);
+  layersNow.current = layers;
+
+  // A wall keeps the same look object while nothing about it changed, so only the walls that did are drawn again.
+  const kept = useRef(new Map<string, { key: string; look: WallLook }>());
+  const looks = useMemo(() => {
+    const by = new Map(layers.map((l) => [l.unit, l]));
+    return new Map(
+      (payload?.walls ?? []).map((w) => {
+        // While a send plays on a wall it stays as it was: the moment draws the change itself.
+        const layer = w.setStatus !== 'turf' ? undefined : moment?.wallId === w.id ? moment.before : by.get(w.id);
+        const look = wallLook(layer, eyes);
+        const key = JSON.stringify(look);
+        const was = kept.current.get(w.id);
+        if (was?.key !== key) kept.current.set(w.id, { key, look });
+        return [w.id, kept.current.get(w.id)!.look] as const;
+      }),
+    );
+  }, [payload, layers, moment, eyes.me?.id, eyes.me?.ink, eyes.hiddenIds]);
+
+  const sent = useCallback(
+    (climb: MapLogClimb, flash: boolean, counts: boolean) => {
+      const wall = payload?.walls.find((w) => w.id === climb.wallId);
+      const c = payload?.climbs.find((x) => x.id === climb.id);
+      if (!on || !payload || !wall || !c || !me) return;
+      const before = layersNow.current.find((l) => l.unit === wall.id);
+      const grades = payload.climbs.flatMap((x) => (x.wallId === wall.id && x.gradeNumeric !== null ? [x.gradeNumeric] : []));
+      const points = counts && wall.setStatus === 'turf' ? predictPoints([{ climb: c, isFlash: flash }], me.tier, payload.gym.config.tierBands, grades) : 0;
+      const after = points > 0 ? withSend(before, wall.id, me, points) : before;
+      const holding = (l: LayerStateDTO | undefined) => l?.holder?.userId === me.userId;
+      const walls = layersNow.current.filter((l) => l.unit !== wall.id && holding(l)).length + (holding(after) ? 1 : 0);
+      const id = ++seq.current;
+      if (points > 0) setPending((p) => [...p, { clientKey: id, climbId: climb.id, wallId: wall.id, points, reaches: pointsOf(after, me.userId) }]);
+      setMoment({ id, wallId: wall.id, climbId: climb.id, grade: climb.grade, flash, points: points > 0 ? points : null, before, after, walls });
+    },
+    [on, payload, me?.userId, me?.ink, me?.tier],
+  );
+  // Only the send just made can be undone.
+  const undone = useCallback(() => {
+    setPending((p) => p.filter((x) => x.clientKey !== seq.current));
+    setMoment(null);
+  }, []);
+  const settled = useCallback((wallId: string, status: string) => {
+    // A send saved on the phone still counts here until the server has it.
+    if (status === 'queued') return;
+    setPending((p) => {
+      const at = p.findIndex((x) => x.wallId === wallId);
+      return at < 0 ? p : p.filter((_, i) => i !== at);
+    });
+  }, []);
+  const done = useCallback((id: number) => setMoment((m) => (m?.id === id ? null : m)), []);
+  const next = useMemo(() => nextFight(layers, eyes), [layers, eyes.me?.id]);
+  return on ? { looks, layers, next, moment, sent, undone, settled, done } : null;
+}
+
+export const meOf = (d: { id: string; displayName: string; ink: Me['ink']; tier: { tier: TierName } }): Me & { tier: TierName } => ({ userId: d.id, displayName: d.displayName, ink: d.ink ?? defaultInk(d.id), tier: d.tier.tier });

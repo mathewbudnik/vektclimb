@@ -4,7 +4,8 @@
 // settles; in between, this module only sets `points`, `d`, `transform`, `display`, fill and mask.
 import type { Face, Pt, View3 } from '@vekt/geometry';
 import { bandQuad } from './logReaction';
-import { shapePoints } from './wallColours';
+import { edgePath, shapePoints, sideTone } from './wallColours';
+import { dividerPaths, withDividers, type Divider } from './dividers';
 import { blendAxis, facesRight, faceStyle, flatStyle, type Inks } from './print';
 import { paintOrder } from './paintOrder';
 import type { PlacedWall } from './viewWalls';
@@ -23,6 +24,9 @@ type FaceDom = {
   ink: Inks['faces'] | null;
   /** Individual view: the blend polygon, its rest fill, its flat ink, and its gradient when it has a runner-up. */
   ind: { el: Element; fill: string; flat: string; grad: Element | null } | null;
+  /** The Territory map's faces: the outline without the wall's small bends, and the shapes with a lit and a shaded tone. */
+  outline: Element | null;
+  tones: Array<{ el: Element; tones: [string, string] }>;
   right: boolean | null;
   hidden: boolean;
   /** Drawn as flat tones, not print screens. */
@@ -48,6 +52,8 @@ export type TurnIndex = {
   byId: Map<string, Entry>;
   /** The selected wall's lifted copy and its shadow, which turn with the map. */
   lift: Entry | null;
+  /** The slabs between zones (dividers.ts), by id. */
+  dividers: Map<string, { g: Element; side: Element; end: Element; top: Element }>;
   shadow: Entry | null;
   order: string;
   first: Element[];
@@ -70,7 +76,7 @@ function indexWall(g: Element): Entry {
   for (const fg of faces?.querySelectorAll(':scope > [data-fk]') ?? []) {
     list.set(fg.getAttribute('data-fk')!, {
       g: fg,
-      polys: [...fg.querySelectorAll('polygon:not([data-band-poly]):not([data-uv]):not([data-top-poly])')],
+      polys: [...fg.querySelectorAll('polygon:not([data-band-poly]):not([data-uv]):not([data-top-poly]):not([data-sweep])')],
       shapes: [...fg.querySelectorAll('polygon[data-uv]')].map((el) => ({ el, uv: el.getAttribute('data-uv')!.split(' ').map(Number) })),
       bands: [...fg.querySelectorAll('[data-band]')].map((b) => {
         const [t0, t1] = b.getAttribute('data-band-t')!.split(' ').map(Number);
@@ -81,6 +87,8 @@ function indexWall(g: Element): Entry {
       other: fg.querySelector('[data-p="other"]'),
       ink: fg.getAttribute('data-ink') as Inks['faces'] | null,
       ind: indOf(fg),
+      outline: fg.querySelector('[data-outline]'),
+      tones: [...fg.querySelectorAll('[data-tones]')].map((el) => ({ el, tones: el.getAttribute('data-tones')!.split(' ') as [string, string] })),
       right: null,
       hidden: fg.getAttribute('display') === 'none',
       flat: false,
@@ -108,6 +116,11 @@ export function indexWalls(root: ParentNode): TurnIndex | null {
   if (!walls) return null;
   const byId = new Map<string, Entry>();
   for (const g of walls.querySelectorAll(':scope > [data-wall-id]')) byId.set(g.getAttribute('data-wall-id')!, indexWall(g));
+  const dividers: TurnIndex['dividers'] = new Map();
+  for (const g of walls.querySelectorAll(':scope > [data-divider]')) {
+    const [side, end, top] = ['side', 'end', 'top'].map((k) => g.querySelector(`[data-slab="${k}"]`)!);
+    dividers.set(g.getAttribute('data-divider')!, { g, side: side!, end: end!, top: top! });
+  }
   const one = (sel: string) => {
     const g = root.querySelector(sel);
     return g ? indexWall(g) : null;
@@ -115,11 +128,12 @@ export function indexWalls(root: ParentNode): TurnIndex | null {
   return {
     walls,
     byId,
+    dividers,
     lift: one('[data-layer="lift"] [data-wall-id]'),
     shadow: one('[data-shadow] [data-wall-id]'),
     order: '',
     flat: true,
-    first: [...walls.querySelectorAll(':scope > [data-wall-id]')],
+    first: [...walls.querySelectorAll(':scope > [data-wall-id], :scope > [data-divider]')],
   };
 }
 
@@ -175,6 +189,13 @@ function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, r
       if (t.w) t.el.setAttribute('points', weightedPoints(t.w, f.pts));
       else if (t.runs) t.el.setAttribute('d', pathOf(t.runs, t.closed, f.pts));
     }
+    fd.outline?.setAttribute('d', edgePath(f.pts, f.soft));
+    if (!f.hidden)
+      for (const { el, tones } of fd.tones) {
+        const tone = sideTone(tones, f.pts);
+        el.setAttribute('fill', tone);
+        if (el.hasAttribute('stroke')) el.setAttribute('stroke', tone);
+      }
     for (const sh of fd.shapes) sh.el.setAttribute('points', shapePoints(f.pts, sh.uv));
     for (const b of fd.bands) {
       const q = pointsOf({ ...f, pts: bandQuad(f.pts, b.t0, b.t1) });
@@ -243,19 +264,27 @@ function writeInd(fd: FaceDom, ind: NonNullable<FaceDom['ind']>, flat: boolean, 
 }
 
 /** Write a frame: `placed` must come from `placeWall(w, view, { all: true })`. `reorder: false` leaves the DOM order alone. */
-export function writeTurn(ix: TurnIndex, placed: PlacedWall[], view: View3, reorder = true): void {
+export function writeTurn(ix: TurnIndex, placed: PlacedWall[], view: View3, reorder = true, dividers: readonly Divider[] = []): void {
   for (const pw of placed) {
     const entry = ix.byId.get(pw.wall.id);
     if (entry) writeWall(entry, pw, ix.flat, reorder);
     if (ix.lift && ix.lift.g.getAttribute('data-wall-id') === pw.wall.id) writeWall(ix.lift, pw, ix.flat, reorder);
     if (ix.shadow && ix.shadow.g.getAttribute('data-wall-id') === pw.wall.id) writeWall(ix.shadow, pw, ix.flat, reorder);
   }
+  if (dividers.length > 0) {
+    for (const [id, d] of dividerPaths(dividers, placed, view)) {
+      const el = ix.dividers.get(id);
+      el?.side.setAttribute('d', d.side);
+      el?.end.setAttribute('d', d.end);
+      el?.top.setAttribute('d', d.top);
+    }
+  }
   if (!reorder) return;
-  const sorted = paintOrder(placed.map((p) => p.wall), view);
-  const order = sorted.map((w) => w.id).join(' ');
+  const sorted = withDividers(paintOrder(placed.map((p) => p.wall), view), dividers);
+  const order = sorted.map((s) => ('wall' in s ? s.wall.id : s.divider.id)).join(' ');
   if (order !== ix.order) {
     ix.order = order;
-    arrange(ix.walls, sorted.flatMap((wall) => ix.byId.get(wall.id)?.g ?? []));
+    arrange(ix.walls, sorted.flatMap((s) => ('wall' in s ? ix.byId.get(s.wall.id)?.g : ix.dividers.get(s.divider.id)?.g) ?? []));
   }
 }
 

@@ -1,0 +1,268 @@
+// The Territory map's words: the score over a wall being fought for, and the moment a send lands (owner 2026-12-29: "I want
+// claiming a wall to feel extremely rewarding"). Drawn in the map's overlay, so it follows the camera; it never takes a tap.
+import type { GymPayload, GymWall, LayerStateDTO } from '@vekt/shared';
+import gsap from 'gsap';
+import { useReducedMotion } from 'motion/react';
+import { useLayoutEffect, useRef } from 'react';
+import { haptics } from '../../design/haptics';
+import type { MapOverlay } from '../GymMap';
+import { liveAttrs, planAt3 } from '../liveOverlay';
+import { climbsByWall, toScreen, type Box, type Pt } from '../model';
+import { centroid } from '../zoneOutlines';
+import { pinSpot } from '../viewWalls';
+import { readableInk } from '../print';
+import { wallScore, type Eyes } from '../territoryView';
+import { fightOn, inkPaint, myInk, type Fight } from '../wallLook';
+import { axisOf, type Stretch } from '../wallCut';
+import { settle, shards, shockwave, sweepOn } from './sweep';
+
+/** One send playing on the map. `points` null: it is logged, but nothing says it counts for the wall. */
+export type SendMoment = {
+  id: number;
+  wallId: string;
+  climbId: string;
+  grade: string;
+  flash: boolean;
+  points: number | null;
+  before: LayerStateDTO | undefined;
+  after: LayerStateDTO | undefined;
+  /** How many walls I hold once it counts. */
+  walls: number;
+};
+
+type Props = { payload: GymPayload; layers: readonly LayerStateDTO[]; overlay: MapOverlay; eyes: Eyes; /** The wall whose score shows: the one being looked at, else my closest fight. */ at: string | null; moment: SendMoment | null; onDone: (id: number) => void };
+
+/** Half the widest a score can be, and the room it needs over a wall: it stays on the screen. */
+const HALF = 128;
+const SCORE_H = 62;
+const TOP = 74;
+/** Half the widest "V10 flash +180" can be. */
+const POP = 100;
+
+/** Whether the wall's first end is on the left as it is drawn now, so the score reads the way the wall does. */
+const firstOnLeft = (w: GymWall, angle: number) => {
+  const [ux, uy] = axisOf(w).u;
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return ux * c - uy * s - (ux * s + uy * c) >= 0;
+};
+
+function Score({ name, fight, flip }: { name: string; fight: Fight; flip: boolean }) {
+  const [l, r] = flip ? [fight.ends[1], fight.ends[0]] : fight.ends;
+  const share = l.points / (l.points + r.points || 1);
+  const side = (p: Fight['ends'][number], right: boolean) => (
+    <span className={`flex items-baseline gap-1.5 ${right ? 'flex-row-reverse' : ''}`}>
+      <span className="max-w-[68px] truncate font-bold" style={{ color: readableInk(p.hex) }}>{p.name}</span>
+      <span data-score={p.own ? 'mine' : 'theirs'} className="font-bold text-fg tabular-nums">{p.points}</span>
+    </span>
+  );
+  return (
+    <div data-fight className="vekt-glass-menu flex flex-col items-center gap-1 rounded-[18px] px-4 py-2 whitespace-nowrap">
+      <span className="text-[15px] leading-tight font-bold text-fg">{name}</span>
+      <span className="flex items-center gap-2 text-[14px] leading-tight">
+        {side(l, false)}
+        <span className="flex h-2 w-14 overflow-hidden rounded-full">
+          <span data-score-bar style={{ width: `${share * 100}%`, background: l.hex }} />
+          <span className="w-0.5 shrink-0 bg-white" />
+          <span className="flex-1" style={{ background: r.hex }} />
+        </span>
+        {side(r, true)}
+      </span>
+    </div>
+  );
+}
+
+/** The turn buttons a computer shows down the right edge: the score keeps out from under them. */
+const sideRoom = () => (window.matchMedia('(pointer: fine)').matches ? 64 : 0);
+
+/** Where a wall's score stands: over the middle of the wall, kept on the screen. `off`: the wall itself is not. */
+function scoreAt(o: MapOverlay, wall: GymWall) {
+  const [x0, y0, x1] = wall.iso.bbox;
+  const [mx, my] = toScreen(o.view, [(x0 + x1) / 2, y0]);
+  const y = Math.max(TOP + SCORE_H, Math.min(o.size[1] - 110, my - 14));
+  const x = Math.max(HALF + 8, Math.min(o.size[0] - HALF - 8 - (y - SCORE_H < 180 ? sideRoom() : 0), mx));
+  return { x, y, off: mx < 0 || mx > o.size[0] || Math.abs(y - my + 14) > 40 };
+}
+
+/** The room the score takes on the screen, or null when none shows: the walls' names keep out of it. */
+export function scoreBox(o: MapOverlay, layers: readonly LayerStateDTO[], eyes: Eyes, at: string | null): Box | null {
+  const wall = o.painted.find((p) => p.wall.id === at)?.wall;
+  if (!wall || o.focusing || !fightOn(layers.find((l) => l.unit === wall.id), eyes)) return null;
+  const { x, y, off } = scoreAt(o, wall);
+  return off ? null : [x - HALF, y - SCORE_H, x + HALF, y];
+}
+
+export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, onDone }: Props) {
+  const wall = o.painted.find((p) => p.wall.id === (moment?.wallId ?? at))?.wall;
+  if (!wall) return null;
+  const layer = moment ? moment.before : layers.find((l) => l.unit === wall.id);
+  const fight = fightOn(layer, eyes);
+  if (!moment && (!fight || o.focusing)) return null;
+  const { x, y, off } = scoreAt(o, wall);
+  if (!moment && off) return null;
+  const anchor = (px: number, py: number, key: string) => ({ ...liveAttrs(planAt3({ view: o.view, angle: o.angle }, [px, py], 0), key), style: { left: px, top: py } });
+  return (
+    <>
+      <div className="absolute" {...anchor(x, y, `fight:${wall.id}`)}>
+        {fight && (
+          <div data-moment-score="" className="absolute bottom-0 left-0 -translate-x-1/2">
+            <Score name={wall.name} fight={fight} flip={!firstOnLeft(wall, o.angle)} />
+          </div>
+        )}
+      </div>
+      {moment && <Moment key={moment.id} m={moment} wall={wall} payload={payload} o={o} eyes={eyes} x={x} y={y} anchor={anchor} onDone={onDone} />}
+    </>
+  );
+}
+
+const myPoints = (l: LayerStateDTO | undefined, me: string) => Math.round(l?.standings.find((s) => s.userId === me)?.live ?? 0);
+/** My stretch of a wall as it is drawn, or null when none of it is mine. */
+function mine(layer: LayerStateDTO | undefined, eyes: Eyes): Stretch | null {
+  const fight = fightOn(layer, eyes);
+  if (fight?.ends[0].own) return [0, fight.share];
+  if (fight?.ends[1].own) return [fight.share, 1];
+  return layer?.holder && layer.holder.userId === eyes.me?.id ? [0, 1] : null;
+}
+
+function Moment({ m, wall, payload, o, eyes, x, y, anchor, onDone }: { m: SendMoment; wall: GymWall; payload: GymPayload; o: MapOverlay; eyes: Eyes; x: number; y: number; anchor: (x: number, y: number, key: string) => object; onDone: (id: number) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion() ?? false;
+  const me = eyes.me!;
+  const ink = myInk(eyes);
+  const { walls } = payload;
+  const wasMine = m.before?.holder?.userId === me.id;
+  const taken = m.points !== null && !wasMine && m.after?.holder?.userId === me.id;
+  const from = taken && m.before?.holder ? m.before.holder : null;
+  const spot = (climbsByWall(payload.climbs).get(wall.id) ?? []).findIndex((c) => c.id === m.climbId);
+  const pin = wall.iso.pins[spot];
+  const [cx, py] = pin ? toScreen(o.view, pin) : [x, y + 40];
+  // The words stay on the screen when the climb is near its edge.
+  const px = Math.max(POP + 8, Math.min(o.size[0] - POP - 8, cx));
+
+  useLayoutEffect(() => {
+    const root = box.current?.closest<HTMLElement>('[data-map-viewport]');
+    if (!root || !box.current) return;
+    const words = box.current.parentElement!;
+    const q = <T extends Element = HTMLElement>(s: string) => words.querySelector<T & HTMLElement>(s);
+    const [pop, plus, score, title, num, bar] = [q('[data-moment-pop]'), q('[data-moment-plus]'), q('[data-moment-score]'), q('[data-moment-title]'), q('[data-score="mine"]'), q('[data-score-bar]')];
+    const sweep = m.points === null || m.after === undefined ? null : sweepOn(root, wall, inkPaint(ink));
+    const els = [...root.querySelectorAll<SVGGElement>(`[data-walls] > [data-wall-id="${CSS.escape(wall.id)}"], [data-react="lift"]`)].filter((e) => !e.matches('[data-react="lift"]') || e.closest('[data-layer]')?.getAttribute('data-wall') === wall.id);
+    let cleared = false;
+    const finish = () => {
+      if (cleared) return;
+      cleared = true;
+      settle(els);
+      gsap.set(root, { clearProps: 'transform,transformOrigin,willChange' });
+      // React draws the wall in its new colour first; then this drawing of it can go.
+      requestAnimationFrame(() => requestAnimationFrame(() => sweep?.clear()));
+    };
+    const tl = gsap.timeline({ onComplete: () => { finish(); onDone(m.id); } });
+
+    const start = mine(m.before, eyes);
+    const end = mine(m.after, eyes);
+    const c = Math.max(0.04, Math.min(0.96, axisOf(wall).shareAt((pinSpot(walls.find((w) => w.id === wall.id)!, spot)?.slice(0, 2) as Pt | undefined) ?? centroid(wall.polyline))));
+    // Nobody's wall fills from the climb outward; somebody's fills from my end of it.
+    const rival = m.before?.holder;
+    const myEnd: Stretch = rival && me.id > rival.userId ? [1, 1] : [0, 0];
+    const s0: Stretch = start ?? (rival ? myEnd : [c, c]);
+    const band = { lo: s0[0], hi: s0[1], thick: 1.6 };
+    const draw = () => sweep?.to([band.lo, band.hi], band.thick);
+    const [n0, n1] = [myPoints(m.before, me.id), myPoints(m.after, me.id)];
+    const other = Math.max(0, ...(m.before?.standings ?? []).filter((s) => s.userId !== me.id).map((s) => s.live));
+    const count = { n: n0 };
+    const tell = () => {
+      if (num) num.textContent = String(Math.round(count.n));
+      if (bar) bar.style.width = `${(bar.dataset.mine === '0' ? 1 - count.n / (count.n + other) : count.n / (count.n + other)) * 100}%`;
+    };
+    if (bar) bar.dataset.mine = bar.closest('[data-fight]')?.querySelector('[data-score]')?.getAttribute('data-score') === 'mine' ? '1' : '0';
+
+    if (reduced) {
+      // No movement: the words fade in and out, and the wall changes under them.
+      if (end) Object.assign(band, { lo: end[0], hi: end[1], thick: 0 });
+      draw();
+      if (taken && score) score.style.opacity = '0';
+      count.n = n1;
+      tell();
+      tl.fromTo([pop, title].filter(Boolean), { opacity: 0 }, { opacity: 1, duration: 0.15 }).to({}, { duration: 1.6 }).to([pop, title, score].filter(Boolean), { opacity: 0, duration: 0.15 });
+      return () => { tl.kill(); finish(); };
+    }
+
+    // The press: the climb's own mark pops, big, where the finger was.
+    tl.fromTo(pop, { scale: 0.4, opacity: 0 }, { scale: 1.12, opacity: 1, duration: 0.11, ease: 'power3.out' }, 0).to(pop, { scale: 1, duration: 0.12, ease: 'power2.inOut' });
+    if (plus) tl.fromTo(plus, { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.14, ease: 'power3.out' }, 0.1);
+    if (els.length) {
+      gsap.set(els, { transformOrigin: '50% 100%' });
+      tl.to(els, { scaleY: 0.92, duration: 0.08, ease: 'power2.out' }, 0).to(els, { scaleY: 1, duration: 0.16, ease: 'power2.out' }, 0.08);
+    }
+    if (!sweep || !end) {
+      if (num) tl.to(count, { n: n1, duration: 0.35, ease: 'power2.out', onUpdate: tell }, 0.15);
+      tl.to(pop, { opacity: 0, y: -14, duration: 0.2, ease: 'power2.in' }, 0.95);
+      return () => { tl.kill(); finish(); };
+    }
+
+    draw();
+    if (!taken) {
+      // Closer, or safer: the front shoves over and stops there.
+      tl.to(count, { n: n1, duration: 0.42, ease: 'power3.out', onUpdate: tell }, 0.16);
+      tl.to(band, { lo: end[0], hi: end[1], duration: 0.42, ease: 'power3.out', onUpdate: draw }, 0.16);
+      tl.to(band, { thick: 3.4, duration: 0.1, onUpdate: draw }, 0.16).to(band, { thick: end[0] <= 0 && end[1] >= 1 ? 0 : 1.6, duration: 0.3, onUpdate: draw }, 0.4);
+      tl.to(pop, { opacity: 0, y: -14, duration: 0.2, ease: 'power2.in' }, 1);
+      return () => { tl.kill(); finish(); };
+    }
+
+    // The capture. The front drives in and leans on the wall's owner, everything holds for a beat, then it goes through.
+    const HOLD = rival ? 0.62 : 0.42;
+    const SLAM = HOLD + (rival ? 0.13 : 0.06);
+    const LAND = SLAM + 0.13;
+    const lean: Stretch = rival ? (s0[0] === 0 ? [0, Math.max(s0[1], 0.62)] : [Math.min(s0[0], 0.38), 1]) : [c * 0.45, 1 - (1 - c) * 0.45];
+    tl.to(count, { n: n1, duration: HOLD - 0.16, ease: 'power2.in', onUpdate: tell }, 0.16);
+    tl.to(band, { thick: 3.6, duration: 0.14, onUpdate: draw }, 0.14);
+    tl.to(band, { lo: lean[0], hi: lean[1], duration: HOLD - 0.18, ease: 'power2.inOut', onUpdate: draw }, 0.16);
+    // The camera leans in with it.
+    root.style.transformOrigin = `${cx}px ${py}px`;
+    tl.to(root, { scale: 1.045, duration: HOLD, ease: 'power2.in' }, 0.08);
+    tl.to(band, { lo: 0, hi: 1, thick: 6, duration: LAND - SLAM, ease: 'power3.in', onUpdate: draw }, SLAM);
+    // What the front drives through breaks off in its last holder's colour.
+    if (from) {
+      const was = wallScore({ ...m.before!, contested: false }, eyes)[0];
+      if (was) tl.add(shards(root, wall, lean[0] === 0 ? [lean[1], 1] : [lean[0], 0], o.angle, inkPaint(was.hex), LAND - SLAM), SLAM);
+    }
+    tl.call(() => haptics.impactHeavy(), [], LAND);
+    const lit = { o: 1 };
+    tl.set(band, { thick: 0, onComplete: draw }, LAND).call(draw, [], LAND);
+    tl.to(lit, { o: 0, duration: 0.42, ease: 'power2.out', onStart: () => sweep.flash(1), onUpdate: () => sweep.flash(lit.o) }, LAND);
+    if (els.length) tl.to(els, { scaleY: 1.2, y: -4, duration: 0.07, ease: 'power3.out' }, LAND).to(els, { scaleY: 1, y: 0, duration: 0.3, ease: 'power3.inOut' }, LAND + 0.07);
+    tl.to(root, { scale: 1, duration: 0.4, ease: 'power3.out' }, LAND);
+    tl.add(shockwave(root, wall, walls, o.angle, ink), LAND);
+    if (pop) tl.to(pop, { opacity: 0, scale: 1.25, duration: 0.12, ease: 'power2.in' }, LAND - 0.05);
+    if (score) tl.to(score, { opacity: 0, duration: 0.08 }, LAND - 0.02);
+    tl.fromTo(title, { scale: 1.9, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.16, ease: 'power4.in' }, LAND - 0.03);
+    tl.fromTo(q('[data-moment-under]'), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.2, ease: 'power3.out' }, LAND + 0.24);
+    tl.to(title, { opacity: 0, y: -12, duration: 0.25, ease: 'power2.in' }, LAND + 1.75);
+    return () => { tl.kill(); root.querySelectorAll('path[data-sweep], polygon[data-sweep]:not([data-fk] *)').forEach((el) => el.remove()); finish(); };
+  }, []);
+
+  return (
+    <>
+      <div ref={box} className="absolute z-20" {...anchor(px, py, `send:${m.id}`)}>
+        <div className="absolute bottom-5 left-0 -translate-x-1/2">
+          <div data-moment-pop="" className="flex items-baseline gap-2 rounded-[18px] px-4 py-2 text-[24px] leading-none font-black whitespace-nowrap text-[#121214] tabular-nums will-change-transform" style={{ background: ink }}>
+            <span>{m.grade} {m.flash ? 'flash' : 'sent'}</span>
+            {m.points !== null && <span data-moment-plus="">+{m.points}</span>}
+          </div>
+        </div>
+      </div>
+      {taken && (
+        <div className="absolute z-20" {...anchor(x, y, `taken:${m.id}`)}>
+          <div className="absolute bottom-1 left-0 -translate-x-1/2">
+            <div data-moment-title="" role="status" className="flex flex-col items-center whitespace-nowrap opacity-0 will-change-transform">
+              <span className="text-[38px] leading-none font-black tracking-[-0.02em]" style={{ color: readableInk(ink), textShadow: '0 2px 14px rgb(0 0 0 / .7)' }}>{wall.name}</span>
+              <span data-moment-under="" className="mt-1.5 text-[16px] font-bold text-fg" style={{ textShadow: '0 1px 8px rgb(0 0 0 / .8)' }}>
+                {from ? `Taken from ${eyes.nameFor(from.userId, from.displayName).replace(' (game character)', '')}` : 'Yours'}<span className="ml-2.5 text-fg-muted">{m.walls} {m.walls === 1 ? 'wall' : 'walls'}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

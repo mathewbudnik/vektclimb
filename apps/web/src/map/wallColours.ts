@@ -72,3 +72,39 @@ export function shapePoints(pts: readonly (readonly [number, number])[], uv: num
   }
   return out;
 }
+
+/** A face's outline as path data, leaving out its `soft` edges (a bend in the wall, not a corner). */
+export function edgePath(pts: readonly (readonly [number, number])[], soft: readonly number[] = []): string {
+  const at = (i: number) => `${pts[i % pts.length]![0].toFixed(1)} ${pts[i % pts.length]![1].toFixed(1)}`;
+  if (soft.length === 0) return `M${pts.map((_, i) => at(i)).join('L')}Z`;
+  // Start just after a left-out edge, so each run of drawn edges is one line with proper joins.
+  const from = soft[0]! + 1;
+  let d = '';
+  let pen = false;
+  for (let n = 0; n < pts.length; n++) {
+    const i = (from + n) % pts.length;
+    if (soft.includes(i)) pen = false;
+    else {
+      d += `${pen ? '' : `M${at(i)}`}L${at(i + 1)}`;
+      pen = true;
+    }
+  }
+  return d;
+}
+
+/**
+ * A side's colour on the Territory map, between the paint's lit and shaded tones by how far the side turns from the viewer. Two sides
+ * that meet at a small bend get nearly the same tone, so with no line between them they read as one wall.
+ */
+export function sideTone([lit, shaded]: readonly [string, string], pts: readonly (readonly [number, number])[]): string {
+  const [dx, dy] = [pts[1]![0] - pts[0]![0], pts[1]![1] - pts[0]![1]];
+  const t = Math.min(1, Math.max(0, 0.5 + (0.9 * dx * dy) / (dx * dx + dy * dy || 1)));
+  const at = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return `#${[1, 3, 5].map((i) => Math.round(at(lit, i) * (1 - t) + at(shaded, i) * t).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** A colour part of the way to black (`to` 0) or white (`to` 255). */
+export const toward = (hex: string, to: number, t: number) =>
+  '#' + [1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * (1 - t) + to * t).toString(16).padStart(2, '0')).join('');
+/** The platform between an arch's two beams, on the Territory map: its holder's colour, deep in shade. */
+export const deckTone = (p: WallPaint) => toward(p.base[1], 0, 0.35);

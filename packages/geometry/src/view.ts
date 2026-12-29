@@ -20,6 +20,17 @@ export type Face = {
   floor?: boolean;
   /** A block's side face: the length of its floor edge on the plan, the same at every angle. */
   span?: number;
+  /** A side, or a rib's cap: the plan points under its first two corners. */
+  ends?: [Pt, Pt];
+  /** Outline edges (corner i to i + 1) where the wall only bends a little, so a clean drawing leaves the line out. Never the wall's silhouette. */
+  soft?: number[];
+};
+
+/** A corner that turns less than this many degrees is a bend in the same wall, not a corner. */
+export const BEND_DEG = 30;
+const bendOf = (a: Pt, b: Pt): number => {
+  const d = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
+  return (d * 180) / Math.PI;
 };
 
 const C30 = Math.cos(Math.PI / 6);
@@ -102,8 +113,18 @@ function blockFaces(poly: Pt[], height: number, view: View3, part: number, all: 
   for (let i = 0; i < v.length - 1; i++) area2 += v[i]![0] * v[i + 1]![1] - v[i + 1]![0] * v[i]![1];
   const turn = area2 >= 0 ? 1 : -1;
 
+  // Edges with a length, in order round the outline, and whether each is turned away (a face shows when its floor edge
+  // runs the way that puts the outside toward the viewer).
+  const edges = ring.slice(0, -1).flatMap((a, i) => {
+    const b = ring[i + 1]!;
+    const len = Math.hypot(v[i + 1]![0] - v[i]![0], v[i + 1]![1] - v[i]![1]);
+    return len ? [{ i, d: [b[0] - a[0], b[1] - a[1]] as Pt, hidden: (turn * -(v[i + 1]![0] - v[i]![0])) / len <= 1e-3 }] : [];
+  });
+  const softTo = (e: (typeof edges)[number], o: (typeof edges)[number]) => e.hidden === o.hidden && bendOf(e.d, o.d) < BEND_DEG;
+
   const out: Face[] = [];
-  for (let i = 0; i < ring.length - 1; i++) {
+  for (let n = 0; n < edges.length; n++) {
+    const { i, hidden } = edges[n]!;
     const a = ring[i]!;
     const b = ring[i + 1]!;
     const A = v[i]!;
@@ -111,10 +132,11 @@ function blockFaces(poly: Pt[], height: number, view: View3, part: number, all: 
     const ex = B[0] - A[0];
     const ey = B[1] - A[1];
     const len = Math.hypot(ex, ey);
-    if (!len) continue;
-    // a face shows when its floor edge runs the way that puts the outside toward the viewer
-    const hidden = (turn * -ex) / len <= 1e-3;
     if (hidden && !all) continue;
+    const soft = [
+      ...(softTo(edges[n]!, edges[(n + 1) % edges.length]!) ? [1] : []),
+      ...(softTo(edges[n]!, edges[(n + edges.length - 1) % edges.length]!) ? [3] : []),
+    ];
     out.push({
       pts: [A, B, p(b[0], b[1], height), p(a[0], a[1], height)],
       shade: Math.min(1, Math.max(0, 0.5 - ((turn * -ey) / len) * 0.5)),
@@ -122,6 +144,8 @@ function blockFaces(poly: Pt[], height: number, view: View3, part: number, all: 
       cap: false,
       key: `${part}.${i}`,
       span: Math.hypot(b[0] - a[0], b[1] - a[1]),
+      ends: [a, b],
+      ...(soft.length > 0 && { soft }),
       ...(hidden && { hidden }),
     });
   }
@@ -192,6 +216,11 @@ function ribFaces(line: Pt[], height: number, view: View3, part: number, bury = 
     const A = V[i]!;
     const B = V[i + 1]!;
     const bur = buried(i);
+    // A rib is one long beam cut into pieces: only its two ends are edges.
+    const soft = [...(i < V.length - 2 ? [1] : []), ...(i > 0 ? [3] : [])];
+    // Where it grows out of the wall its underside is inside the wall's own drawing, so that edge is left out too.
+    const under = i === 0 || i === V.length - 2 ? [0] : [];
+    const ends: [Pt, Pt] = [seg[i]!, seg[i + 1]!];
     const dm = (k: 'l' | 'r') => (bur ? -Infinity : depthAt(view, (A[k][0] + B[k][0]) / 2, (A[k][1] + B[k][1]) / 2));
     for (const k of ['l', 'r'] as const) {
       out.push({
@@ -200,6 +229,8 @@ function ribFaces(line: Pt[], height: number, view: View3, part: number, bury = 
         depth: dm(k),
         cap: false,
         key: `${part}.${i}${k}`,
+        ends,
+        ...(soft.length + under.length > 0 && { soft: [...under, ...soft] }),
         ...(bur && { buried: true }),
       });
     }
@@ -209,6 +240,8 @@ function ribFaces(line: Pt[], height: number, view: View3, part: number, bury = 
       depth: bur ? -Infinity : Math.max(dm('l'), dm('r')) + 0.05,
       cap: true,
       key: `${part}.${i}c`,
+      ends,
+      ...(soft.length > 0 && { soft }),
       ...(bur && { buried: true }),
     });
   }

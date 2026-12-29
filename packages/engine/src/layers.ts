@@ -175,6 +175,8 @@ export function scoreLayers(args: {
         standings.slice(1).some(
           (s) =>
             s.live > 0 &&
+            // Only while the challenger has climbed here since the holder last did: a wall just taken, or just defended, is quiet.
+            s.reachedAt > top.reachedAt &&
             top.live - s.live <= cfg.contestedWithinPoints &&
             now - s.reachedAt <= cfg.contestedWindowHours * HOUR_MS,
         ),

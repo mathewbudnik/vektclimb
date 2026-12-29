@@ -11,6 +11,7 @@ import { ClimbRows, useRowLayout } from './ClimbRows';
 import { LIFT_PX, type MapOverlay } from './GymMap';
 import { HeatCanvas, type HeatPrint } from './HeatCanvas';
 import { lookedAt } from './lookedAt';
+import type { Box } from './model';
 import { MINE_INK, MINE_WEIGHT, heatBox, infrared, spotsOf, stretchHeat, type MapLayer } from './mapLayers';
 import { CLIMBS_K } from './rowLayout';
 import { gymHeat } from './wallHeat';
@@ -36,6 +37,8 @@ type Props = {
   popularity?: Readonly<Record<string, number>>;
   friends?: Readonly<Record<string, number>>;
   projects?: ReadonlySet<string>;
+  /** Screen room the Territory score has: names keep out of it. */
+  keepOff?: Box | null;
 };
 
 /**
@@ -53,7 +56,7 @@ export const climbsFrom = (open: number) => Math.max(CLIMBS_K, open * CLIMBS_FRO
  */
 const COUNTS_FROM = 1.4;
 
-export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, onLook, layer = null, popularity, friends, projects }: Props) {
+export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, onLook, layer = null, popularity, friends, projects, keepOff }: Props) {
   const o: MapOverlay = { ...overlay, level: overlay.view.k >= climbsFrom(overlay.open) ? 'zone' : 'gym' };
   const reduced = useReducedMotion() ?? false;
   // A tapped zone: only its own climbs (still narrowed by the filter); the others' come back when the climber leaves it.
@@ -75,7 +78,7 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
   // The heat along the walls is worked out once per payload and heat; a new view only redraws it.
   const walls = useMemo(() => (heat && heat.size > 0 ? gymHeat(payload.walls, spots.map((s) => ({ ...s, w: heat.get(s.id) ?? 0 }))) : null), [heat, payload, spots]);
   const print = useMemo<HeatPrint | null>(() => (walls ? { heat: walls, inkAt: layer === 'mine' ? () => MINE_INK : infrared, box } : null), [walls, layer, box]);
-  const labels = useWallLabels({ payload, overlay: o });
+  const labels = useWallLabels({ payload, overlay: o, keepOff });
   const picked = useMemo(() => (layer === 'mine' ? (sent ?? new Set<string>()) : layer === 'projects' ? (projects ?? new Set<string>()) : layer === 'friends' ? new Set(Object.keys(friends ?? {})) : null), [layer, sent, projects, friends]);
   return (
     <>

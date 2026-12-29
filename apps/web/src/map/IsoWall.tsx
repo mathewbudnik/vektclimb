@@ -8,7 +8,9 @@ import { graded, layerMood, mutedOpacity, restOpacity } from './model';
 import { BEING_SET } from './zoneText';
 import { IndividualFace, PrintFace, PrintTop, blendAxis, blendId, faceStyle, facesRight, individualInks, inkFor, type MapView, type Viewer } from './print';
 import { twinNumbers } from './twins';
-import { PAINT_EDGE, faceShapes, shapePoints, type WallPaint } from './wallColours';
+import { PAINT_EDGE, deckTone, edgePath, faceShapes, shapePoints, sideTone, type WallPaint } from './wallColours';
+import { axisOf, pieceOf } from './wallCut';
+import type { WallLook } from './wallLook';
 import { GAP, RIM, encodeRuns, encodeWeights, pathOf, pointsOf, rimRuns, trimRun, trimmedCap, type WallTop } from './wallTops';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
@@ -58,6 +60,8 @@ type Props = {
   /** The map-first zone colour on this wall's top (wallTops.ts). Needs `k`, the zoom the base layer is drawn at. */
   top?: WallTop;
   k?: number;
+  /** The Territory map (wallLook.ts): the wall in its holder's colour, with no lines at its small bends and no coloured top line. */
+  look?: WallLook;
 };
 
 /** A wall that changes hands, and the Territory switch, ease from one colour to the other. */
@@ -109,6 +113,56 @@ export function CapTop({ f, top, wallId, k, mode }: { f: Face; top: WallTop; wal
   return trimmed ? <polygon {...common} data-top-poly={encodeWeights(trimmed)} data-top-n={n} points={pointsOf(trimmed, f.pts)} /> : <polygon {...common} points={pts(f)} />;
 }
 
+/** How thick the bright line between two climbers' colours is, and how far it wavers (map units). */
+const FRONT = 1.2;
+const WAVER = 1.1;
+/** The bright line on a face `span` units long, crossing it at `x`: a ragged edge, so it reads as a front and not as a corner. */
+export function frontUv(x: number, span: number, thick = FRONT, waver = WAVER): number[] {
+  const side = (s: number) => [0, 1, 2, 3, 4, 5, 6].map((i) => [x + ((i % 2 ? waver : -waver) + s * thick) / span, i / 6] as const);
+  return [...side(-1), ...side(1).reverse()].flat();
+}
+
+/** One face of a wall on the Territory map: its holder's colour, the runner-up's stretch, the front between them, then the edges. */
+function TerritoryFace({ wall, f, look, edge, dash }: { wall: GymWall; f: Face; look: WallLook; edge: number; dash?: string }) {
+  const tone = (p: WallPaint) => (f.cap ? { fill: p.cap } : { fill: sideTone(p.base, f.pts), 'data-tones': p.base.join(' ') });
+  const own = tone(look.paint);
+  let second = null;
+  if (look.rival) {
+    const axis = axisOf(wall);
+    const [from, to] = look.rival.band.map(axis.at) as [number, number];
+    const cut = from <= axis.at(0) ? to : from;
+    const piece = pieceOf(wall, f, from, to);
+    const theirs = { ...tone(look.rival.paint), stroke: tone(look.rival.paint).fill, strokeWidth: 1, vectorEffect: 'non-scaling-stroke' as const };
+    const half = FRONT * 0.9;
+    const line = pieceOf(wall, f, cut - half, cut + half);
+    const span = f.ends ? Math.hypot(f.ends[1][0] - f.ends[0][0], f.ends[1][1] - f.ends[0][1]) : 0;
+    const n = f.pts.length;
+    const at = line && 'uv' in line ? (line.uv[0]! + line.uv[2]!) / 2 : 0;
+    second = (
+      <>
+        {piece && ('uv' in piece ? <polygon {...theirs} data-uv={piece.uv.join(' ')} points={shapePoints(f.pts, piece.uv)} /> : <polygon {...theirs} data-top-poly={encodeWeights(piece.w)} data-top-n={n} points={pointsOf(piece.w, f.pts)} />)}
+        {line &&
+          ('w' in line ? (
+            <polygon data-front="" fill="#FFFFFF" data-top-poly={encodeWeights(line.w)} data-top-n={n} points={pointsOf(line.w, f.pts)} />
+          ) : (
+            (() => {
+              const uv = f.cap ? line.uv : frontUv(at, span);
+              return <polygon data-front="" fill="#FFFFFF" data-uv={uv.join(' ')} points={shapePoints(f.pts, uv)} />;
+            })()
+          ))}
+      </>
+    );
+  }
+  return (
+    <>
+      {/* Its own colour round the edge too, so no gap shows where a line was left out. */}
+      <polygon {...own} stroke={own.fill} strokeWidth={1} vectorEffect="non-scaling-stroke" points={pts(f)} />
+      {second}
+      <path data-outline="" d={edgePath(f.pts, f.soft)} fill="none" stroke={PAINT_EDGE} strokeWidth={edge} strokeDasharray={f.cap ? undefined : dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+    </>
+  );
+}
+
 /** A flat side's fill: the side facing right reads lighter than the one facing left, so the wall keeps its depth. */
 export const flatFace = (right: boolean) => `color-mix(in srgb, var(--fg) ${right ? 12 : 22}%, var(--bg))`;
 
@@ -135,7 +189,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false, flat = false, paint, top, k }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false, flat = false, paint, top, k, look }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -233,9 +287,13 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
             // zone top) it is edged as the painted faces are: in the page's ink, its corners showed as white slivers
             // under the arch. The switch-off maps (the game-off map, the climb page's wall) keep the page's ink.
             <g key={f.key} data-fk={f.key} data-floor>
-              <polygon points={pts(f)} fill="var(--tile)" />
+              <polygon points={pts(f)} fill={look ? deckTone(look.paint) : 'var(--tile)'} />
               {flat ? null : blend ? <polygon points={pts(f)} fill={blend.a} fillOpacity={0.35} /> : <polygon points={pts(f)} fill={faceStyle(inks.faces, false).thin} />}
-              <polygon points={pts(f)} fill="none" stroke={flat && paint && top ? PAINT_EDGE : 'var(--fg)'} strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              <polygon points={pts(f)} fill="none" stroke={look || (flat && paint && top) ? PAINT_EDGE : 'var(--fg)'} strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+            </g>
+          ) : look ? (
+            <g key={f.key} data-fk={f.key} data-flat-face display={f.hidden ? 'none' : undefined}>
+              <TerritoryFace wall={wall} f={f} look={look} edge={edge} dash={dash} />
             </g>
           ) : flat && paint ? (
             // A painted wall: the wall's colour, its white and grey shapes, then the edge on top.

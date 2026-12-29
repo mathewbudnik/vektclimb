@@ -93,7 +93,7 @@ export type NameLabel = { name: string; at: Pt; z: number };
 export const nameBox = (l: NameLabel): Box => [l.at[0] - labelWidth(l.name) / 2, l.at[1] - 16, l.at[0] + labelWidth(l.name) / 2, l.at[1] + 16];
 
 /** The names that fit, where they go: one per structure, at the gym view only. */
-export function useWallLabels({ payload, overlay }: { payload: GymPayload; overlay: MapOverlay }): NameLabel[] {
+export function useWallLabels({ payload, overlay, keepOff = null }: { payload: GymPayload; overlay: MapOverlay; /** Screen room something else has (the Territory score). */ keepOff?: Box | null }): NameLabel[] {
   const { view, size, level, painted } = overlay;
   const slug = payload.gym.slug as GymSlug;
   const structure = useMemo(() => new Map(payload.walls.map((w) => [w.id, structureOf(slug, plasticName(w.name)).name])), [payload, slug]);
@@ -121,7 +121,7 @@ export function useWallLabels({ payload, overlay }: { payload: GymPayload; overl
       const ids = new Set(list.map((w) => w.id));
       const own = painted.filter((p) => ids.has(p.wall.id)).flatMap((p) => p.faces.filter((f) => !f.hidden).map((f) => f.pts.map((q) => toScreen(view, q))));
       // The top bar and the dock are never for a name.
-      const at = placeLabel(around, lw, taken, size, { near: own.length ? distTo(own) : undefined, pieces: boxes, reserved: [[0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]] });
+      const at = placeLabel(around, lw, taken, size, { near: own.length ? distTo(own) : undefined, pieces: boxes, reserved: [[0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]], ...(keepOff ? [keepOff] : [])] });
       if (!at) return [];
       const mine: Box = [at[0] - lw / 2, at[1] - LABEL_H / 2, at[0] + lw / 2, at[1] + LABEL_H / 2];
       // A name with no clear spot is left out rather than drawn over another name (a gym of single walls, like Memorial, needs it).
@@ -130,7 +130,7 @@ export function useWallLabels({ payload, overlay }: { payload: GymPayload; overl
       taken.push(mine);
       return [{ name, at, z: Math.max(...list.map((w) => w.prism.height)) }];
     });
-  }, [level, payload, painted, view, size, structure]);
+  }, [level, payload, painted, view, size, structure, keepOff?.join()]);
 }
 
 /** Opacity of the other names while a zone is tapped: they step back with their walls. */

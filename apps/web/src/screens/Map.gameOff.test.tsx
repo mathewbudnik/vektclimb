@@ -25,7 +25,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('../gym/GymContext', () => ({ useGym: () => ({ slug: 'sst', info: { name: 'Silver Street' } }) }));
 vi.mock('../gym/GymPicker', () => ({ GymPicker: () => null }));
 vi.mock('../inbox/InboxBell', () => ({ InboxBell: () => null }));
-vi.mock('../log/CheckInStatus', () => ({ CheckInStatus: () => <i data-checkin-status /> }));
+vi.mock('../log/CheckInStatus', () => ({ CheckInStatus: () => <i data-checkin-status />, useCheckIn: () => ({ state: 'unknown', closed: false }) }));
 vi.mock('../replay/SinceLastVisit', () => ({ SinceLastVisit: () => <i data-since-last-visit /> }));
 vi.mock('../design/Frame', () => ({ Frame: ({ children, caption }: { children: unknown; caption?: unknown }) => <div>{caption as never}{children as never}</div> }));
 vi.mock('../session', () => ({ useMe: () => ({ data: { id: 'u1', crewId: null, profileComplete: true, tier: { tier: 'v3' } } }) }));

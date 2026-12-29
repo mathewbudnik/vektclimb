@@ -42,6 +42,7 @@ export function MapFirstHud({
   layer = null,
   onLayer,
   onMenu,
+  territory,
   place,
   offline = false,
 }: {
@@ -58,6 +59,8 @@ export function MapFirstHud({
   onLayer?: (l: MapLayer | null) => void;
   /** The menu was opened. */
   onMenu?: () => void;
+  /** The Territory map's own row: held walls in their holders' colours, or the plain gym. Left out where there is no game. */
+  territory?: { on: boolean; flip: () => void };
   /** The connection is down: the queue pill says Offline (D24). */
   offline?: boolean;
   /** Close in, the wall being looked at: the button at the top names it in place of the gym, and opens its zone card. */
@@ -203,9 +206,10 @@ export function MapFirstHud({
             align="centre"
             width={272}
             dataAttr={{ 'data-layers-menu': '' }}
-            groups={[rows.map((r) => ({ id: r.id, label: r.label, on: r.id === layer, detail: r.swatch ? <Swatch className="h-[5px] w-6" /> : r.detail, icon: r.icon }))]}
+            groups={[...(territory ? [[{ id: 'territory-map', label: 'Territory', on: territory.on, icon: 'map' as const }]] : []), rows.map((r) => ({ id: r.id, label: r.label, on: r.id === layer, detail: r.swatch ? <Swatch className="h-[5px] w-6" /> : r.detail, icon: r.icon }))]}
             onPick={(id) => {
-              onLayer?.(id === layer ? null : (id as MapLayer));
+              if (id === 'territory-map') territory?.flip();
+              else onLayer?.(id === layer ? null : (id as MapLayer));
               closeMenu();
             }}
             onClose={closeMenu}

@@ -25,7 +25,7 @@ export function playLoadIn(root: ParentNode, reduced: boolean, onInk: () => void
     return () => {};
   }
   played = true;
-  const walls = [...group.querySelectorAll<SVGGElement>(':scope > [data-wall-id]')];
+  const walls = [...group.querySelectorAll<SVGGElement>(':scope > [data-wall-id], :scope > [data-divider]')];
   const ink = [...group.querySelectorAll<SVGElement>('[data-p]')];
   // The CSS hides the group until this runs; from here it shows, with each wall held at its start.
   group.style.visibility = 'visible';
