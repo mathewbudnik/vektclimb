@@ -1,7 +1,7 @@
 import type { LayerStateDTO } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import type { Eyes } from '../territoryView';
-import { fightOn, nextFight, wallLook } from '../wallLook';
+import { fightOn, nextFight, pointsOn, scoreOn, wallLook } from '../wallLook';
 import { withPending, withSend, type Me } from './predict';
 
 const me: Me = { userId: 'me', displayName: 'Me', ink: 'pink' };
@@ -58,5 +58,29 @@ describe('what a wall looks like', () => {
     const far = wall([p('ana', 340), p('me', 260, 'pink')], true, 'far');
     const near = wall([p('ana', 340), p('me', 320, 'pink')], true, 'near');
     expect(nextFight([theirs, far, near], eyes)).toBe('near');
+  });
+});
+
+describe('the score over a wall', () => {
+  const ids = (l: LayerStateDTO | undefined, counting = false) => scoreOn(l, eyes, counting).map((x) => x.id).sort();
+  it('nothing on a wall nobody holds, one name when nobody else has climbed it', () => {
+    expect(ids(undefined)).toEqual([]);
+    expect(ids(wall([p('ana', 200)]))).toEqual(['ana']);
+  });
+  it('somebody else’s quiet wall: them against me, even from third place', () => {
+    expect(ids(wall([p('ana', 340), p('bo', 300, 'green'), p('me', 60, 'pink')]))).toEqual(['ana', 'me']);
+  });
+  it('my wall, or one I have not climbed: whoever is closest behind', () => {
+    expect(ids(wall([p('me', 340, 'pink'), p('bo', 300, 'green'), p('ana', 20)]))).toEqual(['bo', 'me']);
+    expect(ids(wall([p('ana', 340), p('bo', 300, 'green'), p('cy', 20)]))).toEqual(['ana', 'bo']);
+  });
+  it('a fight shows the two whose colours are on the wall', () => {
+    expect(ids(wall([p('ana', 340), p('bo', 338, 'green'), p('me', 300, 'pink')], true))).toEqual(['ana', 'bo']);
+  });
+  it('my first send on a wall counts up from 0', () => {
+    expect(scoreOn(wall([p('ana', 340)]), eyes, true).find((x) => x.own)?.points).toBe(0);
+  });
+  it('the list has everybody with points, the most first', () => {
+    expect(pointsOn(wall([p('ana', 340), p('me', 298.6, 'pink'), p('bo', 0)]), eyes).map((x) => [x.name, x.points])).toEqual([['ana', 340], ['You', 299]]);
   });
 });

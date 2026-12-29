@@ -2,7 +2,7 @@
 // nobody holds stays the plain grey. One owner per wall; a second colour only while the wall is really being fought over.
 import { defaultInk, inkHex, tint, type LayerStateDTO } from '@vekt/shared';
 import { MAP_FIRST_PAINT } from './mapFirst';
-import { wallScore, type Eyes, type Person } from './territoryView';
+import { personOf, wallScore, type Eyes, type Person } from './territoryView';
 import { toward, type WallPaint } from './wallColours';
 import type { Stretch } from './wallCut';
 
@@ -32,6 +32,32 @@ export function fightOn(layer: LayerStateDTO | undefined, eyes: Eyes): Fight | n
   const theirs = Math.max(LEAST, Math.min(0.5, rival.points / (rival.points + holder.points || 1)));
   const second = rival.hex === holder.hex ? { ...rival, hex: tint(rival.hex) } : rival;
   return first ? { ends: [holder, second], share: 1 - theirs } : { ends: [second, holder], share: theirs };
+}
+
+export type Scorer = Person & { points: number };
+
+/** Everybody with points on a wall, the most first. */
+export const pointsOn = (layer: LayerStateDTO | undefined, eyes: Eyes): Scorer[] =>
+  (layer?.standings ?? []).filter((s) => s.live > 0).map((s) => ({ ...personOf(s, eyes), points: Math.round(s.live) }));
+
+/**
+ * The score over a wall somebody holds: the two fighting for it; else its holder and me, or whoever is closest behind when I hold
+ * it or have no points there (owner 2026-12-29: "who's closest to contesting you"). One name when nobody else has climbed it.
+ * `counting`: a send of mine is playing, so I am in it from 0. Sides as in a fight, so a name never swaps ends with the score.
+ */
+export function scoreOn(layer: LayerStateDTO | undefined, eyes: Eyes, counting = false): Scorer[] {
+  const fight = fightOn(layer, eyes);
+  if (fight) return [...fight.ends];
+  if (!layer?.holder) return [];
+  const all = pointsOn(layer, eyes);
+  const holder = all.find((p) => p.id === layer.holder!.userId);
+  if (!holder) return [];
+  const others = all.filter((p) => p !== holder);
+  const me = !holder.own && eyes.me ? (others.find((p) => p.own) ?? (counting ? { ...personOf({ userId: eyes.me.id, displayName: '', ink: eyes.me.ink }, eyes), points: 0 } : undefined)) : undefined;
+  const next = me ?? others[0];
+  if (!next) return [holder];
+  const second = next.hex === holder.hex ? { ...next, hex: tint(next.hex) } : next;
+  return holder.id < next.id ? [holder, second] : [second, holder];
 }
 
 export function wallLook(layer: LayerStateDTO | undefined, eyes: Eyes): WallLook {

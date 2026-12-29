@@ -64,7 +64,6 @@ import { TERRITORY_GAME } from '../territoryGame';
 import { TerritoryLayer, scoreBox } from '../map/capture/TerritoryLayer';
 import { meOf, useTerritoryGame } from '../map/capture/useTerritoryGame';
 import { useTerritorySwitch } from '../map/territorySwitch';
-import { fightOn } from '../map/wallLook';
 import { TodayCapsule } from '../map/TodayCapsule';
 import { LOG_SHEET_FRAC } from '../log/logSheet';
 import { hideNames, wallStakes } from '../log/wallStake';
@@ -1010,7 +1009,7 @@ export function MapScreen() {
   }
 
   const lookingAt = looking ? payload?.walls.find((w) => w.id === looking) : undefined;
-  const place = lookingAt && payload && { id: lookingAt.id, name: lookingAt.name, detail: zoneDetail(payload.climbs.filter((c) => c.wallId === lookingAt.id && graded(c)).length, lookingAt.setStatus === 'stripped', lookingAt.beingSet), score: wallIds || (game && !fightOn(game.layers.find((l) => l.unit === lookingAt.id), eyes)) ? wallScore((game?.layers ?? layers).find((l) => l.unitKind === 'wall' && l.unit === lookingAt.id), eyes) : [] };
+  const place = lookingAt && payload && { id: lookingAt.id, name: lookingAt.name, detail: zoneDetail(payload.climbs.filter((c) => c.wallId === lookingAt.id && graded(c)).length, lookingAt.setStatus === 'stripped', lookingAt.beingSet), score: wallIds ? wallScore(layers.find((l) => l.unitKind === 'wall' && l.unit === lookingAt.id), eyes) : [] };
 
   if (mapFirst)
     return (

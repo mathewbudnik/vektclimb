@@ -11,7 +11,7 @@ export type Person = { id: string; name: string; hex: string; own: boolean };
 export type Share = Person & { walls: number };
 export type Shares = { people: Share[]; free: number; total: number };
 
-const personOf = (w: Who, eyes: Eyes): Person => {
+export const personOf = (w: Who, eyes: Eyes): Person => {
   const own = w.userId === eyes.me?.id;
   if (own) return { id: w.userId, name: 'You', hex: inkHex(eyes.me!.ink ?? defaultInk(w.userId)), own };
   const hidden = w.ink === null || eyes.hiddenIds.has(w.userId);
