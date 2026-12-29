@@ -1,6 +1,6 @@
 // GET /api/replay?since=<ms>&gym=<slug>: what changed for this player since their last visit (spec §4.4):
 // layers they gained or lost, layers that turned CONTESTED with them in the running, FAs they named
-// and sets banked for them. Newest first, 50 at most, looking back 14 days at the furthest.
+// and sets banked for them. Newest first, 50 at most, looking back 90 days at the furthest (longer than a set stays up).
 import { TierSchema, isGymSlug, pieceName, type ReplayEvent } from '@vekt/shared';
 import { Hono } from 'hono';
 import * as z from 'zod';
@@ -12,7 +12,7 @@ import { unitNames } from './crew';
 import { gymFromQuery } from './gymParam';
 
 const DAY_MS = 86_400_000;
-const MAX_DAYS = 14;
+const MAX_DAYS = 90;
 const MAX_EVENTS = 50;
 
 const Since = z.coerce.number().int().min(0);
