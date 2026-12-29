@@ -1,7 +1,7 @@
 # Where VEKT stands
 
 Read this first when you come back. Update it whenever a task lands or starts.
-Last updated: 2026-12-28.
+Last updated: 2026-12-29.
 
 ## Live now
 
@@ -58,6 +58,12 @@ GitHub's Checks workflow is paused until 2027-01-01 to save the free Actions min
 Older deploys, from `e4983a53` back: [STATUS-archive.md](STATUS-archive.md).
 
 ## In progress
+
+**The territory game is the direction** (owner, 2026-12-29). The Plastic replacement for Momentum is unconfirmed, so the climber app is being reworked into a minimalist territory game that sits beside Kaya. Nothing of the app as it was is removed:
+- **Snapshot:** tag `kaya-replacement-2026-12-29` is the app as the Plastic/Kaya replacement (live code `ffd9fbb4`, worker `9293454e`; iPhone build 3098 from `2eee18fb`).
+- **Switch:** `VITE_TERRITORY=1` (`apps/web/src/territoryGame.ts`, #252, main `522c1823`) gates the territory version. `tools/staging/deploy.sh` sets it; the live deploy and the phone builds do not. Nothing reads it yet, and staging has not been redeployed since.
+- **Research (not in the repo):** `.audit-logs/research/reports/` in the `strip-start` worktree holds "Territory game design" (the engine runs at Silver Street but the map-first app hides most of it; seven gaps, nine decisions) and "Gym climb data access" (no single route into every gym; Kaya/Plastic stays as is, other platforms are pinned until the owner asks them).
+- **Next:** mock-ups of the four moments (open the map, tap a wall, log a send, next visit) for the owner to choose from. Open question: each climber their own color, or teams.
 
 | Work | Branch / session | State |
 |---|---|---|
