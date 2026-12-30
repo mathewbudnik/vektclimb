@@ -1,29 +1,38 @@
 # Choices for the owner
 
-Things research cannot settle. Each has a default in place, so nothing waits. Answer with a number and a letter ("1B"). Started 2026-12-29.
+Things research cannot settle. Answer with a number and a letter ("1B"). Pictures: `.audit-logs/sketch/round2/boards/` (local), sent in the chat 2026-12-29.
 
-| # | Choice | A | B | My pick | In place now |
-|---|---|---|---|---|---|
-| 1 | On a wall you could win | All climbs bright | Climbs that would not win it fade, as in the losing picture you picked | B | A |
-| 2 | Walls | Flat color | Soft shading (Monument Valley) | B | A |
-| 3 | When a wall counts as a fight and shows two colors | Within 100 points | Only when one send could take it | B | A |
-| 4 | Sending the same climb again after three weeks | Can fill two of your three spots | Only your better send of that climb counts | B | A |
-| 5 | Words on the lost-wall panel when it takes more than one send | "Send both to take it back" | "Two sends take it back" | A | A |
-
-Pictures 1 to 3 were sent in the chat. Choice 5 has one too. Choice 4 has no picture: today a V5 flashed and then sent again pays 150 + 120, so one climb can beat a climber who sent two.
-
-## For the new pages (sketches only, nothing built)
-
-These wait for a yes to build the pages, asked in the "Capture sound" chat. Both options are drawn, except 7, which only changes the order.
+## Open (round 2, 2026-12-29)
 
 | # | Choice | A | B | My pick | Source |
 |---|---|---|---|---|---|
-| 6 | What the card shows when you lost a wall | The wall's shape in the taker's color | The taker's initial in their color | A | Stryde does B, with a photo; the app has no climber photos |
-| 7 | Which lost wall comes first | The newest one you can win back | Always the newest | A | Stryde; A is our change |
-| 8 | What leads the Streak page | The number, then the month | The month first | A | Duolingo (A), Strava (B) |
-| 9 | A title for the climber with the most days on a wall | No title, only "Most days here, last 90 days" | A title, drawn as "Local" | A | Strava's Local Legend has a title |
-| 10 | Walls held page | Keeps walls you lost, under "Before" | Only walls you hold now | A | Strava's Local Legends list, Pokémon GO gym badges |
-| 11 | Faces on the crew page | Each climber's map color | Gray, as elsewhere in the app | A | Skylight's family calendar (A), Spond's member list (B) |
-| 12 | Crew members with no days this week | Name with no number | Left out until they climb, you too; needs "2 of 5 climbed" and "5 of 8 places taken" so the crew does not look smaller | A | Duolingo's Friend Streaks lists everybody, with a 0 |
+| 1 | The picture of a wall, on the lost-wall card and in Walls held | Close in: that piece of the map with the wall lit | The whole gym with the wall lit | A | Strava's segment map, KYRO's Battlegrounds list |
+| 2 | The crew's goal, no big number | A bar for each person | One bar in everybody's map color | B | Strava group challenge (A), Duolingo Friends Quest (B) |
+| 3 | The word for most days on a wall | Regular | Mayor | A | Yelp (Regular), Swarm (Mayor) |
+| 4 | On a wall you could win | Every climb bright (now) | Only the climb that wins it; the rest fade | B | The losing picture the owner picked |
+| 5 | How walls are colored | Flat (now) | Soft shading | B | Monument Valley |
+| 6 | When a wall shows two colors | Scores within 100 (now) | Only when one send could take it | B | |
 
-If these are built: a fast double tap must not press what opens under the finger (it could leave a crew); that guard belongs in the shared kit.
+In round 2 the crew page has one list, days this month, instead of the goal's list and a "This week" list.
+
+## Answered by the owner, 2026-12-29
+
+- Lost-wall card: the wall, not the taker's initial, but with more to it (now choice 1).
+- Streak page: month first. "Number first looks AI generated."
+- Most days on a wall: a title, but not "Local", too close to Strava's Local Legend (now choice 3).
+- Walls held: keep "Yours now" and the walls held before. The plain wall shape needed more (now choice 1).
+- Crew faces: each climber's map color, "as long as it doesn't look weird". Avatars can come later.
+- Crew list: only those who climbed.
+- No single big number at the top of a page or card (in DESIGN.md).
+
+## Settled as mechanics, not taste
+
+Not built yet, except the words.
+
+- The same climb sent again after three weeks: only the better send counts, so one climb never fills two of the best three.
+- Which lost wall comes first: the newest you can win back.
+- Lost-wall panel words: "Send both to take it back" (in place).
+
+## When the new pages are built
+
+They still need the owner's yes. A fast double tap must not press what opens under the finger (it could leave a crew); that guard belongs in the shared kit. A wall the map shows from the side is turned to its front in its picture. Under 360 px the card drops the picture.
