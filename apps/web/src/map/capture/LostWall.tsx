@@ -4,6 +4,7 @@ import { theIfNamed, tint, type GymPayload, type GymSlug, type GymWall, type Lay
 import { useQuery } from '@tanstack/react-query';
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useRef } from 'react';
+import { gradeText } from '../../climbsheet/climbFacts';
 import { springTo, stopSpring, usePaint, usePresenceSpring } from '../../design/interruptible';
 import { addSample, project, releaseVelocity } from '../../design/release';
 import { SheetHeadButton, rowLight } from '../../design/sheetKit';
@@ -32,7 +33,7 @@ export function lostOn(payload: GymPayload, layer: LayerStateDTO | undefined, ey
   if (!wall || !holder || !mine || holder.own) return null;
   const ways = (target?.ways ?? []).flatMap((w) => {
     const c = payload.climbs.find((x) => x.id === w.climbId);
-    return c ? [{ id: c.id, grade: c.grade, hex: c.holdColor, adds: w.adds }] : [];
+    return c ? [{ id: c.id, grade: gradeText(c.grade, c.gradeNumeric), hex: c.holdColor, adds: w.adds }] : [];
   });
   // Two climbers can have the same ink: mine is then a lighter one, as in the score over the wall.
   return { wallId: wall.id, wall: wall.name, holder, mine: mine.hex === holder.hex ? { ...mine, hex: tint(mine.hex) } : mine, sends: target?.sends ?? 0, ways, lit: new Set(ways.map((w) => w.id)) };

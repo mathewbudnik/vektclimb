@@ -49,6 +49,10 @@ describe('LostWall', () => {
     expect(html(l).match(/data-lost-climb=/g)).toHaveLength(3);
     expect(l.lit.size).toBe(4);
   });
+  it('a climb set without a grade reads as it does on the wall', () => {
+    const unset = { ...payload, climbs: [{ ...payload.climbs[0]!, grade: 'V?', gradeNumeric: 4 }] };
+    expect(text(lostOn(unset, maya, eyes, target(1, 1)))).toContain('V4');
+  });
   it('two or three sends: it says all of them are needed', () => {
     expect(text(lostOn(payload, maya, eyes, target(2, 2)))).toContain('Send both to take it back');
     expect(text(lostOn(payload, maya, eyes, target(3, 3)))).toContain('Send all three to take it back');
