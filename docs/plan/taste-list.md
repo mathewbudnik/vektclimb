@@ -44,6 +44,6 @@ Not built yet, except the words.
 ## When the new pages are built
 
 - The crew page needs which days each member climbed, not only how many. Check the server has it, and that members are told their crew sees it.
-- On the wall, a sent climb's check can cover the edge of the next tag. Two of three fresh reviewers took it for the wrong climb's.
+- On the wall, a sent climb's check can cover the edge of the next tag. All three fresh reviewers flagged it.
 
 They still need the owner's yes. A fast double tap must not press what opens under the finger (it could leave a crew); that guard belongs in the shared kit. A wall the map shows from the side is turned to its front in its picture. Under 360 px the card drops the picture.
