@@ -4,7 +4,13 @@ Things research cannot settle. Answer with a number and a letter ("1B"). Picture
 
 ## Open
 
-Nothing waiting. Round 4 was answered 2026-12-30 (below).
+Round 5, the revamp ("so many of these screens feel so like unfinished"), sent 2026-12-30. Pictures: `.audit-logs/revamp/boards/` (local). Mock-ups only, nothing built.
+
+1. Your page. A: your gym first (Kaya's header, Apple Fitness's tiles). B: your training first (Strava's Progress, Oura's touch). Recommended: A's top with B's session rows and walls.
+2. Climber DNA. A: your best wall, with your sends in their hold colors (Route Poster Maker). B: a sign for your style (Strava's The Explorer). Recommended: A. A third one, a board of 18 skills, was dropped in review: it looked like a toy and nearly the same for everybody.
+3. Opening a crew invite. A: no sender. B: says who invited you. Recommended: B, only the sender's name.
+
+One version each, to accept or change: crew page, January goal, streak, sessions, one session, a new climber's page, starting a crew.
 
 ## Answered by the owner, 2026-12-29
 
