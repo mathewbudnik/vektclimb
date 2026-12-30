@@ -43,11 +43,10 @@ describe('LostWall', () => {
   it('a wall whose name takes "the" gets it, as in the inbox', () => {
     expect(text(lostOn({ ...payload, walls: [{ ...payload.walls[0]!, name: 'Arch' }] }, maya, eyes, null))).toContain('Maya took the Arch');
   });
-  it('one send: the easiest three, and the wall lights them all', () => {
+  it('one send: the easiest three', () => {
     const l = lostOn(payload, maya, eyes, target(1, 4))!;
     expect(text(l)).toContain('Send one to take it back');
     expect(html(l).match(/data-lost-climb=/g)).toHaveLength(3);
-    expect(l.lit.size).toBe(4);
   });
   it('a climb set without a grade reads as it does on the wall', () => {
     const unset = { ...payload, climbs: [{ ...payload.climbs[0]!, grade: 'V?', gradeNumeric: 4 }] };

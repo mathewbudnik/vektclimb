@@ -24,6 +24,10 @@ function seenAt(walls: GymWall[], byWall: ReadonlyMap<string, GymClimb[]>, wallI
   return { angle, runs, seen };
 }
 
+/** Whether one climb of a wall can be seen at a turn of the map. */
+export const canSee = (walls: GymWall[], byWall: ReadonlyMap<string, GymClimb[]>, wallId: string, angle: number, include: (c: GymClimb) => boolean, id: string): boolean =>
+  seenAt(walls, byWall, wallId, angle, include, new Set([id])).seen > 0;
+
 /**
  * The turn a tapped wall opens at: the one the map is at while at least half of its climbs are in sight (a few more are
  * not worth spinning the gym for), else the smallest turn, either way, that shows two in three. Never more than a quarter

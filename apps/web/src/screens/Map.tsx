@@ -1,5 +1,5 @@
 import { tryOf } from '@vekt/engine';
-import { gymInfo, plasticName, structureOf, type GymSlug, type InkId, type LayerStateDTO } from '@vekt/shared';
+import { gymInfo, plasticName, structureOf, type GymClimb, type GymSlug, type InkId, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -34,7 +34,7 @@ import { SheetHost, useClimbTap, type ZoneAsk } from '../mapfirst/SheetHost';
 import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
 import { CLIMBS_K, GRADES_AT, zoomFor, zoomToFit } from '../map/rowLayout';
-import { turnToSee } from '../map/turnToSee';
+import { canSee, turnToSee } from '../map/turnToSee';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam, zoneFromSearch } from '../map/wallParam';
@@ -63,8 +63,10 @@ import { CheckInStatus, useCheckIn } from '../log/CheckInStatus';
 import { canTake, fixAtGym } from '../log/checkIn';
 import { TERRITORY_GAME } from '../territoryGame';
 import { myInk } from '../map/wallLook';
-import { TerritoryLayer, scoreBox } from '../map/capture/TerritoryLayer';
-import { LostWall, lostOn, useLostIt } from '../map/capture/LostWall';
+import { gradeText } from '../climbsheet/climbFacts';
+import type { Target } from '../map/capture/predict';
+import { TerritoryLayer, scoreBox, type Guide } from '../map/capture/TerritoryLayer';
+import { LostWall, SHOWN, lostOn, useLostIt } from '../map/capture/LostWall';
 import { useDialPreview } from '../map/capture/dialPreview';
 import { meOf, useTerritoryGame } from '../map/capture/useTerritoryGame';
 import { useTerritorySwitch } from '../map/territorySwitch';
@@ -491,9 +493,6 @@ export function MapScreen() {
     const of = (onTry: number | null) => game.outcome(held, onTry, !again && takes());
     return { held, tries, of: [of(1), of(tryOf(tries, false)), of(tries + 2)] };
   }, [holdMenu.hotClimbId]);
-  const mineIn = (l: LayerStateDTO | undefined) => l?.standings.find((s) => s.userId === userId)?.live ?? 0;
-  // The holder keeps a tie, so it takes one step more than they have.
-  const gapOn = (l: LayerStateDTO | undefined) => (!l?.holder ? null : l.holder.userId === userId ? 0 : Math.round((l.standings.find((s) => s.userId === l.holder!.userId)?.live ?? 0) - mineIn(l)) + (payload?.gym.config.handicap?.step ?? 1));
   const dialMenu = holdMenu.menu && dialled
     ? { ...holdMenu.menu, from: holdMenu.menu.chip ? (holdMenu.menu.chip * 0.92) / 60 : undefined, accent: eyes.me ? myInk(eyes) : holdMenu.menu.accent, clear: true, does: dialled.of.map((o, i) => (!o || !holdMenu.menu!.enabled[i] ? null : i === 2 ? `then +${o.points}` : `+${o.points}`)) }
     : holdMenu.menu;
@@ -594,6 +593,10 @@ export function MapScreen() {
     () => (payload ? shownIds(payload.climbs, filter, { signedIn, sent: sentForFilter, now: Date.now() }) : undefined),
     [payload, filter, signedIn, sentForFilter],
   );
+  // Climbs are named only once my sent list is known: one sent before does not win a wall.
+  const targetOf = (wallId: string): Target | null => (sent.data && sentOnMap ? (game?.target(wallId, sentOnMap) ?? null) : null);
+  const targetNow = useRef(targetOf);
+  targetNow.current = targetOf;
   /** A count or a name was tapped: glide to that wall (at least as near as its grades need) or that whole structure. */
   const zoomTo = useCallback(
     (kind: 'wall' | 'structure', key: string, lost?: { ways: readonly { id: string }[] }) => {
@@ -605,8 +608,21 @@ export function MapScreen() {
       let turn: { angle: number } | undefined;
       if (kind === 'wall') {
         // A lost wall turns to show every climb its panel names (three at most) for winning it back.
-        const named = new Set(lost?.ways.slice(0, 3).map((w) => w.id));
-        const { angle, runs } = turnToSee(payload.walls, climbsByWall(payload.climbs), key, o.angle, (c) => !shown || shown.has(c.id), named.size > 0 ? named : undefined);
+        const named = new Set(lost?.ways.slice(0, SHOWN).map((w) => w.id));
+        const [byWall, include] = [climbsByWall(payload.climbs), (c: GymClimb) => !shown || shown.has(c.id)];
+        let turned = turnToSee(payload.walls, byWall, key, o.angle, include, named.size > 0 ? named : undefined);
+        // A wall I could take turns further only when none of the climbs that would do it is in sight; where it takes more than one, all of them.
+        const win = lost ? null : targetNow.current(key);
+        const ids = win?.ways.map((w) => w.climbId) ?? [];
+        const sees = (id: string) => canSee(payload.walls, byWall, key, turned.angle, include, id);
+        if (win && !(win.sends === 1 ? ids.some(sees) : ids.every(sees)))
+          for (const must of win.sends === 1 ? ids.map((id) => [id]) : [ids]) {
+            const t = turnToSee(payload.walls, byWall, key, turned.angle, include, new Set(must));
+            if (t.seen === 0) continue;
+            turned = t;
+            break;
+          }
+        const { angle, runs } = turned;
         if (angle !== o.angle) turn = { angle };
         atLeast = Math.max(GRADES_AT, zoomFor(runs, angle) ?? GRADES_AT);
         // A long wall opens whole, its first and last climbs on the screen, with smaller marks if it must.
@@ -653,8 +669,7 @@ export function MapScreen() {
   const wallIds = useMemo(() => (mapFirst && mapLayers.layer === 'territory' && payload ? new Set(payload.walls.map((w) => w.id)) : null), [mapFirst, mapLayers.layer, payload]);
   const [atWall, setAtWall] = useState<string | null>(null);
   const lostIt = useLostIt(slug, game && me.data && asked?.gym === slug ? payload?.walls.find((w) => w.id === asked.wall) : undefined, asked?.n ?? 0);
-  // Climbs are named only once my sent list is known: one sent before does not win it.
-  const lostWall = lostIt && asked?.gym === slug && payload && game ? lostOn(payload, game.layers.find((l) => l.unit === asked.wall), eyes, sent.data && sentOnMap ? game.target(asked.wall, sentOnMap) : null) : null;
+  const lostWall = lostIt && asked?.gym === slug && payload && game ? lostOn(payload, game.layers.find((l) => l.unit === asked.wall), eyes, targetOf(asked.wall)) : null;
   const lostShown = useRef(0);
   // It never comes up behind a sheet, where it could not be seen and would take a Back of its own; one opened over it leaves it be.
   const sheetOpen = useRouterState({ select: (s) => sheetOf(s.location.pathname) !== null });
@@ -673,14 +688,26 @@ export function MapScreen() {
   useEffect(() => setWon(null), [atWall]);
   // The score is the held climb's wall while the dial is open, else the wall just taken, else the one being looked at, else my closest fight.
   const scoreWall = dialled?.held.wallId ?? won ?? atWall ?? game?.next ?? null;
-  // Under it, what it takes to hold that wall, counting the choice under the finger or the send playing.
-  const toTake = (() => {
-    const wallId = game?.moment?.wallId ?? scoreWall;
-    const now = game?.layers.find((l) => l.unit === wallId);
-    const was = game?.moment ? game.moment.before : now;
-    if (!payload?.gym.config.handicap || !was?.holder || was.holder.userId === userId) return null;
-    return gapOn(game?.moment ? game.moment.after : dialled && holdMenu.hover !== null && holdMenu.hover < 2 ? dialled.of[holdMenu.hover]?.after : now);
+  // Under it, the climb that wins me that wall: the easiest one in sight, or all of them where it takes more than one (owner
+  // 2026-12-29: "guiding the user", not points). The choice under the finger, or the send playing, may already take it.
+  const guideWall = game?.moment?.wallId ?? scoreWall;
+  const target = useMemo(() => (guideWall ? targetOf(guideWall) : null), [guideWall, game?.target, sentOnMap, sent.data]);
+  const [flagged, setFlagged] = useState<string | null>(null);
+  const guide = ((): Guide | null => {
+    const after = game?.moment ? game.moment.after : dialled && holdMenu.hover !== null && holdMenu.hover < 2 ? dialled.of[holdMenu.hover]?.after : undefined;
+    const now = game?.moment ? game.moment.before : game?.layers.find((l) => l.unit === guideWall);
+    if (!payload?.gym.config.handicap || !now?.holder || now.holder.userId === userId) return null;
+    if (after?.holder?.userId === userId) return 'takes';
+    if (!target) return null;
+    const ways = target.sends > 1 ? target.ways : [target.ways.find((w) => w.climbId === flagged) ?? target.ways[0]!];
+    return ways.flatMap((w) => payload.climbs.filter((c) => c.id === w.climbId).map((c) => ({ id: c.id, grade: gradeText(c.grade, c.gradeNumeric), hex: c.holdColor })));
   })();
+  const flags = useMemo(() => {
+    if (!eyes.me) return null;
+    const [ink, hidden] = [myInk(eyes), Boolean(game?.moment)];
+    if (lostWall) return { ids: lostWall.ways.slice(0, SHOWN).map((w) => w.id), all: true, ink, hidden };
+    return target && { ids: target.ways.map((w) => w.climbId), all: target.sends > 1, ink, hidden };
+  }, [me.data, game?.moment, lostWall?.ways.map((w) => w.id).join(), target]);
   const held = wallIds && shares(layers, wallIds, eyes);
   // Someone picked who has since lost their last wall is no longer picked.
   const onlyShown = held?.people.some((p) => p.id === onlyOf) ? onlyOf : null;
@@ -872,7 +899,7 @@ export function MapScreen() {
             mapFirst
               ? (o) => {
                   lastOverlay.current = o;
-                  return <><MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={(id) => { setLooking(id); setAtWall(id); }} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} only={lost?.ways.length ? lost.lit : null} keepOff={lost ? null : game && scoreBox(o, game.layers, eyes, scoreWall, toTake !== null)} tries={tries} />{game && <TerritoryLayer payload={payload} layers={game.layers} overlay={o} eyes={eyes} at={lost ? null : scoreWall} dialing={dialled !== null} toTake={toTake} moment={game.moment} won={won} onDone={(id, took) => { setWon(took); game.done(id); }} />}</>;
+                  return <><MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={(id) => { setLooking(id); setAtWall(id); }} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} flags={flags} onFlag={setFlagged} keepOff={lost ? null : game && scoreBox(o, game.layers, eyes, scoreWall, guide !== null)} tries={tries} />{game && <TerritoryLayer payload={payload} layers={game.layers} overlay={o} eyes={eyes} at={lost ? null : scoreWall} dialing={dialled !== null} guide={guide} moment={game.moment} won={won} onDone={(id, took) => { setWon(took); game.done(id); }} />}</>;
                 }
               : undefined
           }

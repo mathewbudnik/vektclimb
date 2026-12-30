@@ -38,8 +38,10 @@ type Props = {
   friends?: Readonly<Record<string, number>>;
   tries?: ClimbTries;
   projects?: ReadonlySet<string>;
-  /** These climbs stay as they are and the rest fade: the ones that would win a lost wall back. */
-  only?: ReadonlySet<string> | null;
+  /** The climbs that would win a wall, easiest first: `all` of them get a flag in my ink, or only the easiest one in sight. `hidden`: none is drawn while a send plays. */
+  flags?: { ids: readonly string[]; all: boolean; ink: string; hidden?: boolean } | null;
+  /** Told which one that is, or null when none is in sight. */
+  onFlag?: (climbId: string | null) => void;
   /** Screen room the Territory score has: names keep out of it. */
   keepOff?: Box | null;
 };
@@ -59,7 +61,7 @@ export const climbsFrom = (open: number) => Math.max(CLIMBS_K, open * CLIMBS_FRO
  */
 const COUNTS_FROM = 1.4;
 
-export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, onLook, layer = null, popularity, friends, projects, keepOff, tries, only }: Props) {
+export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, onLook, layer = null, popularity, friends, projects, keepOff, tries, flags = null, onFlag }: Props) {
   const o: MapOverlay = { ...overlay, level: overlay.view.k >= climbsFrom(overlay.open) ? 'zone' : 'gym' };
   const reduced = useReducedMotion() ?? false;
   // A tapped zone: only its own climbs (still narrowed by the filter); the others' come back when the climber leaves it.
@@ -68,6 +70,14 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
   const at = useMemo(() => (level === 'gym' ? null : (focus ?? lookedAt({ painted, view, size }))), [level, focus, painted, view, size]);
   useEffect(() => onLook?.(at), [onLook, at]);
   const layout = useRowLayout({ payload, overlay: o, shown: rowShown, off: off || !rows, focus: at });
+  // The easiest one on the screen itself, else one on the same row just past its edge.
+  const inSight = useMemo(() => {
+    if (!flags || !layout) return null;
+    const spot = new Map(layout.rows.placed.map((p) => [p.id, p.at]));
+    const onScreen = (id: string) => { const p = spot.get(id); return p !== undefined && p[0] >= 0 && p[1] >= 0 && p[0] <= size[0] && p[1] <= size[1]; };
+    return flags.ids.find(onScreen) ?? flags.ids.find((id) => spot.has(id)) ?? null;
+  }, [flags, layout, size]);
+  useEffect(() => onFlag?.(inSight), [onFlag, inSight]);
   // Heat: Popularity (infrared) and Mine (indigo) print a halftone from each climb's weight smoothed along its wall.
   const spots = useMemo(() => spotsOf(payload), [payload]);
   const box = useMemo(() => heatBox(payload), [payload]);
@@ -88,7 +98,7 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
       {print && <HeatCanvas view={o.view} size={o.size} angle={o.angle} painted={o.painted} print={print} live={o.live} />}
       <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} counts={layer !== 'territory' && o.view.k >= o.open * COUNTS_FROM} focus={focus} />
       <WallNames overlay={o} labels={labels} focus={focus} />
-      {rows && <ClimbRows layout={layout} at={at} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={only ?? picked} friends={layer === 'friends' ? friends : undefined} tries={tries} lift={focus && !reduced ? { wallId: focus, px: LIFT_PX } : null} />}
+      {rows && <ClimbRows layout={layout} at={at} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} flagged={flags && !flags.hidden ? { ids: flags.all ? flags.ids : inSight ? [inSight] : [], ink: flags.ink } : null} friends={layer === 'friends' ? friends : undefined} tries={tries} lift={focus && !reduced ? { wallId: focus, px: LIFT_PX } : null} />}
     </>
   );
 }

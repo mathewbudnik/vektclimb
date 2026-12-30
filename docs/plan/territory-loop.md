@@ -18,7 +18,7 @@ Started 2026-12-29. A plan to settle piece by piece with the owner. "Proposed" m
 | 1. Open the map: colors, dividers, fights | Built on this branch |
 | 1. One thing worth doing today | Partly: your closest fight shows its score. Nothing if you have no fight |
 | 2. Tapped wall: closest rival, then everybody's points | Built |
-| 2. What it takes to win it | Built: "30 to take it" under the score, and the game knows which climbs would do it. Showing those climbs on the wall is an open choice |
+| 2. What it takes to win it | Built: a flag on the climb that would do it, and "Send V5 to take it" under the score. Nothing shows when no climb within reach does it |
 | 3. Hold and flick to log | Built |
 | 3. A send logged from the climb's own page | Counts, but nothing plays |
 | 4. Capture moment | Animation built, sound in progress in its own session |
@@ -107,7 +107,7 @@ version and the `?dial` switch are gone. Proposed feel: Try a light tap, Send fi
 exist and look good, in our own style. Built: one highlight swings between the petals (idea from Kokonut UI's Marking Menu, MIT; no
 code copied), the wall's color and the score move with the finger, and letting go runs into the send without a jump.
 Also built there: the climb presses in under the finger, the dial opens like a fan from Send, a send that takes no wall goes on from where the preview
-left the color, tries stay on the climb as small notches, three at most (owner's pick over a number: "as long as it doesn't look cluttered and it feels clean"), and a line under the score says what is left ("30 to take it").
+left the color, tries stay on the climb as small notches, three at most (owner's pick over a number: "as long as it doesn't look cluttered and it feels clean"), and a line under the score names the climb that takes it ("Send V5 to take it").
 
 Proposed next, not built and not yet agreed:
 

@@ -4,15 +4,17 @@
 import type { GymPayload, GymWall, LayerStateDTO } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { haptics } from '../../design/haptics';
 import { armSounds, pickRate, playSound, TAKE_LEAD } from '../../design/sound';
 import type { MapOverlay } from '../GymMap';
+import { holdLook } from '../holdLook';
 import { liveAttrs, planAt3 } from '../liveOverlay';
 import { climbsByWall, toScreen, type Box, type Pt } from '../model';
 import { centroid } from '../zoneOutlines';
 import { pinSpot } from '../viewWalls';
 import { readableInk } from '../print';
+import { markWidth } from '../rowLayout';
 import type { Eyes } from '../territoryView';
 import { fightOn, inkPaint, myInk, pointsOn, scoreOn, type Scorer } from '../wallLook';
 import { axisOf, type Stretch } from '../wallCut';
@@ -33,13 +35,16 @@ export type SendMoment = {
   walls: number;
 };
 
-type Props = { payload: GymPayload; layers: readonly LayerStateDTO[]; overlay: MapOverlay; eyes: Eyes; /** The wall whose score shows: the one being looked at, else my closest fight. */ at: string | null; moment: SendMoment | null; /** The wall I took last: its score says so (owner 2026-12-29; modeled on KYRO's "Captured" line over the area). */ won: string | null; /** `took`: the wall the send took, if it did. */ onDone: (id: number, took: string | null) => void; /** The dial is open on `at`: I am in its score from 0. */ dialing?: boolean; /** Points I need to hold that wall, under its score. */ toTake?: number | null };
+/** The climbs to send, all of them together; or the choice under the finger already takes it. */
+export type Guide = 'takes' | readonly { id: string; grade: string; hex: string }[];
+
+type Props = { payload: GymPayload; layers: readonly LayerStateDTO[]; overlay: MapOverlay; eyes: Eyes; /** The wall whose score shows: the one being looked at, else my closest fight. */ at: string | null; moment: SendMoment | null; /** The wall I took last: its score says so (owner 2026-12-29; modeled on KYRO's "Captured" line over the area). */ won: string | null; /** `took`: the wall the send took, if it did. */ onDone: (id: number, took: string | null) => void; /** The dial is open on `at`: I am in its score from 0. */ dialing?: boolean; /** What wins me that wall, under its score. */ guide?: Guide | null };
 
 /** Half the widest a score can be, and the room it needs over a wall: it stays on the screen. */
 const HALF = 128;
 const SCORE_H = 62;
 /** The line under the score. */
-const LINE_H = 19;
+const LINE_H = 22;
 const TOP = 74;
 /** The times below run this much faster: the slam lands about half a second after the send, as in the film the owner approved (2026-12-29). */
 const SPEED = 2;
@@ -62,8 +67,15 @@ const ROWS = 6;
 const LIST_HALF = 124;
 const listH = (n: number) => 54 + Math.min(n, ROWS) * 26;
 
+/** A climb named under the score, as its mark looks on the wall (ClimbRows.tsx). */
+const TAG = 18;
+function Tag({ grade, hex }: { grade: string; hex: string }) {
+  const look = holdLook(hex);
+  return <span data-send className="grid place-items-center text-[11px] font-semibold tabular-nums" style={{ width: markWidth(TAG), height: TAG, borderRadius: TAG * 0.34, background: look.background, color: look.color, boxShadow: `inset 0 0 0 1px ${look.edge}` }}>{grade}</span>;
+}
+
 /** The score over a wall: one line, or everybody with points on it once it is tapped. */
-function Score({ name, took, ends, all, open, toTake = null }: { name: string; /** I have just taken it, and am still here. */ took: boolean; ends: Scorer[]; all: Scorer[]; open: boolean; toTake?: number | null }) {
+export function Score({ name, took, ends, all, open, guide = null }: { name: string; /** I have just taken it, and am still here. */ took: boolean; ends: Scorer[]; all: Scorer[]; open: boolean; guide?: Guide | null }) {
   if (open) {
     return (
       <div data-wall-points className="vekt-glass-menu flex w-[248px] flex-col rounded-[18px] px-4 pt-3 pb-3.5">
@@ -103,8 +115,10 @@ function Score({ name, took, ends, all, open, toTake = null }: { name: string; /
           </>
         )}
       </span>
-      {toTake !== null && (
-        <span data-to-take className="text-[13px] leading-[15px] font-medium text-fg-muted tabular-nums">{toTake > 0 ? `${toTake} to take it` : 'Takes it'}</span>
+      {guide !== null && (
+        <span data-to-take className="flex h-[18px] items-center gap-1.5 text-[14px] leading-none font-medium text-fg-muted">
+          {guide === 'takes' ? 'Takes it' : <>Send {guide.map((c, i) => <Fragment key={c.id}>{i > 0 && '+'}<Tag {...c} /></Fragment>)} to take it</>}
+        </span>
       )}
     </div>
   );
@@ -150,7 +164,7 @@ export function scoreBox(o: MapOverlay, layers: readonly LayerStateDTO[], eyes: 
   return off ? null : [x - HALF, y - h, x + HALF, y];
 }
 
-export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, won, onDone, dialing = false, toTake = null }: Props) {
+export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, won, onDone, dialing = false, guide = null }: Props) {
   // The wall whose list is open; looking at another wall, a send, or a tap anywhere else closes it.
   const [opened, setOpened] = useState<string | null>(null);
   const wall = o.painted.find((p) => p.wall.id === (moment?.wallId ?? at))?.wall;
@@ -158,7 +172,7 @@ export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, 
   const ends = scoreOn(layer, eyes, dialing || moment?.points != null);
   const open = !moment && wall !== undefined && opened === wall.id;
   const all = open ? pointsOn(layer, eyes) : [];
-  const place = wall && scoreAt(o, wall, open ? LIST_HALF : HALF, open ? listH(all.length) : SCORE_H + (toTake !== null ? LINE_H : 0));
+  const place = wall && scoreAt(o, wall, open ? LIST_HALF : HALF, open ? listH(all.length) : SCORE_H + (guide !== null ? LINE_H : 0));
   const shown = ends.length > 0 && wall !== undefined && (moment !== null || (!o.focusing && !place!.off));
   const tap = useTap(shown && !moment, () => setOpened(open ? null : wall!.id));
   useEffect(() => { if (opened && opened !== wall?.id) setOpened(null); }, [opened, wall?.id]);
@@ -178,9 +192,9 @@ export function TerritoryLayer({ payload, layers, overlay: o, eyes, at, moment, 
     <>
       <div className={`absolute ${open ? 'z-30' : ''}`} {...anchor(x, y, `fight:${wall.id}`)}>
         {shown && (
-          <div ref={tap} data-moment-score="" role="button" tabIndex={moment ? -1 : 0} aria-expanded={open} aria-label={`${wall.name} points`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpened(open ? null : wall.id); } }} className={`absolute bottom-0 left-0 -translate-x-1/2 ${moment ? '' : 'pointer-events-auto cursor-pointer'}`}>
+          <div ref={tap} data-moment-score="" role="button" tabIndex={moment ? -1 : 0} aria-expanded={open} aria-label={`${wall.name} points${guide && guide !== 'takes' ? `, send ${guide.map((c) => c.grade).join(' and ')} to take it` : ''}`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpened(open ? null : wall.id); } }} className={`absolute bottom-0 left-0 -translate-x-1/2 ${moment ? '' : 'pointer-events-auto cursor-pointer'}`}>
             <div key={`${wall.id}:${open ? 'all' : 'one'}`} className={open ? 'origin-bottom transition-[opacity,scale] duration-200 ease-out motion-reduce:transition-none starting:scale-95 starting:opacity-0' : ''}>
-              <Score name={wall.name} took={!moment && won === wall.id && layer?.holder?.userId === eyes.me?.id} ends={r ? [l!, r] : [l!]} all={all} open={open} toTake={toTake} />
+              <Score name={wall.name} took={!moment && won === wall.id && layer?.holder?.userId === eyes.me?.id} ends={r ? [l!, r] : [l!]} all={all} open={open} guide={guide} />
             </div>
           </div>
         )}

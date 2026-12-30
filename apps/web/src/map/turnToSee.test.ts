@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SNAP, openingAngle } from './camera';
 import { climbsByWall } from './model';
-import { turnToSee } from './turnToSee';
+import { canSee, turnToSee } from './turnToSee';
 
 const payload = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload;
 const byWall = climbsByWall(payload.climbs);
@@ -33,6 +33,18 @@ describe('turnToSee', () => {
         expect(Math.abs(t.angle - openingAngle('sst') - i * SNAP), `${w.name} at ${i}`).toBeLessThan(Math.PI / 2 + 0.01);
       }
   }, 20_000);
+
+  it('a climb counts as in sight exactly when no turn is needed to see it', () => {
+    const id = idOf('Comp Wall 15');
+    const all = byWall.get(id)!.filter((c) => c.gradeNumeric !== null);
+    const sees = all.map((c) => canSee(payload.walls, byWall, id, PHONE, () => true, c.id));
+    expect(sees).toContain(false);
+    expect(sees).toContain(true);
+    all.forEach((c, i) => {
+      const t = turnToSee(payload.walls, byWall, id, PHONE, () => true, new Set([c.id]));
+      expect(t.angle === PHONE && t.seen > 0).toBe(sees[i]);
+    });
+  });
 
   it('named climbs all come into sight where a quarter turn can show them, placed as the whole row is', () => {
     let turned = 0;

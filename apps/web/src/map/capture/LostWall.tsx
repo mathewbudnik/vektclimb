@@ -17,12 +17,12 @@ import type { Eyes } from '../territoryView';
 import { pointsOn, type Scorer } from '../wallLook';
 import type { Target } from './predict';
 
-/** Climbs named in the panel; the wall itself lights every one that would do it. */
-const SHOWN = 3;
+/** Climbs named in the panel; the same ones wear a flag on the wall. */
+export const SHOWN = 3;
 /** A mark's height here: the map's own mark (ClimbRows.tsx), at a size a finger can hit with its points under it. */
 const MARK = 32;
 
-export type Lost = { wallId: string; wall: string; holder: Scorer; mine: Scorer; sends: number; ways: { id: string; grade: string; hex: string; adds: number }[]; /** Every climb that helps, for the wall to keep bright. */ lit: ReadonlySet<string> };
+export type Lost = { wallId: string; wall: string; holder: Scorer; mine: Scorer; sends: number; ways: { id: string; grade: string; hex: string; adds: number }[] };
 
 /** What the panel says about a wall, or null when it has nothing true to say: I hold it, nobody does, or my points there are not known. */
 export function lostOn(payload: GymPayload, layer: LayerStateDTO | undefined, eyes: Eyes, target: Target | null): Lost | null {
@@ -36,7 +36,7 @@ export function lostOn(payload: GymPayload, layer: LayerStateDTO | undefined, ey
     return c ? [{ id: c.id, grade: gradeText(c.grade, c.gradeNumeric), hex: c.holdColor, adds: w.adds }] : [];
   });
   // Two climbers can have the same ink: mine is then a lighter one, as in the score over the wall.
-  return { wallId: wall.id, wall: wall.name, holder, mine: mine.hex === holder.hex ? { ...mine, hex: tint(mine.hex) } : mine, sends: target?.sends ?? 0, ways, lit: new Set(ways.map((w) => w.id)) };
+  return { wallId: wall.id, wall: wall.name, holder, mine: mine.hex === holder.hex ? { ...mine, hex: tint(mine.hex) } : mine, sends: target?.sends ?? 0, ways };
 }
 
 /**

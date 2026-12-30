@@ -59,6 +59,8 @@ type Props = {
   lift?: { wallId: string; px: number } | null;
   /** At a gym playing Territory: a mark gives under the finger, and shows the tries on a climb not sent yet, as notches. */
   tries?: ClimbTries;
+  /** Climbs that would win the wall: a bigger mark with a flag in my ink (owner's pick 2026-12-29; from the star over a piece on Chess.com's board). */
+  flagged?: { ids: readonly string[]; ink: string } | null;
 };
 
 /** Tries on a climb not sent yet: a notch each along the bottom of its mark, in the grade's own colour, three at most, as the points for a send stop dropping there (owner 2026-12-29: "small notches, as long as it doesn't look cluttered"). One size in whole pixels on every mark, big or small: scaled with the mark they came out uneven. */
@@ -87,10 +89,30 @@ function Badge({ icon, h }: { icon: 'check' | 'flash'; h: number }) {
   );
 }
 
+/** The flag on a climb that would win its wall, and how much bigger that mark is (never in a packed row, where it would hide its neighbours). It stands over the middle, or beside the mark where a row runs up the screen and another climb is right above; a finger on it is a finger on the climb. */
+const FLAG = 18;
+const FLAGGED = 1.2;
+type Mark = { id: string; at: readonly [number, number]; d: number; packed: boolean };
+/** Where the flag's middle stands from the mark's own: the first of over it, right of it and left of it that covers no other mark, else the one that covers the fewest. */
+export function flagSpot(m: Mark, d: number, marks: readonly Mark[]): [number, number] {
+  const over = -(d + FLAG) / 2 + (m.packed ? -1 : 2);
+  const side = (markWidth(d) + FLAG) / 2 - 2;
+  const covers = ([x, y]: [number, number]) => marks.filter((o) => o.id !== m.id && Math.abs(o.at[0] - m.at[0] - x) < (markWidth(o.d) + FLAG) / 2 - 3 && Math.abs(o.at[1] - m.at[1] - y) < (o.d + FLAG) / 2 - 3).length;
+  return ([[0, over], [side, 0], [-side, 0]] as [number, number][]).reduce((best, s) => (covers(s) < covers(best) ? s : best));
+}
+function Flag({ ink, spot: [x, y] }: { ink: string; spot: [number, number] }) {
+  return (
+    <span data-win-flag className="absolute grid place-items-center rounded-full text-[#121214] shadow-[0_0_0_2px_#121214,0_1px_4px_rgb(0_0_0/0.5)]" style={{ width: FLAG, height: FLAG, left: `calc(50% + ${x - FLAG / 2}px)`, top: `calc(50% + ${y - FLAG / 2}px)`, background: ink }}>
+      <span className="absolute -inset-1" />
+      <RemixIcon name="flagFill" className="size-3" />
+    </span>
+  );
+}
+
 /** A wall beside the one being looked at (owner's pick 2026-12-19, "Other walls dim"). */
 const BESIDE = 0.28;
 
-export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, friends, lift = null, tries = null }: Props) {
+export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, friends, lift = null, tries = null, flagged = null }: Props) {
   if (!layout) return null;
   const { runs, rows, info } = layout;
 
@@ -122,10 +144,11 @@ export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, fr
               const done = sent?.has(m.id) ?? false;
               const first = done && (flashed?.has(m.id) ?? false);
               const look = holdLook(c.hex);
-              const d = m.d;
+              const win = !done && (flagged?.ids.includes(m.id) ?? false);
+              const d = win && !m.packed ? Math.round(m.d * FLAGGED) : m.d;
               const w = markWidth(d);
               // --face: set while the map turns, as the mark's side turns away from the camera (map/liveOverlay.ts).
-              const style = { left: m.at[0] - w / 2, top: m.at[1] - d / 2, width: w, height: d, zIndex: done ? 2 : 1, opacity: `calc(var(--face, 1) * ${fade(m.id) ?? 1})`, transition: 'opacity 200ms' };
+              const style = { left: m.at[0] - w / 2, top: m.at[1] - d / 2, width: w, height: d, zIndex: done ? 2 : 1, opacity: `calc(var(--face, 1) * ${win ? 1 : (fade(m.id) ?? 1)})`, transition: 'opacity 200ms' };
               const anchor = liveAttrs(m.p, `m:${m.id}`, m.n);
               const face = {
                 borderRadius: d * 0.34,
@@ -160,8 +183,8 @@ export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, fr
                   </Fragment>
                 );
               return (
+                <Fragment key={m.id}>
                 <div
-                  key={m.id}
                   {...anchor}
                   data-left-climb={c.grade}
                   data-climb-id={c.id}
@@ -174,6 +197,12 @@ export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, fr
                   {hit}
                   {body}
                 </div>
+                {win && c.id !== hot && (
+                  <div {...liveAttrs(m.p, `w:${m.id}`, m.n)} data-climb-id={c.id} data-chip-wall={run.wallId} className={`pointer-events-none absolute ${open(run) ? '*:pointer-events-auto *:cursor-pointer' : ''}`} style={{ ...style, zIndex: 3 }}>
+                    <Flag ink={flagged!.ink} spot={flagSpot(m, d, rows.placed)} />
+                  </div>
+                )}
+                </Fragment>
               );
             })}
           </div>

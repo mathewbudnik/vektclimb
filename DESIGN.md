@@ -21,6 +21,7 @@ How the look was reached, as a working rule: start from references (Apple Maps, 
 - **Popularity layer:** an infrared halftone that radiates from under popular wall stretches onto the flat floor. It is a toggle, off by default, labelled "Popularity" with a group-of-people icon. It counts sends logged in VEKT over the last 7 days.
 - **Sheets follow Apple Maps:** a grabber, a title with one quiet subtitle, one filled primary action, plain rows, three heights. No halftone band, no cards inside cards, no walls of pills.
 - **No lone big number (owner, 2026-12-29).** One large figure with a small gray unit at the top of a page or card reads as generic AI. Say it in a line, or let the picture say it (a month, a bar, the wall). You's row of three numbers is the owner's earlier pick and stays.
+- **Flat bars, no gloss (owner, 2026-12-29).** Bars and rings are flat color on a dim track: no highlight stripe, shine or gradient. "We have that kind of more minimalist Apple glass feel"; glass stays on the buttons and the sheet.
 - **You follows Strava's profile:** one row of three large numbers, a plain 8-week bar chart with one accent bar, the 3D helix, then plain rows. Large numerals are wanted on this screen.
 - **Climb rating** is one filled star in the wall's colour, the number and a quiet count, for example "4.2 (18)". The average is visible before you have sent the climb.
 - **The radial flick on hold stays the climber's quick log.**
