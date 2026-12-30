@@ -4,13 +4,12 @@ Things research cannot settle. Answer with a number and a letter ("1B"). Picture
 
 ## Open
 
-Round 5, the revamp ("so many of these screens feel so like unfinished"), sent 2026-12-30. Pictures: `.audit-logs/revamp/boards/` (local). Mock-ups only, nothing built.
+Round 6, the revamp's second version, sent 2026-12-30. Pictures: `.audit-logs/revamp/boards2/` (local). Mock-ups only, nothing built.
 
-1. Your page. A: your gym first (Kaya's header, Apple Fitness's tiles). B: your training first (Strava's Progress, Oura's touch). Recommended: A's top with B's session rows and walls.
-2. Climber DNA. A: your best wall, with your sends in their hold colors (Route Poster Maker). B: a sign for your style (Strava's The Explorer). Recommended: A. A third one, a board of 18 skills, was dropped in review: it looked like a toy and nearly the same for everybody.
-3. Opening a crew invite. A: no sender. B: says who invited you. Recommended: B, only the sender's name.
+1. Climber DNA, your best wall. A: the wall alone (Route Poster Maker). B: the wall in its place on the map, the rest dark (our own map, Kyro). Recommended: B.
+2. Opening a crew invite: no sender, or who invited you. Not answered in round 5. Recommended: the sender's name.
 
-One version each, to accept or change: crew page, January goal, streak, sessions, one session, a new climber's page, starting a crew.
+Everything else has one version, to accept or change.
 
 ## Answered by the owner, 2026-12-29
 
@@ -59,3 +58,13 @@ Not built yet, except where it says so.
 - On the wall, a sent climb's check can cover the edge of the next tag. All three fresh reviewers flagged it.
 
 Walls held and the come-back card still need the owner's yes. A wall the map shows from the side is turned to its front in its picture. Under 360 px the card drops the picture.
+
+Round 5, answered 2026-12-30:
+
+- Your page: training first ("B looks better"; read as this page). The graph mixed square and round shapes: one shape language, copied from one app.
+- Climber DNA: the best wall, yes. The sign for a style, no: "it just reads so oddly". Do not offer it again.
+- No climbs, dots or holds drawn on walls: "kind of cheesy".
+- Kyro's Battlegrounds list: "cool". It is the model for wall rows.
+- The name at the top of your page: quiet, not a title.
+- Crew, January goal and Streak: better. The bottom of Streak becomes a heat map.
+- Every graphic needs a real source and one shared drawing ("consistent assets").
