@@ -73,6 +73,7 @@ import { LOG_SHEET_FRAC } from '../log/logSheet';
 import { hideNames, wallStakes } from '../log/wallStake';
 import { raceSentence } from '../map/race';
 import { useWide } from '../map/WallSheet';
+import { sheetOf } from '../mapfirst/routes';
 import { mapSides, useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { sendFailed } from '../climb/sendResult';
@@ -655,12 +656,14 @@ export function MapScreen() {
   const lostIt = useLostIt(slug, game && me.data && asked?.gym === slug ? payload?.walls.find((w) => w.id === asked.wall) : undefined, asked?.n ?? 0);
   // Climbs are named only once my sent list is known: one sent before does not win it.
   const lostWall = lostIt && asked?.gym === slug && payload && game ? lostOn(payload, game.layers.find((l) => l.unit === asked.wall), eyes, sent.data && sentOnMap ? game.target(asked.wall, sentOnMap) : null) : null;
-  const lostHere = lostWall !== null && atWall === lostWall.wallId;
+  const lostShown = useRef(0);
+  // It never comes up behind a sheet, where it could not be seen and would take a Back of its own; one opened over it leaves it be.
+  const sheetOpen = useRouterState({ select: (s) => sheetOf(s.location.pathname) !== null });
+  const lostHere = lostWall !== null && atWall === lostWall.wallId && (!sheetOpen || lostShown.current === asked?.n);
   // It makes room for the dial, a send playing and the log's own bar.
   const lost = lostHere && !dialled && !game?.moment && !mapLog.bar && !barUp ? lostWall : null;
   const closeLost = useCallback(() => setAsked(null), []);
   useBackLayers(lostHere ? 1 : 0, closeLost);
-  const lostShown = useRef(0);
   useEffect(() => {
     if (!asked) return;
     if (lostHere) lostShown.current = asked.n;
