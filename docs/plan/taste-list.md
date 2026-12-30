@@ -28,7 +28,7 @@ Second answers, the same day:
 Third answers, the same day:
 
 - The climb that wins the wall: the flag, "a lot more than the label". Built.
-- The calendar: rings in the hold colors sent, "a decent placeholder".
+- The calendar: rings in the hold colors sent, "a decent placeholder". Built 2026-12-30.
 - No gloss or shine on bars. Not a copy of Duolingo: "we have that kind of more minimalist Apple glass feel" (in DESIGN.md).
 - The soft teal fights the pink, unless it becomes the main color (answered 2026-12-30).
 - Not "Fixture" or "Resident" (double meanings). "Regular" is boring.
@@ -36,7 +36,7 @@ Third answers, the same day:
 Round 4, answered 2026-12-30:
 
 - Main color: pink for all of it, what you press and what is done (B, as Strava and Peloton do). Built.
-- Crew page: one flat bar in everybody's colors (A, Apple's iPhone Storage), "probably fine". Not built.
+- Crew page: one flat bar in everybody's colors (A, Apple's iPhone Storage), "probably fine". Built 2026-12-30.
 - Most days on a wall: no title at all. Every word tried was turned down (Local, Mayor, Regular, Fixture, Resident, Most days here, Top fan, Superfan): "it just does not read well". Do not offer more words; bring it back only if the owner asks.
 
 ## Settled as mechanics, not taste
@@ -50,7 +50,6 @@ Not built yet, except where it says so.
 
 ## When the new pages are built
 
-- The crew page needs which days each member climbed, not only how many. Check the server has it, and that members are told their crew sees it.
 - On the wall, a sent climb's check can cover the edge of the next tag. All three fresh reviewers flagged it.
 
-They still need the owner's yes. A fast double tap must not press what opens under the finger (it could leave a crew); that guard belongs in the shared kit. A wall the map shows from the side is turned to its front in its picture. Under 360 px the card drops the picture.
+Walls held and the come-back card still need the owner's yes. A wall the map shows from the side is turned to its front in its picture. Under 360 px the card drops the picture.

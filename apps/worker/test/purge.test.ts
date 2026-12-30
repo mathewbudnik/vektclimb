@@ -60,6 +60,7 @@ function seedEverything(id: string) {
   f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${id}', 'c1', 'sst', '2026-11-24', 3, ${t})`);
   f.db.exec(`insert into projects (user_id, climb_id, created_at) values ('${id}', 'c1', ${t})`);
   f.db.exec(`insert into weekly_goals (user_id, week_start, sessions, updated_at) values ('${id}', '2026-11-23', 3, ${t})`);
+  f.db.exec(`insert into streak_pauses (user_id, week_start, created_at) values ('${id}', '2026-11-23', ${t})`);
   f.db.exec(`insert into kaya_links (user_id, kaya_username, status) values ('${id}', 'k-${id}', 'linked')`);
   f.db.exec(`update climbs set fa_user_id = '${id}', fa_name = 'Their line', fa_at = ${t} where id = 'c1'`);
   f.db.exec(`insert into league_members (gym_id, week_start, user_id, floor, group_no) values ('sst', ${THIS_WEEK}, '${id}', 0, 0)`);
@@ -126,6 +127,7 @@ const ROWS_OF: Record<string, string> = {
   climb_tries: 'select count(*) n from climb_tries where user_id = ?',
   projects: 'select count(*) n from projects where user_id = ?',
   weekly_goals: 'select count(*) n from weekly_goals where user_id = ?',
+  streak_pauses: 'select count(*) n from streak_pauses where user_id = ?',
   follows: 'select count(*) n from follows where follower_id = ?1 or followee_id = ?1',
   session_privacy: 'select count(*) n from session_privacy where user_id = ?',
   climb_comments: 'select count(*) n from climb_comments where author_id = ?',
@@ -397,11 +399,25 @@ describe('purgeDeleted', () => {
     expect(f.db.prepare("select user_id from crew_members where crew_id = 'k1' order by user_id").all()).toEqual([{ user_id: 'm2' }, { user_id: 'mate' }]);
   });
 
+  it('a purged member leaves the crew\'s goals: months ahead follow the new size, the one under way stays', async () => {
+    deleted('gone', 31);
+    addPlayer(f.db, 'm2');
+    f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('k1', 'sst', 'Crimpers', 'INV1', 'gone', 1), ('k2', 'sst', 'Others', 'INV2', 'gone', 1)`);
+    f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('k1', 'gone', 1), ('k1', 'mate', 1), ('k2', 'm2', 1)`);
+    f.db.exec(`insert into crew_goals (crew_id, month, pace, goal) values ('k1', '2026-11', 2, 16), ('k1', '2026-12', 2, 16), ('k2', '2026-12', 1, 8)`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(f.db.prepare('select crew_id, month, goal from crew_goals order by crew_id, month').all()).toEqual([
+      { crew_id: 'k1', month: '2026-11', goal: 16 }, { crew_id: 'k1', month: '2026-12', goal: 8 }, { crew_id: 'k2', month: '2026-12', goal: 8 },
+    ]);
+  });
+
   it('deletes a crew whose only member is purged', async () => {
     deleted('gone', 31);
     f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('k1', 'sst', 'Solo', 'INV1', 'gone', ${NOW - 9 * DAY})`);
     f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('k1', 'gone', ${NOW - 9 * DAY})`);
+    f.db.exec(`insert into crew_goals (crew_id, month, pace, goal) values ('k1', '2026-11', 1, 8), ('k1', '2026-12', 1, 4)`);
     expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(f.db.prepare('select count(*) n from crew_goals').get()).toEqual({ n: 0 });
     expect(f.db.prepare("select count(*) n from crews where id = 'k1'").get()).toEqual({ n: 0 });
   });
 

@@ -26,7 +26,7 @@ exportRoutes.get('/', async (c) => {
       r.targetType === 'session' || r.targetType === 'milestone' ? { ...r, targetId: r.targetId.split(':').slice(-2).join(':') } : r,
     );
 
-  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts, gymFollows, missingClimbReports, importedSends, logbookImports, sprayProblems, sprayProblemHolds, sprayLogs, sprayLikes, sprayVotes, sprayComments, sprayLists, spraySaves] = await Promise.all([
+  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts, gymFollows, missingClimbReports, importedSends, logbookImports, sprayProblems, sprayProblemHolds, sprayLogs, sprayLikes, sprayVotes, sprayComments, sprayLists, spraySaves, streakPauses] = await Promise.all([
     db
       .prepare('SELECT display_name, birth_year, private_account, created_at, terms_version, terms_accepted_at, height_cm, reach_cm, invited_at, checklist_hidden_at FROM players WHERE id = ?')
       .bind(player.id)
@@ -93,6 +93,8 @@ exportRoutes.get('/', async (c) => {
        FROM spray_lists l WHERE l.owner_id = ? AND l.kind = 'personal' AND l.deleted_at IS NULL ORDER BY l.created_at, l.id`),
     q(`SELECT b.problem_id AS problemId, b.created_at AS createdAt FROM spray_bookmarks b JOIN spray_problems k ON k.id = b.problem_id
        WHERE b.user_id = ? AND k.deleted_at IS NULL ORDER BY b.created_at, b.problem_id`),
+    // A crew's monthly goal is the crew's, not one player's, so it is not here.
+    q('SELECT week_start AS weekStart, created_at AS createdAt FROM streak_pauses WHERE user_id = ? ORDER BY week_start'),
   ]);
 
   // Hold rows grouped once by problem (they arrive in draw order), not filtered per problem.
@@ -140,6 +142,7 @@ exportRoutes.get('/', async (c) => {
         notifications: await pushPrefsOf(db, player.id),
         betaClips: named(betaClips.results),
         weeklyGoals: weeklyGoals.results,
+        streakPauses: streakPauses.results,
         climbComments: climbComments.results,
         gymPosts: gymPosts.results,
         gymFollows: gymFollows.results,

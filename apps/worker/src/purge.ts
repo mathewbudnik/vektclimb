@@ -5,7 +5,9 @@
 // set in the same batch) until one succeeds, so both retry on the next tick.
 import { weekOf } from '@vekt/engine';
 import { deleteClipObjects, extFor } from './beta';
+import { homeToday } from './climbDays';
 import type { Env } from './index';
+import { resizeGoals } from './routes/crew';
 import { SPRAY_SEND_LIVE } from './spray/history';
 
 /** Days a deleted account can still be restored by signing back in. */
@@ -19,7 +21,7 @@ type Gym = { id: string; slug: string; timezone: string };
 const OWN_TABLES = [
   'ascent_voids', // before 'ascents': a void row names a send, and both go in the same batch in this order
   'ascents', 'bank_events', 'banners', 'xp_ledger', 'player_tiers', 'player_grades', 'log_requests', 'crew_attempts', 'export_requests', 'act_requests', 'kaya_links',
-  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_ratings', 'climb_tries', 'try_requests', 'projects', 'session_privacy', 'beta_clips', 'weekly_goals', 'gym_follows',
+  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_ratings', 'climb_tries', 'try_requests', 'projects', 'session_privacy', 'beta_clips', 'weekly_goals', 'streak_pauses', 'gym_follows',
   'imported_sends', 'logbook_imports', 'spray_problem_saves', 'spray_logs', 'spray_likes', 'spray_votes', 'spray_acts', 'spray_bookmarks',
 ] as const;
 
@@ -79,7 +81,7 @@ async function rebuildOwed(env: Env): Promise<void> {
 async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise<void> {
   const db = env.DB;
   // Read what the batch is about to remove.
-  const [touched, cards, crew] = await Promise.all([
+  const [touched, cards, crew, today] = await Promise.all([
     db
       .prepare(
         `SELECT DISTINCT gym_id FROM ascents WHERE user_id = ?1
@@ -90,6 +92,7 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     // Recap cards are written for every player banked in a set (sets/lifecycle.ts), so look in both.
     db.prepare('SELECT set_id FROM banners WHERE user_id = ?1 UNION SELECT set_id FROM bank_events WHERE user_id = ?1').bind(id).all<{ set_id: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(id).first<{ crew_id: string }>(),
+    homeToday(db, now),
   ]);
 
   // Cards first: if the batch then fails, the rows are still there to find them again next tick.
@@ -188,6 +191,8 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
       id,
     ),
     q('DELETE FROM crew_members WHERE user_id = ?', id),
+    ...(crew ? [resizeGoals(db, crew.crew_id, today)] : []),
+    q('DELETE FROM crew_goals WHERE crew_id IN (SELECT id FROM crews WHERE (created_by = ?1 OR id = ?2) AND NOT EXISTS (SELECT 1 FROM crew_members m WHERE m.crew_id = crews.id))', id, crew?.crew_id ?? null),
     q('DELETE FROM crews WHERE (created_by = ?1 OR id = ?2) AND NOT EXISTS (SELECT 1 FROM crew_members m WHERE m.crew_id = crews.id)', id, crew?.crew_id ?? null),
     // A crew that just closed takes its reports and hold along.
     ...['reports', 'moderation_holds'].map((t) => q(`DELETE FROM ${t} WHERE target_type = 'crew' AND target_id NOT IN (SELECT id FROM crews)`)),

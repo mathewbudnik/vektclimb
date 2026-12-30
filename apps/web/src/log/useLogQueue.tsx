@@ -15,7 +15,9 @@ import { ME_KEY, useMe } from '../session';
 import { SENT_KEY } from '../sent/useSent';
 import { MY_CLIMBS_KEY } from '../projects/useClimbState';
 import { PROJECTS_KEY } from '../projects/useProjects';
+import { CREW_MONTH_KEY } from '../crew/useCrewMonth';
 import { WEEKS_KEY } from '../sessions/useWeeks';
+import { CALENDAR_KEY, STREAK_KEY } from '../streak/useStreak';
 import { LogPostError, acceptedClimbs, backoffMs, logQueue, queuedClimbIds, submit, type FlushResult, type LogQueue } from './queue';
 import { noteQueue } from './noteQueue';
 import { rateQueue } from './rateQueue';
@@ -208,6 +210,8 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY] });
       qc.invalidateQueries({ queryKey: PROJECTS_KEY });
       qc.invalidateQueries({ queryKey: WEEKS_KEY }); // a tries-only day is a session
+      qc.invalidateQueries({ queryKey: STREAK_KEY }); // and a climbing day
+      qc.invalidateQueries({ queryKey: CALENDAR_KEY });
     }
     if (r.sent.length > 0) qc.invalidateQueries({ queryKey: SENT_KEY }); // the climb was sent elsewhere: its chip should say so
     if (r.left > 0 && !r.blocked) {
@@ -243,6 +247,9 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY] }); // a send closes the climb's tries and project
         qc.invalidateQueries({ queryKey: PROJECTS_KEY }); // a sent project moves to Sent
         qc.invalidateQueries({ queryKey: WEEKS_KEY }); // the week's sessions and goal, for You and the tick row
+        qc.invalidateQueries({ queryKey: STREAK_KEY });
+        qc.invalidateQueries({ queryKey: CALENDAR_KEY });
+        qc.invalidateQueries({ queryKey: CREW_MONTH_KEY }); // the crew's climbing days
         qc.invalidateQueries({ queryKey: POPULARITY_KEY }); // the climb's sends this week, for its sheet and Traffic
       }
       if (res) publishLate(res.bounties, true);

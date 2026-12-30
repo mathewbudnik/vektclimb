@@ -5,8 +5,12 @@
 // session open inside this same sheet, with Back. Render it at the screen root inside <AnimatePresence>
 // (design/sheetKit.tsx GlassSheet). The insides are you/ProfilePage.tsx and you/SheetPages.tsx.
 import type { Detent } from '../../design/sheetKit';
+import { inviteCodeIn } from '../../crew/copy';
+import { TERRITORY_GAME } from '../../territoryGame';
 import { SheetPages } from '../../you/SheetPages';
 
 export function ProfileSheet({ userId, onClose, detent = 'full', name = 'profile' }: { userId?: string; onClose: () => void; detent?: Detent; name?: string }) {
-  return <SheetPages name={name} first={{ kind: 'profile', userId }} startDetent={detent} onClose={onClose} />;
+  // A crew's invite link (/you?join=CODE) opens the You sheet on the crew page.
+  const code = TERRITORY_GAME && userId === undefined ? inviteCodeIn(window.location.search) : null;
+  return <SheetPages name={name} first={{ kind: 'profile', userId }} then={code ? { kind: 'crew', code } : undefined} startDetent={detent} onClose={onClose} />;
 }

@@ -6,6 +6,9 @@
 // climber (/climber/$id) is the same page from GET /api/climbers/:id with a glass Follow, their numbers, grades and
 // recent sessions, and no level, chart or DNA (that endpoint has none). Crews, divisions and trophies are parked
 // (parked.ts): nothing here leads to them.
+import { CrewRow } from '../crew/CrewPage';
+import { StreakRow } from '../streak/StreakPage';
+import { TERRITORY_GAME } from '../territoryGame';
 import { gymInfo, type Progress, type Pyramid } from '@vekt/shared';
 import { useRouter } from '@tanstack/react-router';
 import { motion, useReducedMotion } from 'motion/react';
@@ -141,7 +144,7 @@ function ClimberHeader({ userId, onBack, onClose }: { userId: string; onBack?: (
  */
 /** The ways on from another climber's page: their follow lists, and the climbs they have sent. */
 export type SocialNav = { onPeople: (side: FollowSide) => void; onClimb: (id: string) => void; onShowSends: () => void };
-export type SessionNav = { onSession: (id: string) => void; allSessions: boolean; onShowAll: () => void; onSessions?: () => void; social?: SocialNav; allSends?: boolean };
+export type SessionNav = { onSession: (id: string) => void; allSessions: boolean; onShowAll: () => void; onSessions?: () => void; onStreak?: () => void; onCrew?: () => void; social?: SocialNav; allSends?: boolean };
 
 type BodyProps = { userId?: string } & SessionNav;
 
@@ -244,6 +247,12 @@ function MyProfile({ nav }: { nav: SessionNav }) {
         </>
       )}
       {/* The approved 3D cable helix, as is. Its height is held so the rows below do not jump while it loads. */}
+      {TERRITORY_GAME && (
+        <SheetRows>
+          <StreakRow onTap={nav.onStreak} />
+          <CrewRow onTap={nav.onCrew} />
+        </SheetRows>
+      )}
       <section data-helix-frame data-you-helix className={`mx-5 mt-6 min-h-[440px] rounded-[16px] bg-white/[0.04] px-4 pt-4 pb-2 lg:min-h-[520px] ${DNA_FRAME}`}>
         <ClimberDna />
       </section>

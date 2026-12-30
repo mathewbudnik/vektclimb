@@ -3,17 +3,25 @@
 import {
   CREW_MAX_MEMBERS,
   DEFAULT_GYM,
+  defaultInk,
   isGymSlug,
   pieceName,
   regionName,
   sessionId,
+  crewGoal,
   CreateCrewSchema,
+  CrewGoalBodySchema,
   InkIdSchema,
   JoinCrewSchema,
+  nextMonth,
+  plusDays,
   REACTION_KINDS,
   TIERS,
   type CrewFeedItem,
+  type CrewInvite,
   type CrewMine,
+  type CrewMonth,
+  type CrewPace,
   type LayerStateDTO,
   type ReactionKind,
   type TierName,
@@ -23,9 +31,10 @@ import { Hono } from 'hono';
 import * as z from 'zod';
 import { refuseIfSuspended, requirePlayer } from '../auth';
 import { blockedWith } from '../blocks';
+import { climbDays, homeToday } from '../climbDays';
 import type { Env } from '../index';
 import { gymLeague } from '../league';
-import { forgetEverywhere, namesSeenBy, publicCrewNames } from '../names';
+import { forgetEverywhere, namesSeenBy, playersSeenBy, publicCrewNames } from '../names';
 import { isClean } from '../moderation';
 import { gymFromQuery } from './gymParam';
 import { privateSessions } from '../feed/audience';
@@ -46,7 +55,8 @@ export function inviteCode(): string {
   while (out.length < 6) {
     for (const b of crypto.getRandomValues(new Uint8Array(12))) if (b < 238 && out.length < 6) out += ALPHABET[b % 34];
   }
-  return out;
+  // The router reads digits, one E, digits (23E456) as a number and would rewrite the invite link.
+  return /^\d+E\d+$/.test(out) ? inviteCode() : out;
 }
 
 const placeholders = (n: number) => Array.from({ length: n }, () => '?').join(', ');
@@ -133,6 +143,39 @@ export const crewRoutes = new Hono<{ Bindings: Env }>();
 const inCrew = (db: D1Database, userId: string) =>
   db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(userId).first<{ crew_id: string }>();
 
+/** The crew a code opens for this player. A block with a member is never told: it reads exactly like a code that doesn't exist. */
+async function invitedTo(db: D1Database, userId: string, code: string): Promise<{ id: string; size: number } | null> {
+  const crew = await db.prepare('SELECT id FROM crews WHERE invite_code = ?').bind(code).first<{ id: string }>();
+  if (!crew) return null;
+  const [blocked, { results: members }] = await Promise.all([
+    blockedWith(db, userId),
+    db.prepare('SELECT user_id FROM crew_members WHERE crew_id = ?').bind(crew.id).all<{ user_id: string }>(),
+  ]);
+  return members.some((m) => blocked.has(m.user_id)) ? null : { id: crew.id, size: members.length };
+}
+
+/** Goals of months that have not started follow the crew's size. A month under way keeps its goal. */
+export const resizeGoals = (db: D1Database, crewId: string, today: string) =>
+  db
+    .prepare('UPDATE crew_goals SET goal = ?3 * pace * (SELECT count(*) FROM crew_members WHERE crew_id = ?1) WHERE crew_id = ?1 AND month > ?2')
+    .bind(crewId, today.slice(0, 7), crewGoal(1, 1));
+
+const GOAL_DAYS = 7;
+/** The month the crew page shows and the month a goal can be picked for (the rule is on CrewMonthSchema). `has`: that month has a goal. */
+function crewMonths(today: string, has: (month: string) => boolean): { month: string; over: boolean; next: string } {
+  const now = today.slice(0, 7);
+  const last = nextMonth(now, -1).slice(0, 7);
+  const open = !has(now) && Number(today.slice(8)) <= GOAL_DAYS;
+  const over = open && has(last);
+  return { month: over ? last : now, over, next: open ? now : nextMonth(now, 1).slice(0, 7) };
+}
+
+type GoalRow = { month: string; pace: CrewPace; goal: number };
+const goalsOf = async (db: D1Database, crewId: string): Promise<Map<string, GoalRow>> => {
+  const { results } = await db.prepare('SELECT month, pace, goal FROM crew_goals WHERE crew_id = ?').bind(crewId).all<GoalRow>();
+  return new Map(results.map((g) => [g.month, g]));
+};
+
 crewRoutes.post('/', async (c) => {
   const player = await requirePlayer(c);
   const parsed = CreateCrewSchema.safeParse(await c.req.json().catch(() => null));
@@ -179,24 +222,21 @@ crewRoutes.post('/join', async (c) => {
   c.header('Cache-Control', 'no-store');
   if (await inCrew(db, player.id)) return c.json({ error: 'already_in_crew' }, 409);
   if (!(await takeAttempt(db, player.id, Date.now()))) return c.json({ error: 'rate_limited' }, 429);
-  const crew = await db.prepare('SELECT id FROM crews WHERE invite_code = ?').bind(parsed.data.inviteCode).first<{ id: string }>();
+  const crew = await invitedTo(db, player.id, parsed.data.inviteCode);
   if (!crew) return c.json({ error: 'invite_not_found' }, 404);
-  const blocked = await blockedWith(db, player.id);
-  if (blocked.size > 0) {
-    const { results: members } = await db.prepare('SELECT user_id FROM crew_members WHERE crew_id = ?').bind(crew.id).all<{ user_id: string }>();
-    // A block is never told: it reads exactly like a code that doesn't exist.
-    if (members.some((m) => blocked.has(m.user_id))) return c.json({ error: 'invite_not_found' }, 404);
-  }
   // The count and the insert are one statement, so two joins can't both take the last seat.
   try {
-    const r = await db
-      .prepare(
-        `INSERT INTO crew_members (crew_id, user_id, joined_at)
+    const now = Date.now();
+    const [r] = await db.batch([
+      db
+        .prepare(
+          `INSERT INTO crew_members (crew_id, user_id, joined_at)
          SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM crew_members WHERE crew_id = ?1) < ?4`,
-      )
-      .bind(crew.id, player.id, Date.now(), CREW_MAX_MEMBERS)
-      .run();
-    if (r.meta.changes === 0) return c.json({ error: 'crew_full' }, 409);
+        )
+        .bind(crew.id, player.id, now, CREW_MAX_MEMBERS),
+      resizeGoals(db, crew.id, await homeToday(db, now)),
+    ]);
+    if (r!.meta.changes === 0) return c.json({ error: 'crew_full' }, 409);
   } catch (e) {
     if (/UNIQUE/i.test(String(e))) return c.json({ error: 'already_in_crew' }, 409);
     throw e;
@@ -211,9 +251,12 @@ crewRoutes.post('/leave', async (c) => {
   c.header('Cache-Control', 'no-store');
   const m = await inCrew(db, player.id);
   if (!m) return c.json({ error: 'not_in_crew' }, 404);
-  // The last one out closes the crew.
+  const today = await homeToday(db, Date.now());
+  // The last one out closes the crew, its goals first.
   await db.batch([
     db.prepare('DELETE FROM crew_members WHERE user_id = ?').bind(player.id),
+    resizeGoals(db, m.crew_id, today),
+    db.prepare('DELETE FROM crew_goals WHERE crew_id = ?1 AND NOT EXISTS (SELECT 1 FROM crew_members WHERE crew_id = ?1)').bind(m.crew_id),
     db.prepare('DELETE FROM crews WHERE id = ? AND NOT EXISTS (SELECT 1 FROM crew_members WHERE crew_id = ?)').bind(m.crew_id, m.crew_id),
   ]);
   await crewChanged(c.env);
@@ -235,6 +278,56 @@ crewRoutes.post('/ink', async (c) => {
   } catch (err) {
     console.error('forgetEverywhere failed after crew ink save', err);
   }
+  return c.json({ ok: true });
+});
+
+// What an invite code opens, before joining. A code that opens a crew gives its attempt back, so looking and then joining costs one of
+// the hour's ten; a wrong one keeps it, so ten guesses an hour stay ten.
+crewRoutes.get('/invite/:code', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'no-store');
+  const parsed = JoinCrewSchema.safeParse({ inviteCode: c.req.param('code') });
+  if (!parsed.success) return c.json({ error: 'invalid', field: 'inviteCode' }, 400);
+  const db = c.env.DB;
+  if (await inCrew(db, player.id)) return c.json({ error: 'already_in_crew' }, 409);
+  const now = Date.now();
+  if (!(await takeAttempt(db, player.id, now))) return c.json({ error: 'rate_limited' }, 429);
+  const crew = await invitedTo(db, player.id, parsed.data.inviteCode);
+  if (!crew) return c.json({ error: 'invite_not_found' }, 404);
+  await db.prepare('DELETE FROM crew_attempts WHERE rowid = (SELECT rowid FROM crew_attempts WHERE user_id = ? AND at = ? LIMIT 1)').bind(player.id, now).run();
+  const name = (await publicCrewNames(db, [crew.id])).get(crew.id)!;
+  return c.json({ name, climbers: crew.size, full: crew.size >= CREW_MAX_MEMBERS } satisfies CrewInvite);
+});
+
+// The crew's goal for the next month that can have one. Any member may pick it, and pick again until that month starts.
+crewRoutes.post('/goal', async (c) => {
+  const player = await requirePlayer(c);
+  await refuseIfSuspended(c, player.id);
+  c.header('Cache-Control', 'no-store');
+  const parsed = CrewGoalBodySchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid', field: parsed.error.issues[0]?.path[0] ?? 'pace' }, 400);
+  const db = c.env.DB;
+  const m = await inCrew(db, player.id);
+  if (!m) return c.json({ error: 'no_crew' }, 409);
+  const [today, goals, seats] = await Promise.all([
+    homeToday(db, Date.now()),
+    goalsOf(db, m.crew_id),
+    db.prepare('SELECT count(*) AS n FROM crew_members WHERE crew_id = ?').bind(m.crew_id).first<{ n: number }>(),
+  ]);
+  if (seats!.n <= 1) return c.json({ error: 'alone' }, 409);
+  const { month, pace } = parsed.data;
+  // The page was opened before a crewmate picked, or before the month moved on: never save it to a month it did not show.
+  if (month !== crewMonths(today, (x) => goals.has(x)).next) return c.json({ error: 'already_picked' }, 409);
+  // The seats are counted in the write, so a join at the same moment is in the goal. A month that has started takes its first goal only.
+  const r = await db
+    .prepare(
+      `INSERT INTO crew_goals (crew_id, month, pace, goal)
+       SELECT ?1, ?2, ?3, ?4 * (SELECT count(*) FROM crew_members WHERE crew_id = ?1) WHERE true
+       ON CONFLICT (crew_id, month) DO UPDATE SET pace = excluded.pace, goal = excluded.goal WHERE excluded.month > ?5`,
+    )
+    .bind(m.crew_id, month, pace, crewGoal(1, pace), today.slice(0, 7))
+    .run();
+  if (r.meta.changes === 0) return c.json({ error: 'already_picked' }, 409); // a crewmate picked at the same moment
   return c.json({ ok: true });
 });
 
@@ -375,6 +468,62 @@ crewRoutes.get('/mine', async (c) => {
       .filter((h) => h.wall)
       .sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || a.wall.localeCompare(b.wall)),
     feed: await feedFor(db, [...names.keys()], names, player.id, Date.now()),
+  };
+  return c.json(body);
+});
+
+// The crew page's month: everybody's climbing days, counted for all the same way.
+crewRoutes.get('/mine/month', async (c) => {
+  const player = await requirePlayer(c);
+  const db = c.env.DB;
+  c.header('Cache-Control', 'no-store');
+  const crew = await db
+    .prepare('SELECT c.id, c.name, c.invite_code, c.ink FROM crews c JOIN crew_members m ON m.crew_id = c.id WHERE m.user_id = ?')
+    .bind(player.id)
+    .first<CrewRow>();
+  if (!crew) return c.json({ error: 'not_in_crew' }, 404);
+  const [today, goals, blocked, { results: seats }] = await Promise.all([
+    homeToday(db, Date.now()),
+    goalsOf(db, crew.id),
+    blockedWith(db, player.id),
+    db.prepare('SELECT user_id, joined_at FROM crew_members WHERE crew_id = ? ORDER BY joined_at, user_id').bind(crew.id).all<{ user_id: string; joined_at: number }>(),
+  ]);
+  const { month, over, next } = crewMonths(today, (x) => goals.has(x));
+  const people = seats.filter((p) => !blocked.has(p.user_id));
+  const ids = people.map((p) => p.user_id);
+  const first = `${month}-01`;
+  const [shown, climbed, priv] = await Promise.all([
+    playersSeenBy(db, player.id, ids), // the names namesSeenBy gives, with each one's ink
+    climbDays(db, ids, first, over ? plusDays(`${today.slice(0, 7)}-01`, -1) : today, true),
+    privateSessions(db, ids, first),
+  ]);
+  const members = people.map((p) => {
+    const counted = climbed.filter((d) => d.userId === p.user_id && d.day >= localDay(p.joined_at, d.tz) && !priv.has(sessionId(d.userId, d.gym, d.day)));
+    return { ...p, days: [...new Set(counted.map((d) => d.day))].sort() };
+  });
+  const goal = goals.get(month)?.goal ?? null;
+  const body: CrewMonth = {
+    id: crew.id,
+    name: crew.name,
+    inviteCode: crew.invite_code,
+    today,
+    month,
+    over,
+    goal,
+    // The goal is met on the day of its last needed climbing day, all members' days in one row.
+    reachedOn: goal === null ? null : (members.flatMap((m) => m.days).sort()[goal - 1] ?? null),
+    size: seats.length,
+    members: members
+      .map((m) => ({
+        userId: m.user_id,
+        displayName: shown.get(m.user_id)!.name,
+        ink: shown.get(m.user_id)!.ink ?? defaultInk(m.user_id),
+        you: m.user_id === player.id,
+        days: m.days.length,
+        lastDay: m.days.at(-1) ?? null,
+      }))
+      .sort((a, b) => b.days - a.days),
+    next: { month: next, pace: goals.get(next)?.pace ?? null, goal: goals.get(next)?.goal ?? null },
   };
   return c.json(body);
 });

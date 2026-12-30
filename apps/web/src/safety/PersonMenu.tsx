@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { BlockForm } from '../climbsheet/forms';
 import { CREW_KEY, useCrew } from '../crew/useCrew';
+import { CREW_MONTH_KEY } from '../crew/useCrewMonth';
 import { HOUSE_CURVE } from '../design/curves';
 import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
@@ -153,7 +154,7 @@ function ClassicBlockStep({ userId, onBlocked, onCancel }: BlockProps) {
     setError('');
     try {
       await blockPlayer(userId);
-      await Promise.all([CREW_KEY, INBOX_KEY, LEAGUE_KEY, BLOCKS_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
+      await Promise.all([CREW_KEY, CREW_MONTH_KEY, INBOX_KEY, LEAGUE_KEY, BLOCKS_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
       onBlocked();
     } catch {
       setError('Couldn’t block. Try again.');

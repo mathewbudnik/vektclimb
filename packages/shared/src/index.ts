@@ -50,3 +50,5 @@ export * from './sprayReset';
 export * from './spraySocial';
 export * from './sprayLists';
 export * from './sprayLeaderboard';
+export * from './streak';
+export * from './streakApi';

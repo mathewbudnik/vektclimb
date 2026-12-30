@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type KeyboardEvent } from 'react';
 import { REPORT_NOTE_MAX, type ClimbReportReason, type ReportReason, type ReportTarget } from '@vekt/shared';
 import { CREW_KEY } from '../crew/useCrew';
+import { CREW_MONTH_KEY } from '../crew/useCrewMonth';
 import { fieldInput } from '../design/field';
 import { haptic } from '../design/haptics';
 import { GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
@@ -143,7 +144,7 @@ export function BlockForm({ userId, onBlocked, onCancel }: { userId: string; onB
     setError('');
     try {
       await blockPlayer(userId);
-      await Promise.all([CREW_KEY, INBOX_KEY, LEAGUE_KEY, BLOCKS_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
+      await Promise.all([CREW_KEY, CREW_MONTH_KEY, INBOX_KEY, LEAGUE_KEY, BLOCKS_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
       haptic('commit');
       onBlocked();
     } catch {

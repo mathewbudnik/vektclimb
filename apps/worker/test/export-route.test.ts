@@ -198,6 +198,18 @@ describe('export route', () => {
     ]);
   });
 
+  it('has your paused weeks, and not anyone else\'s', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into streak_pauses (user_id, week_start, created_at) values
+      ('${me.id}', '2026-11-30', ${NOW - HOUR}), ('${me.id}', '2026-11-23', ${NOW - HOUR}), ('${other.id}', '2026-11-16', ${NOW - HOUR})`);
+    const body = (await (await call(me.cookie)).json()) as { streakPauses: unknown[] };
+    expect(body.streakPauses).toEqual([
+      { weekStart: '2026-11-23', createdAt: NOW - HOUR },
+      { weekStart: '2026-11-30', createdAt: NOW - HOUR },
+    ]);
+  });
+
   it('has when you followed (no ids) and your private sessions, not who follows you', async () => {
     const me = await player('Mat');
     const other = await player('Zed');

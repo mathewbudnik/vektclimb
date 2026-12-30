@@ -458,6 +458,29 @@ export const crewMembers = sqliteTable(
   (t) => [primaryKey({ columns: [t.crewId, t.userId] })],
 );
 
+/** A crew's goal for one month, YYYY-MM (0087). `goal` follows the crew's size until the month starts, then stays. */
+export const crewGoals = sqliteTable(
+  'crew_goals',
+  {
+    crewId: text('crew_id').notNull().references(() => crews.id),
+    month: text('month').notNull(),
+    pace: integer('pace').notNull(),
+    goal: integer('goal').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.crewId, t.month] })],
+);
+
+/** A paused week of a player's streak, by its Monday (0087). Kept once past, or the run would break on it. */
+export const streakPauses = sqliteTable(
+  'streak_pauses',
+  {
+    userId: text('user_id').notNull().references(() => players.id),
+    weekStart: text('week_start').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.weekStart] })],
+);
+
 export const REACTION_KINDS = ['SEND', 'BURL', 'CLEAN', 'RESPECT'] as const;
 
 export const reactions = sqliteTable(

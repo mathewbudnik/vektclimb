@@ -6,6 +6,8 @@ import { PROJECTS_KEY } from '../projects/useProjects';
 import { PROGRESS_KEY } from '../profile/progress/useProgress';
 import { SENT_KEY } from '../sent/useSent';
 import { CREW_KEY } from '../crew/useCrew';
+import { CREW_MONTH_KEY } from '../crew/useCrewMonth';
+import { CALENDAR_KEY, STREAK_KEY } from '../streak/useStreak';
 import { INBOX_KEY } from '../inbox/useInbox';
 import { DNA_KEY } from '../profile/dna/useDna';
 import { PROFILE_KEY } from '../profile/useProfile';
@@ -35,7 +37,7 @@ export async function editAscent(id: string, body: { day?: string; note?: string
 
 /** Everything that showed the send (or counted it) reloads, so nothing keeps the old one. */
 export async function refreshAfterAscentChange(qc: QueryClient): Promise<void> {
-  const keys: readonly (readonly string[])[] = [['session'], SESSIONS_KEY, WEEKS_KEY, PROGRESS_KEY, SENT_KEY, PROJECTS_KEY, [MY_CLIMBS_KEY], ['climb-page'], ['feed'], DNA_KEY, PROFILE_KEY, ME_KEY, CREW_KEY, INBOX_KEY];
+  const keys: readonly (readonly string[])[] = [['session'], SESSIONS_KEY, WEEKS_KEY, PROGRESS_KEY, SENT_KEY, PROJECTS_KEY, [MY_CLIMBS_KEY], ['climb-page'], ['feed'], DNA_KEY, PROFILE_KEY, ME_KEY, CREW_KEY, INBOX_KEY, STREAK_KEY, CALENDAR_KEY, CREW_MONTH_KEY];
   await Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey })));
 }
 

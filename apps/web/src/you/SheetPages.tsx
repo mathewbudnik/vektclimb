@@ -19,6 +19,11 @@ import { SafetyBody, safetyHead, type Safety } from '../feed/glass/SafetyPage';
 import { SessionBody, SessionHead, type SessionLeave } from '../feed/glass/SessionView';
 import { useMe } from '../session';
 import { ProfileBody, ProfileHeader, SessionsBody, SessionsHeader } from './ProfilePage';
+import { CrewGoalPage, CrewHead, CrewPage } from '../crew/CrewPage';
+import { useOneTap } from '../design/oneTap';
+import { PausePage, StreakPage } from '../streak/StreakPage';
+import { TERRITORY_GAME } from '../territoryGame';
+import { PageHeader } from './sheetParts';
 import { fieldKeepsEscape } from '../design/escape';
 import { keptPages, useBackLayers } from '../map/backLayers';
 
@@ -27,6 +32,11 @@ export type SheetPage =
   | { kind: 'profile'; userId?: string; allSessions?: boolean; allSends?: boolean }
   | { kind: 'people'; userId: string; side: FollowSide }
   | { kind: 'sessions' }
+  | { kind: 'streak' }
+  | { kind: 'pause' }
+  /** The climber's crew, or how to start or join one. `code`: an invite link was opened. */
+  | { kind: 'crew'; code?: string }
+  | { kind: 'crew-goal' }
   | { kind: 'session'; id: string }
   | { kind: 'safety'; safety: Safety };
 
@@ -36,7 +46,7 @@ function pageKey(p: SheetPage): string {
   if (p.kind === 'people') return `${p.side}:${p.userId}`;
   if (p.kind === 'session') return `session:${p.id}`;
   if (p.kind === 'safety') return `safety:${p.safety.kind}:${p.safety.id}`;
-  return 'sessions';
+  return p.kind;
 }
 
 /** What Back on a session returns to, for its label. */
@@ -62,10 +72,12 @@ function scrollerOf(el: HTMLElement | null): HTMLElement | null {
 /** Signed out, or signed in with the profile not finished: the sheet (you, a climber, a session) has one line and a pill to show. */
 const outside = (me: ReturnType<typeof useMe>) => me.isSuccess && me.data?.profileComplete !== true;
 
-export function SheetPages({ name, first, startDetent, onClose }: { name: string; first: SheetPage; startDetent: Detent; onClose: () => void }) {
+/** `then`: a page already pushed on the first one when the sheet opens (an invite link's crew page). */
+export function SheetPages({ name, first, then, startDetent, onClose }: { name: string; first: SheetPage; then?: SheetPage; startDetent: Detent; onClose: () => void }) {
   const router = useRouter();
   const qc = useQueryClient();
   const me = useMe();
+  useOneTap(TERRITORY_GAME);
   const reduced = useReducedMotion() ?? false;
   const [detent, setDetentNow] = useState<Detent>(() => (outside(me) ? 'half' : startDetent));
   // Once the climber has dragged the sheet, it stays where they put it.
@@ -80,7 +92,7 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
   }, [signedOutNow]);
 
   // Opened again on one of its page entries (Back from a climb opened off a pushed page), it opens on the pages it had.
-  const [stack, setStack] = useState<SheetPage[]>(() => [first, ...(keptPages<SheetPage>(router.history.location.state, router.history.location.pathname) ?? [])]);
+  const [stack, setStack] = useState<SheetPage[]>(() => [first, ...(keptPages<SheetPage>(router.history.location.state, router.history.location.pathname) ?? (then ? [then] : []))]);
   const [collapsed, setCollapsed] = useState(false);
   // Scroll of each page under the top one, by depth, so Back lands where the climber left it.
   const saved = useRef<number[]>([]);
@@ -97,6 +109,8 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
     setStack((s) => (pageKey(s[s.length - 1]!) === pageKey(next) ? s : [...s, next]));
   };
   const pop = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
+  /** Done with a page that answered late: back from it only if it is still the one on top. */
+  const popFrom = (kind: SheetPage['kind']) => setStack((s) => (s.length > 1 && s[s.length - 1]!.kind === kind ? s.slice(0, -1) : s));
   const replaceTop = (next: SheetPage) => setStack((s) => [...s.slice(0, -1), next]);
   const back = depth > 1 ? pop : undefined;
   // Each pushed page has its own history entry: the phone's or browser's Back goes one page back, then closes the sheet.
@@ -161,6 +175,12 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
       <ProfileHeader userId={page.userId} collapsed={collapsed} onBack={back} onClose={onClose} />
     ) : page.kind === 'sessions' ? (
       <SessionsHeader onBack={pop} onClose={onClose} />
+    ) : page.kind === 'streak' ? (
+      <PageHeader title="Streak" onBack={pop} backLabel="Back to your profile" onClose={onClose} />
+    ) : page.kind === 'pause' ? (
+      <PageHeader title="Pause streak" onBack={pop} backLabel="Back to your streak" onClose={onClose} />
+    ) : page.kind === 'crew' || page.kind === 'crew-goal' ? (
+      <CrewHead goal={page.kind === 'crew-goal'} onBack={pop} onClose={onClose} />
     ) : page.kind === 'people' ? (
       <PushedHead title={page.side === 'followers' ? 'Followers' : 'Following'} backLabel="Back to their profile" onBack={pop} onClose={onClose} />
     ) : page.kind === 'session' ? (
@@ -179,11 +199,17 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
           onShowAll={() => show({ allSessions: true })}
           onSession={(id) => push({ kind: 'session', id })}
           onSessions={() => push({ kind: 'sessions' })}
+          onStreak={() => push({ kind: 'streak' })}
+          onCrew={() => push({ kind: 'crew' })}
           social={p.userId === undefined ? undefined : { onPeople: (side) => push({ kind: 'people', userId: p.userId!, side }), onClimb: toClimb, onShowSends: () => show({ allSends: true }) }}
         />
       );
     if (p.kind === 'people') return <PeoplePage userId={p.userId} side={p.side} onPerson={(userId) => push({ kind: 'profile', userId })} />;
     if (p.kind === 'sessions') return <SessionsBody onSession={(id) => push({ kind: 'session', id })} />;
+    if (p.kind === 'streak') return <StreakPage onPause={() => push({ kind: 'pause' })} />;
+    if (p.kind === 'pause') return <PausePage onDone={() => popFrom('pause')} />;
+    if (p.kind === 'crew') return <CrewPage code={p.code} onGoal={() => push({ kind: 'crew-goal' })} onPerson={(userId) => push({ kind: 'profile', userId })} onLeft={() => popFrom('crew')} />;
+    if (p.kind === 'crew-goal') return <CrewGoalPage onDone={() => popFrom('crew-goal')} />;
     if (p.kind === 'session')
       return (
         <SessionBody

@@ -1,13 +1,20 @@
 # Where VEKT stands
 
 Read this first when you come back. Update it whenever a task lands or starts.
-Last updated: 2026-12-29.
+Last updated: 2026-12-30.
 
 ## In progress: the territory game (branch `claude/territory-walls`, not merged, not on staging)
 
 Built 2026-12-29 behind `VITE_TERRITORY=1`, so the live site and phone apps do not show it: held walls in their holders' colours, dividers, the contested wall with its score, the capture on the wall itself, the closest rival's score on a tapped wall (tap it for everybody's points), the capture picking up the wall's climbs one by one with a quiet pop and a small vibration each (`design/sound.ts`, `nativeTicks` in `native/feel.ts`; the owner picked the pop, and the climbs snapping into one hard hit for the claim, on 2026-12-29 "for now"; neither sound nor vibrations have been tried on a real phone), and the Territory switch in Map layers (`apps/web/src/map/capture/`, `wallLook.ts`, `wallCut.ts`, `dividers.ts`). One rule changed in the engine, and that part is not behind the switch: a wall is contested only while a challenger within 100 points has climbed since its holder last did. Staging has the game off (`GAME_OFF_GYMS="*"` in `wrangler.staging.jsonc`), which has to change before it can be tried there. Known gap: a send logged from the climb sheet has no capture moment.
 
 Also built 2026-12-29: the handicap scoring with attempts (off until a gym's config sets `handicap`; needs migration 0086 first), the dial that shows the result on the wall before you let go, "You took <wall>" after a capture, and which climbs would win a wall (worked out, not shown on the wall yet). An alert or inbox row about a wall you lost opens the map at it, with a panel: who took it, the score, and the climbs that win it back. Choices waiting for the owner: `docs/plan/taste-list.md`.
+
+Built 2026-12-30 (owner: "Build both"), behind the same switch: the **Streak page** and the **Crew page**, two rows on You above the Climber DNA.
+
+- Streak (`apps/web/src/streak/`, rule in `packages/shared/src/streak.ts`): a month of rings in the hold colors sent, a check per week. One climbing day a week counts, tries included. A pause lasts one to four weeks. A missed week is saved by climbing the week after, once every four weeks.
+- Crew (`apps/web/src/crew/CrewPage.tsx`): one flat bar in everybody's map colors toward a monthly goal, starting, joining, the invite link `/you?join=CODE`, picking next month's goal, leaving. Only days with a send count, because a day of tries only is shown to nobody else and cannot be made private. Private sessions are left out for everyone.
+- **The worker needs migrations 0086 and 0087 applied before it is deployed.** Without 0087, joining or leaving a crew, the account export and the deletion of accounts fail, on the live app too.
+- Not checked: a real phone, the real worker with a real account, the full browser suite. Opening a page in the You sheet does not move keyboard focus to it (true of the older pages too). An invite link opens the website, not the installed app.
 
 ## Live now
 

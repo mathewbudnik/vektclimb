@@ -17,6 +17,8 @@ export const SPRAY_HISTORY_READERS: readonly string[] = [
   'routes/sessionPrivacy.ts',
   'routes/firstRun.ts',
   'triedDays.ts',
+  'climbDays.ts',
+  'routes/streak.ts',
 ];
 
 /** A live send or flash (not an attempt, not undone), over `spray_logs s`. */
