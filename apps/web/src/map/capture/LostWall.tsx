@@ -69,28 +69,33 @@ export function LostWall({ lost: { wall, holder, mine, sends, ways }, onClose, o
     return () => window.removeEventListener('keydown', key);
   }, [onClose]);
 
+  // Opened from an alert: the keyboard and a screen reader start here, not at the top of the page.
+  useEffect(() => root.current?.focus({ preventScroll: true }), []);
+
   // It follows the finger down, and closes when let go past the kit's line or flung there; else it springs back.
-  const drag = useRef<{ from: number; y: number; h: number; samples: { t: number; y: number }[] } | null>(null);
+  const drag = useRef<{ id: number; from: number; y: number; h: number; samples: { t: number; y: number }[] } | null>(null);
+  if (!present) drag.current = null; // closing: a finger still on it no longer moves it, or it would come back dead
   const move = {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       e.stopPropagation();
-      if (!present || (e.target as Element).closest('button')) return;
+      if (!present || drag.current || (e.target as Element).closest('button')) return;
       stopSpring(progress);
       e.currentTarget.setPointerCapture(e.pointerId);
-      drag.current = { from: progress.get(), y: e.clientY, h: e.currentTarget.offsetHeight, samples: [{ t: e.timeStamp, y: e.clientY }] };
+      drag.current = { id: e.pointerId, from: progress.get(), y: e.clientY, h: e.currentTarget.offsetHeight, samples: [{ t: e.timeStamp, y: e.clientY }] };
     },
     onPointerMove: (e: React.PointerEvent) => {
       const d = drag.current;
-      if (!d) return;
+      if (!d || e.pointerId !== d.id) return;
       progress.set(Math.min(1, d.from - (e.clientY - d.y) / d.h));
       addSample(d.samples, e.timeStamp, e.clientY);
     },
     onPointerUp: (e: React.PointerEvent) => {
       const d = drag.current;
+      if (!d || e.pointerId !== d.id) return;
       drag.current = null;
-      if (!d) return;
       const v = e.type === 'pointerup' ? releaseVelocity(d.samples, e.timeStamp) : 0;
-      const close = (1 - progress.get()) * d.h + project(v) > d.h * CLOSE_PAST;
+      // How far this finger pulled it, so a tap while it is still coming up lets it come up.
+      const close = (d.from - progress.get()) * d.h + project(v) > d.h * CLOSE_PAST;
       springTo(progress, close ? 0 : 1, { reduced, velocity: (-v * 1000) / d.h, clamp: [0, 1] });
       if (close) onClose();
     },
@@ -98,7 +103,7 @@ export function LostWall({ lost: { wall, holder, mine, sends, ways }, onClose, o
 
   const side = (p: Scorer, right = false) => (
     <span className={`flex min-w-0 items-baseline gap-1.5 ${right ? 'flex-row-reverse' : ''}`}>
-      <span className="max-w-[96px] truncate" style={{ color: readableInk(p.hex, SHEET) }}>{p.name}</span>
+      <span className={right ? '' : 'max-w-[96px] truncate'} style={{ color: readableInk(p.hex, SHEET) }}>{p.name}</span>
       <span className="tabular-nums">{p.points}</span>
     </span>
   );
@@ -106,8 +111,9 @@ export function LostWall({ lost: { wall, holder, mine, sends, ways }, onClose, o
     <section
       ref={root}
       data-sheet="lost-wall"
+      tabIndex={-1}
       aria-label={`${holder.name} took ${theIfNamed(wall)}`}
-      className="vekt-glass-sheet fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[480px] touch-none rounded-t-[34px] pb-[max(28px,env(safe-area-inset-bottom))] select-none lg:inset-x-auto lg:bottom-4 lg:left-4 lg:w-[400px] lg:rounded-[30px]"
+      className="vekt-glass-sheet fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[480px] touch-none rounded-t-[34px] outline-none pb-[max(28px,env(safe-area-inset-bottom))] select-none lg:inset-x-auto lg:bottom-4 lg:left-4 lg:w-[400px] lg:rounded-[30px]"
       style={{ transform: 'translateY(100%)', pointerEvents: present ? 'auto' : 'none' }}
       {...move}
       onPointerCancel={move.onPointerUp}
@@ -128,14 +134,14 @@ export function LostWall({ lost: { wall, holder, mine, sends, ways }, onClose, o
         {side(mine, true)}
       </div>
       {ways.length > 0 && (
-        <div data-lost-ways={sends} className="mt-5 flex items-center justify-between gap-3 px-5">
+        <div data-lost-ways={sends} className="mt-5 flex flex-wrap items-center justify-between gap-3 px-5">
           <p className="text-[15px] leading-5 text-fg-muted">{ASK[sends]}<br />take it back</p>
           <div className="flex gap-3">
             {ways.slice(0, SHOWN).map((w) => {
               const look = holdLook(w.hex);
               return (
                 <button key={w.id} type="button" data-lost-climb={w.id} onClick={() => onClimb(w.id)} aria-label={`${w.grade}, ${look.family}, adds ${w.adds}`} className="vekt-glass-row flex cursor-pointer flex-col items-center gap-1.5 after:!inset-x-0 after:!top-0 after:!bottom-auto after:!h-8 after:!rounded-[11px] focus-visible:after:shadow-[0_0_0_3px_#1F1F23,0_0_0_5px_var(--fg)]" {...rowLight}>
-                  <span className="grid place-items-center text-[15px] font-semibold tabular-nums" style={{ width: markWidth(MARK), height: MARK, borderRadius: MARK * 0.34, background: look.background, color: look.color, boxShadow: `inset 0 0 0 1px ${look.edge}` }}>{w.grade}</span>
+                  <span className="grid place-items-center text-[15px] leading-none font-semibold tabular-nums" style={{ width: markWidth(MARK), height: MARK, borderRadius: MARK * 0.34, background: look.background, color: look.color, boxShadow: `inset 0 0 0 1px ${look.edge}` }}>{w.grade}</span>
                   <span className="text-[13px] leading-4 font-normal text-fg-muted tabular-nums">+{w.adds}</span>
                 </button>
               );
