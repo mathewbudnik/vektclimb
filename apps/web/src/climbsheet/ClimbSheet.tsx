@@ -43,7 +43,7 @@ import { PushedHead } from '../feed/glass/parts';
 import { SafetyBody, safetyHead, type Safety } from '../feed/glass/SafetyPage';
 import { SessionBody, SessionHead } from '../feed/glass/SessionView';
 import { ProfileBody, ProfileHeader } from '../you/ProfilePage';
-import { fillFor, KIT_ACCENT } from './zoneTint';
+import { KIT_ACCENT } from './zoneTint';
 import { arrive, endWalk, leave, settle, stepBack } from './walk';
 import { fieldKeepsEscape } from '../design/escape';
 
@@ -291,7 +291,6 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   const you = youStatus({ sent: isSent, flashed, project });
   const mySend = page?.recentSenders.find((s) => s.id === me.data?.id);
 
-  const accent = facts ? fillFor(gym, facts.wallName) : undefined;
   const grade = facts ? gradeText(facts.grade, facts.gradeNumeric) : '';
   const others = facts ? otherClimbs(gymQ.data, facts.wallId, id) : [];
   const live = page ? page.live : true;
@@ -426,7 +425,6 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
         facts={facts}
         page={page}
         offline={state.kind === 'offline'}
-        accent={accent}
         canLog={canLog}
         signedIn={signedIn}
         isSent={isSent}
@@ -456,7 +454,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
     body = (
       <div data-climb-sheet={id} data-you={you}>
         {live ? (
-          <div className={`mt-4 grid gap-2 px-5 ${beta ? 'grid-cols-3' : 'grid-cols-2'}`} data-accent={accent} data-log-state={flashed ? 'flashed' : isSent ? 'sent' : 'none'}>
+          <div className={`mt-4 grid gap-2 px-5 ${beta ? 'grid-cols-3' : 'grid-cols-2'}`} data-accent={KIT_ACCENT} data-log-state={flashed ? 'flashed' : isSent ? 'sent' : 'none'}>
             <GlassTile
               name="log"
               fill
@@ -471,12 +469,12 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
               </motion.span>
               {logLabel}
             </GlassTile>
-            <GlassTile name="project" label={project ? 'Projecting. Tap to stop' : 'Project'} onTap={onProject} className="type-label flex h-[60px] flex-col items-center justify-center gap-1 rounded-[16px]" style={{ color: accent }}>
+            <GlassTile name="project" label={project ? 'Projecting. Tap to stop' : 'Project'} onTap={onProject} className="type-label flex h-[60px] flex-col items-center justify-center gap-1 rounded-[16px]" style={{ color: KIT_ACCENT }}>
               <RemixIcon name="flag" className="size-[21px]" />
               {project ? 'Projecting' : 'Project'}
             </GlassTile>
             {beta && (
-              <GlassTile name="beta" label="Beta" onTap={() => push({ kind: 'beta' })} className="type-label flex h-[60px] flex-col items-center justify-center gap-1 rounded-[16px]" style={{ color: accent }}>
+              <GlassTile name="beta" label="Beta" onTap={() => push({ kind: 'beta' })} className="type-label flex h-[60px] flex-col items-center justify-center gap-1 rounded-[16px]" style={{ color: KIT_ACCENT }}>
                 <RemixIcon name="playCircle" className="size-[21px]" />
                 Beta
               </GlassTile>
@@ -494,7 +492,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
             const inner = (
               <>
                 <div className="type-caption text-[#8E8D95]">{s.label}</div>
-                <div className="mt-0.5 text-[17px] font-semibold tabular-nums">{s.rating && accent ? <RatingStars kind="a" value={s.rating.value} count={s.rating.count} colour={accent} /> : s.value}</div>
+                <div className="mt-0.5 text-[17px] font-semibold tabular-nums">{s.rating ? <RatingStars kind="a" value={s.rating.value} count={s.rating.count} colour={KIT_ACCENT} /> : s.value}</div>
               </>
             );
             // The climbers' rating opens Your take: the average again, and your own stars once you have sent it.
@@ -537,7 +535,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   const pageKey = top ? `${nav.stack.length}-${top.kind}${top.kind === 'comment' ? `-${top.comment.id}-${top.step}` : ''}${'userId' in top ? top.userId : ''}` : `main-${id}`;
   return (
     <>
-      <GlassSheet name="climb" detent={detent} setDetent={setDetent} onClose={onClose} header={header} accent={accent}>
+      <GlassSheet name="climb" detent={detent} setDetent={setDetent} onClose={onClose} header={header} accent={KIT_ACCENT}>
         <span ref={probe} aria-hidden className="block h-0" />
         <StackPage id={pageKey} dir={nav.dir} scrollTo={nav.dir === -1 ? scrolls.current[nav.stack.length] : 0}>
           {body}
@@ -591,7 +589,6 @@ type SubProps = {
   facts: Facts | null;
   page: ClimbPage | null;
   offline: boolean;
-  accent: string | undefined;
   canLog: boolean;
   signedIn: boolean;
   isSent: boolean;
@@ -646,7 +643,7 @@ function SubPage(p: SubProps) {
     case 'attempts':
       return <AttemptsPage climbId={p.id} gym={p.gym} canLog={p.canLog} isSent={p.isSent} flashed={p.flashed} tries={p.tries} sentAt={p.sentAt} />;
     case 'take':
-      return <TakePage climbId={p.id} page={p.page} offline={p.offline} signedIn={p.signedIn} canLog={p.canLog} sentHere={p.isSent} grade={p.facts ? gradeText(p.facts.grade, p.facts.gradeNumeric) : 'it'} accent={p.accent ?? KIT_ACCENT} />;
+      return <TakePage climbId={p.id} page={p.page} offline={p.offline} signedIn={p.signedIn} canLog={p.canLog} sentHere={p.isSent} grade={p.facts ? gradeText(p.facts.grade, p.facts.gradeNumeric) : 'it'} accent={KIT_ACCENT} />;
     case 'comments':
       return <CommentsPage climbId={p.id} live={p.page?.live ?? true} onPerson={person} onStep={(comment, step) => p.push({ kind: 'comment', comment, step })} />;
     case 'comment':

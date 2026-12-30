@@ -140,7 +140,7 @@ function TakeForm({ climbId, rating, crowd, grade, accent }: { climbId: string; 
 }
 
 /**
- * Five stars on one glass track, filled to your rating in the zone's colour (R9's rating star). A tap on your own
+ * Five stars on one glass track, filled to your rating in the app's pink (R9's rating star). A tap on your own
  * rating clears it, as the old climb page's stars do. A star that fills springs in (motion on our own icon).
  */
 function StarTrack({ stars, accent, onPick }: { stars: number | null; accent: string; onPick: (n: number) => void }) {

@@ -2,7 +2,6 @@
 // (lab/halftone-map/R7.tsx): the round initial of its You sheet, the grade chip of its climb sheet header (the climb's
 // hold colour from map/holdLook, the marks' palette), its three-column stat strip, and climb rows on the kit's SheetRow
 // in its SheetRows. Controls, rows and surfaces are the kit's (design/sheetKit.tsx); nothing here draws its own glass.
-import { accentFor } from '@vekt/shared';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { HOUSE_CURVE } from '../../design/curves';
@@ -14,8 +13,8 @@ import { holdLook, type Family } from '../../map/holdLook';
 import { holdHex } from './feedItems';
 import { fieldKeepsEscape } from '../../design/escape';
 
-/** The map's own accent (the mock-up's turquoise): a sheet that is not about one wall uses it. */
-export const ACCENT = accentFor('turquoise', 'medium');
+/** The app's pink (owner 2026-12-30; the mock-up's turquoise until then), on the grabber and on what you picked or gave. */
+export const ACCENT = 'var(--indigo)';
 
 const FAMILY_NAME: Record<Family, string> = {
   red: 'Red',

@@ -1,17 +1,16 @@
 // Small pieces the You and profile sheets share, in the halftone-map mock-up's sheet look (lab/halftone-map/R7.tsx,
 // round 9 at glass strength g=2) on the sheet kit (design/sheetKit.tsx). The kit's SheetRow is always a button with a
 // string title, so read-only rows are drawn here in the same 50 / 60 px rows.
-import { accentFor } from '@vekt/shared';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { GlassTile, SheetHeadButton } from '../design/sheetKit';
 import { TryAgain } from '../design/TryAgain';
 import { onboardingHref } from '../screens/Onboarding';
 
-/** The gym-level turquoise (owner 2026-12-14): the one accent on You. */
-export const ACCENT = accentFor('turquoise', 'medium');
+/** The app's pink (owner 2026-12-30: "pink for all of it"; turquoise until then): the one accent on You. */
+export const ACCENT = 'var(--indigo)';
 /** The darker of the pair: a grade sent after tries, beside a flash in ACCENT. */
-export const ACCENT_DEEP = accentFor('turquoise', 'top');
+export const ACCENT_DEEP = '#B73975'; // the pink at 72 %, the step the turquoise pair had
 
 export const MUTED = '#9A99A2';
 

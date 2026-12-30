@@ -20,7 +20,7 @@
 //                    includes another sheet: stack sheets as siblings). A 400 px left panel on a wide screen.
 //                    Render it inside <AnimatePresence> so it slides out.
 //                    Gives its children useSheet() = { inSheet: true, close: onClose } (design/sheetContext.ts).
-//                    `accent` tints the grabber (a wall's colour). DOM: data-sheet={name}, data-detent, data-sheet-handle,
+//                    `accent` tints the grabber (the app's pink). DOM: data-sheet={name}, data-detent, data-sheet-handle,
 //                    data-sheet-body (the scroller).
 //   SheetHeadButton  { name, icon: RemixName, label, onTap?(el), onHold?(el), forced?: 'down' }
 //                    A 44 px round glass button for a sheet's header (close, more). `forced` keeps it lit while its menu is open.

@@ -2,19 +2,15 @@
 
 Things research cannot settle. Answer with a number and a letter ("1B"). Pictures: `.audit-logs/sketch/round4/boards/` (local), sent in the chat 2026-12-29.
 
-## Open (round 4, 2026-12-29)
+## Open
 
-| # | Choice | A | B | C | My pick | Source |
-|---|---|---|---|---|---|---|
-| 1 | The crew page, no gloss | One flat bar in everybody's colors | One ring of blocks, a dot per person | | A | Apple's iPhone Storage (A), Apple Health's Sleep Score (B) |
-| 2 | One main color | Pink is what you press, white is what is done | Pink for both | Seafoam for both | A | Oura and Linear (A), Strava and Peloton (B), the owner's own thought (C) |
-| 3 | The words for most days on a wall | Most days here | Top fan | Superfan | A | Ski resorts' "most days skied", Facebook's badge, Wiktionary |
+Nothing waiting. Round 4 was answered 2026-12-30 (below).
 
 ## Answered by the owner, 2026-12-29
 
 - Lost-wall card: the wall, not the taker's initial, but with more to it (answered below).
 - Streak page: month first. "Number first looks AI generated."
-- Most days on a wall: a title, but not "Local", too close to Strava's Local Legend (now choice 3).
+- Most days on a wall: a title, but not "Local", too close to Strava's Local Legend (dropped 2026-12-30).
 - Walls held: keep "Yours now" and the walls held before. The plain wall shape needed more (answered below).
 - Crew faces: each climber's map color, "as long as it doesn't look weird". Avatars can come later.
 - Crew list: only those who climbed.
@@ -34,8 +30,14 @@ Third answers, the same day:
 - The climb that wins the wall: the flag, "a lot more than the label". Built.
 - The calendar: rings in the hold colors sent, "a decent placeholder".
 - No gloss or shine on bars. Not a copy of Duolingo: "we have that kind of more minimalist Apple glass feel" (in DESIGN.md).
-- The soft teal fights the pink, unless it becomes the main color (now choice 2).
+- The soft teal fights the pink, unless it becomes the main color (answered 2026-12-30).
 - Not "Fixture" or "Resident" (double meanings). "Regular" is boring.
+
+Round 4, answered 2026-12-30:
+
+- Main color: pink for all of it, what you press and what is done (B, as Strava and Peloton do). Built.
+- Crew page: one flat bar in everybody's colors (A, Apple's iPhone Storage), "probably fine". Not built.
+- Most days on a wall: no title at all. Every word tried was turned down (Local, Mayor, Regular, Fixture, Resident, Most days here, Top fan, Superfan): "it just does not read well". Do not offer more words; bring it back only if the owner asks.
 
 ## Settled as mechanics, not taste
 

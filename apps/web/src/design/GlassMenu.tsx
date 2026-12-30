@@ -9,12 +9,10 @@
 // taps and no keys, so the next tap reaches what is under it. Rule 3: it dims and pushes back the map (design/depth.ts).
 import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useGym } from '../gym/GymContext';
 import { MENU_DEPTH, useDepthLayer } from './depth';
 import { haptics } from './haptics';
 import { usePaint, usePresenceSpring, type Spring } from './interruptible';
 import { RemixIcon, type RemixName } from './remixIcons';
-import { menuAccent } from './wallAccent';
 import './glass.css';
 
 export type GlassMenuItem = { id: string; label: string; on?: boolean; detail?: ReactNode; icon?: RemixName; /** Deletes something: red words, as a sheet's delete row. */ danger?: boolean };
@@ -104,9 +102,6 @@ export function GlassMenu({
   useDepthLayer(progress, (p) => MENU_DEPTH * Math.min(1, Math.max(0, p)));
   const live = useRef(present);
   live.current = present;
-  const { slug } = useGym();
-  // On the setter side (/setter/...) the tick keeps the setter's indigo (setter.css).
-  const accent = menuAccent(slug, /^\/setter(\/|$)/.test(window.location.pathname));
   const root = useRef<HTMLDivElement>(null);
   const rows = groups.reduce((n, g) => n + g.length, 0);
   const to = menuPlace(from, rows, groups.length, align, window.innerWidth, window.innerHeight, width);
@@ -162,7 +157,7 @@ export function GlassMenu({
         {...dataAttr}
         data-closing={present ? undefined : ''}
         className="vekt-glass-menu fixed z-50 overflow-hidden rounded-[20px] font-normal will-change-transform"
-        style={{ '--menu-accent': accent, ...place, pointerEvents: present ? 'auto' : 'none' } as CSSProperties}
+        style={{ ...place, pointerEvents: present ? 'auto' : 'none' } as CSSProperties}
       >
         <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width, paddingBlock: PAD, ...(to.height < menuHeight(rows, groups.length) && { maxHeight: '100%', overflowY: 'auto' }) }}>
           {groups.map((g, gi) => {
@@ -208,11 +203,11 @@ function Row({ it, kind, gutter, onPick }: { it: GlassMenuItem; kind: 'radio' | 
         onPick(it.id);
       }}
     >
-      {gutter && <span className="grid w-[18px] shrink-0 place-items-center">{it.on && <RemixIcon name="check" className="size-[17px] text-[var(--menu-accent)]" />}</span>}
+      {gutter && <span className="grid w-[18px] shrink-0 place-items-center">{it.on && <RemixIcon name="check" className="size-[17px] text-[var(--ink-yours-text)]" />}</span>}
       <span className={`min-w-0 flex-1 truncate ${it.danger ? 'text-ink-vermilion-text' : it.on ? 'font-semibold text-fg' : 'text-fg/90'}`}>{it.label}</span>
       {it.detail !== undefined && <span className="shrink-0 text-[14px] text-fg-muted tabular-nums">{it.detail}</span>}
       {it.icon && (
-        <span aria-hidden="true" className={`shrink-0 ${it.on ? 'text-[var(--menu-accent)]' : 'text-[var(--gk-icon)]'}`}>
+        <span aria-hidden="true" className={`shrink-0 ${it.on ? 'text-[var(--ink-yours-text)]' : 'text-[var(--gk-icon)]'}`}>
           <RemixIcon name={it.icon} className="size-[19px]" />
         </span>
       )}

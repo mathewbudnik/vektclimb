@@ -165,7 +165,7 @@ test('switch on: the You sheet has the header, the level once, three numbers, 8 
   await expect(page.locator('[data-you-bar]')).toHaveCount(8);
   await expect(page.locator('[data-you-bar][data-current]')).toHaveCount(1);
   await expect(page.locator('[data-you-bar]').last()).toHaveAttribute('data-current', 'true');
-  await expect(page.locator('[data-you-bar]').last()).toHaveCSS('background-color', 'rgb(121, 193, 180)'); // accentFor('turquoise','medium')
+  await expect(page.locator('[data-you-bar]').last()).toHaveCSS('background-color', 'rgb(255, 79, 163)'); // --indigo, the app's pink
   await expect(dna(page)).toBeVisible();
   await expect(page.locator('[data-dna-style]')).toHaveText('Undertow');
   const rows = await page.locator('[data-you-view] [data-row^="you-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-row')));

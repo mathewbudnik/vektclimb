@@ -24,7 +24,7 @@ export type PetalMenuState = {
   /** The climb's wall, as the map names it. */
   wallName?: string;
   /**
-   * Map-first only (2026-12-14): the zone's colour. Set, the petals are the glass kit's (design/glass.css) and the
+   * Map-first only (2026-12-14): the app's pink (the zone's colour until 2026-12-30). Set, the petals are the glass kit's (design/glass.css) and the
    * petal under the finger and the ring round the grade take this colour; unset, the flick-log prototype's grey glass.
    */
   accent?: string | null;
@@ -38,7 +38,7 @@ export type PetalMenuState = {
   from?: number;
 };
 
-/** Text on a petal filled with the zone's colour (climbsheet/zoneTint.ts ON_ACCENT). */
+/** Text on a petal filled with the accent (climbsheet/zoneTint.ts ON_ACCENT). */
 const ON_ACCENT = '#101113';
 
 const NAMES = { flash: 'Flash', send: 'Send', try: 'Try' } as const;
@@ -171,7 +171,7 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                         WebkitClipPath: `path("${petal.path}")`,
                         ...(accent
                           ? {
-                              // The glass kit's control: its tint and sheen, its blur; the picked petal in the zone's colour.
+                              // The glass kit's control: its tint and sheen, its blur; the picked petal in the accent.
                               background: picked && !menu.clear ? `var(--gk-sheen), linear-gradient(${accent}, ${accent})` : `var(--gk-sheen), linear-gradient(${menu.clear ? '#26262b, #26262b' : 'var(--gk-fill), var(--gk-fill)'})`,
                               ...(menu.clear ? {} : { backdropFilter: 'var(--gk-blur)', WebkitBackdropFilter: 'var(--gk-blur)' }),
                             }
