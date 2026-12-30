@@ -1,5 +1,5 @@
 import { tryOf } from '@vekt/engine';
-import { gymInfo, plasticName, structureOf, type GymSlug, type InkId, type GymClimb, type LayerStateDTO } from '@vekt/shared';
+import { gymInfo, plasticName, structureOf, type GymSlug, type InkId, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -34,7 +34,7 @@ import { SheetHost, useClimbTap, type ZoneAsk } from '../mapfirst/SheetHost';
 import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
 import { CLIMBS_K, GRADES_AT, zoomFor, zoomToFit } from '../map/rowLayout';
-import { seenAt, turnToSee } from '../map/turnToSee';
+import { turnToSee } from '../map/turnToSee';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam, zoneFromSearch } from '../map/wallParam';
@@ -596,7 +596,7 @@ export function MapScreen() {
   );
   /** A count or a name was tapped: glide to that wall (at least as near as its grades need) or that whole structure. */
   const zoomTo = useCallback(
-    (kind: 'wall' | 'structure', key: string, lost?: { lit: ReadonlySet<string> }) => {
+    (kind: 'wall' | 'structure', key: string, lost?: { ways: readonly { id: string }[] }) => {
       const o = lastOverlay.current;
       if (!o || !payload) return;
       const walls = payload.walls.filter((w) => (kind === 'wall' ? w.id === key : structureOf(slug, plasticName(w.name)).name === key));
@@ -604,10 +604,9 @@ export function MapScreen() {
       let atLeast = 0;
       let turn: { angle: number } | undefined;
       if (kind === 'wall') {
-        const by = climbsByWall(payload.climbs);
-        const all = (c: GymClimb) => !shown || shown.has(c.id);
-        // A lost wall turns to show the climbs that win it back, the ones its panel names.
-        const { angle, runs } = lost?.lit.size ? seenAt(payload.walls, by, key, turnToSee(payload.walls, by, key, o.angle, (c) => lost.lit.has(c.id)).angle, all) : turnToSee(payload.walls, by, key, o.angle, all);
+        // A lost wall turns to show every climb its panel names (three at most) for winning it back.
+        const named = new Set(lost?.ways.slice(0, 3).map((w) => w.id));
+        const { angle, runs } = turnToSee(payload.walls, climbsByWall(payload.climbs), key, o.angle, (c) => !shown || shown.has(c.id), named.size > 0 ? named : undefined);
         if (angle !== o.angle) turn = { angle };
         atLeast = Math.max(GRADES_AT, zoomFor(runs, angle) ?? GRADES_AT);
         // A long wall opens whole, its first and last climbs on the screen, with smaller marks if it must.
@@ -762,8 +761,8 @@ export function MapScreen() {
     if (intro !== 'done') return;
     let frame = 0;
     let tries = 0;
-    // Whether I lost this wall decides how it is framed: worth a short wait.
-    const asking = game !== null && asked?.wall === glideWall.wall && lostIt === undefined;
+    // Whether I lost this wall, and which climbs win it back, decide how it is framed: worth a short wait.
+    const asking = game !== null && asked?.wall === glideWall.wall && (lostIt === undefined || (lostIt && (lostWall === null || !sent.data)));
     const go = () => {
       if (asking && tries < 40) {
         tries++;
@@ -777,7 +776,7 @@ export function MapScreen() {
     go();
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the climbs that win it are read as they are when it glides
-  }, [glideWall, slug, intro, zoomTo, asked?.wall, lostIt, game === null]);
+  }, [glideWall, slug, intro, zoomTo, asked?.wall, lostIt, game === null, lostWall === null, !sent.data]);
 
   const firstDay = useMemo(() => {
     const t = territory;

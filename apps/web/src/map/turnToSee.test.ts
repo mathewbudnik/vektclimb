@@ -34,6 +34,32 @@ describe('turnToSee', () => {
       }
   }, 20_000);
 
+  it('named climbs all come into sight where a quarter turn can show them, placed as the whole row is', () => {
+    let turned = 0;
+    for (const w of payload.walls)
+      for (const c of byWall.get(w.id) ?? []) {
+        const sees = (must?: ReadonlySet<string>) => turnToSee(payload.walls, byWall, w.id, PHONE, undefined, must);
+        const slot = (t: ReturnType<typeof sees>) => t.runs.flatMap((r) => r.slots).find((s) => s.id === c.id);
+        const plain = sees();
+        if (!slot(plain) || slot(plain)!.seen) continue;
+        const t = sees(new Set([c.id]));
+        expect(t.runs.flatMap((r) => r.slots).length, w.name).toBe(plain.runs.flatMap((r) => r.slots).length);
+        if (t.seen === 0) continue;
+        expect(slot(t)!.seen, `${w.name} ${c.grade}`).toBe(true);
+        turned++;
+      }
+    expect(turned).toBeGreaterThan(0);
+  }, 30_000);
+
+  it('Wave Wall 5 turns past the edge that hides its last V5 at the zoom a phone opens it at', () => {
+    const wall = payload.walls.find((w) => pieceName('sst', w.name) === 'Wave Wall 5')!;
+    const v5 = new Set(byWall.get(wall.id)!.filter((c) => c.grade === 'V5').map((c) => c.id));
+    const t = turnToSee(payload.walls, byWall, wall.id, PHONE, undefined, v5);
+    expect(t.seen).toBe(2);
+    // One step (7.5 degrees) shows it only from closer in.
+    expect(Math.abs(t.angle - PHONE)).toBeGreaterThan(Math.PI / 24 + 0.01);
+  });
+
   it('a wall with nothing to show (all filtered out) does not turn the map', () => {
     expect(open('Comp Wall 15', PHONE, () => false).angle).toBe(PHONE);
   });
