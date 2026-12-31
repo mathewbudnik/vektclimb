@@ -4,16 +4,20 @@ Things research cannot settle. Answer with a number and a letter ("1B"). Picture
 
 ## Open
 
-The revamp's twelfth version, sent 2026-12-31. Pictures: `.audit-logs/revamp/boards12/` (local). Mock-ups only, nothing built.
+Mock-ups only so far, nothing built. Pictures: `.audit-logs/revamp/boards12/` (local).
 
-1. Reaching all 18 styles over the map. 1: one row, swiped sideways. 2: three quick steps of six. Recommended: 1.
-2. The opened skill, in place of the growth chart. 1: grades reached, with the climbs that earned them. 2: a rod for each send. Recommended: 1.
-3. Two climbers with the same ink. 1: a pale line around your own walls. 2: a second color on the rival's wall top. 3: faces on the mats. Recommended: 1. It does not tell two rivals apart without a tap.
-4. Glass. 1: clear. 2: tinted, keeps the wall's color. 3: dark. Recommended: 2. Clear loses the words on bright walls.
-5. The opened strand: six skills at a time (recommended), or all of it.
-6. The first loading screen: the real walls in gray, then the colors fade in, in place of the flat outlines. Recommended: build it. No answer yet.
-7. Opening a crew invite: no sender, or who invited you. Recommended: the sender's name.
-8. May a wall that pays a weekly bonus win the flag over an easier wall? In the mock-up it wins only when both are equally easy.
+1. The opened strand: six skills at a time (recommended), or all of it.
+2. The first loading screen: the real walls in gray, then the colors fade in, in place of the flat outlines. Recommended: build it. No answer yet.
+3. Opening a crew invite: no sender, or who invited you. Recommended: the sender's name.
+4. May a wall that pays a weekly bonus win the flag over an easier wall? In the mock-up it wins only when both are equally easy.
+
+## Answered by the owner, 2026-12-31, on the twelfth version
+
+- Styles after a send: one row over the map, swiped sideways. The first 5 climbers who answer are asked, +15 XP each.
+- An opened skill shows the grades reached and the climbs that earned them. No chart.
+- Two climbers with the same ink: a pale line around your own walls. The other two options "add too much clutter".
+- Glass: tinted, everywhere it floats over the map. Clear is "hard to read on some".
+- The new small strand: "looks quite solid".
 
 ## Answered by the owner, 2026-12-31, on the ninth to eleventh versions
 
