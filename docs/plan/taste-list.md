@@ -4,14 +4,28 @@ Things research cannot settle. Answer with a number and a letter ("1B"). Picture
 
 ## Open
 
-The revamp's ninth version, sent 2026-12-31. Pictures: `.audit-logs/revamp/boards9/` (local). Mock-ups only, nothing built.
+The revamp's twelfth version, sent 2026-12-31. Pictures: `.audit-logs/revamp/boards12/` (local). Mock-ups only, nothing built.
 
-1. The map's ground. 1: the holder's color out to the outside line. 2: the same with a colored edge. Recommended: 1.
-2. The grades in Top skills. 1: a big number. 2: three rods for the sends toward the next grade. 3: a line to the strand. Recommended: 2.
-3. The small strand turning after a send. 1: at the foot of the map. 2: in the climb's sheet. Recommended: 1. It needs style tags on climbs, and the new climb sheet has no way to add them: a short style step has to be mocked up first.
-4. The first loading screen: the real walls in gray, then the colors fade in, in place of the flat outlines. Recommended: build it. Asked twice, no answer yet.
-5. Opening a crew invite: no sender, or who invited you. Recommended: the sender's name.
-6. May a wall that pays a weekly bonus win the flag over an easier wall? In the mock-up it wins only when both are equally easy.
+1. Reaching all 18 styles over the map. 1: one row, swiped sideways. 2: three quick steps of six. Recommended: 1.
+2. The opened skill, in place of the growth chart. 1: grades reached, with the climbs that earned them. 2: a rod for each send. Recommended: 1.
+3. Two climbers with the same ink. 1: a pale line around your own walls. 2: a second color on the rival's wall top. 3: faces on the mats. Recommended: 1. It does not tell two rivals apart without a tap.
+4. Glass. 1: clear. 2: tinted, keeps the wall's color. 3: dark. Recommended: 2. Clear loses the words on bright walls.
+5. The opened strand: six skills at a time (recommended), or all of it.
+6. The first loading screen: the real walls in gray, then the colors fade in, in place of the flat outlines. Recommended: build it. No answer yet.
+7. Opening a crew invite: no sender, or who invited you. Recommended: the sender's name.
+8. May a wall that pays a weekly bonus win the flag over an easier wall? In the mock-up it wins only when both are equally easy.
+
+## Answered by the owner, 2026-12-31, on the ninth to eleventh versions
+
+- The map: the holder's color out to the outside line.
+- After a send: at the foot of the map, with the strand and the bars growing.
+- Top skills: a line to the strand, after Cyberpunk 2077.
+- No texture on the popup's wall. No tick marks for a level: a smooth bar for each skill.
+- The climber's own ink colors the whole app. This replaces "Main color: pink" below; DESIGN.md changes when it is built.
+- Both strands keep the slant of the big one. The small one should look more like the big one.
+- Styles are picked in something small over the map, not a big sheet of all 18. Up to three a climb.
+- Only the first 3 to 5 climbers are asked and get bonus points. Then the styles are fixed, and later sends add them by themselves for normal points.
+- The growth chart in an opened skill "looks kind of off".
 
 ## Answered by the owner, 2026-12-31, on the eighth version
 
