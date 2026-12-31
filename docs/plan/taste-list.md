@@ -4,11 +4,22 @@ Things research cannot settle. Answer with a number and a letter ("1B"). Picture
 
 ## Open
 
-The revamp's seventh version, sent 2026-12-31. Pictures: `.audit-logs/revamp/boards7/` (local). Mock-ups only, nothing built.
+The revamp's eighth version, sent 2026-12-31. Pictures: `.audit-logs/revamp/boards8/` (local). Mock-ups only, nothing built.
 
-1. The popup's own background. A: wall panels (Walltopia walls, our map's shading). B: floor mat lines (our map, Ortovox topo). C: rough and smooth (Rockcity dual texture volumes). Recommended: A.
-2. The DNA strand. 1: pink and light, same paint as the walls. 2: white with pink rungs. 3: gray with pink rungs. Recommended: 1.
-3. Opening a crew invite: no sender, or who invited you. Recommended: the sender's name.
+1. The popup's line art. 1: part of the gym's floor plan. 2: mat lines carried across the card. 3: your best wall standing on its mat lines. Recommended: 3.
+2. The DNA strand, modeled on the owner's reference (Tridimensi, "DNA 3D Animation", Dribbble). 1: light rods running into pink. 2: gray rods with the top three skills in pink. 3: all pink. Recommended: 1.
+3. The map. Leave it, or add 1: a flag on the wall to take. 2: a second mat line. 3: the holder's color on the mats. Recommended: leave it.
+4. The first loading screen: the real walls in gray, then the colors fade in, in place of the flat outlines. Recommended: build it.
+5. Opening a crew invite: no sender, or who invited you. Recommended: the sender's name.
+
+## Answered by the owner, 2026-12-31 (the revamp)
+
+- The 3D pop-forward and the wall view: liked, keep.
+- The popup: B, floor mat lines ("the most character"), with much more line art. Light at the top left to dark at the bottom right, and no lines behind words.
+- The upright bar between "Territory claimed" and "Sends" is gone. The flat bar from C goes under the wall count.
+- None of the three strands. A little asymmetrical but balanced, to be spun by finger, built after the owner's own reference with our accent colors.
+- Tiles must not be cut off in a hard line under the header when scrolling.
+- The outlines-only loading screen "looks really unfinished".
 
 ## Answered by the owner, 2026-12-30 (the revamp)
 
