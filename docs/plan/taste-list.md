@@ -4,12 +4,20 @@ Things research cannot settle. Answer with a number and a letter ("1B"). Picture
 
 ## Open
 
-Round 6, the revamp's second version, sent 2026-12-30. Pictures: `.audit-logs/revamp/boards2/` (local). Mock-ups only, nothing built.
+The revamp's seventh version, sent 2026-12-31. Pictures: `.audit-logs/revamp/boards7/` (local). Mock-ups only, nothing built.
 
-1. Climber DNA, your best wall. A: the wall alone (Route Poster Maker). B: the wall in its place on the map, the rest dark (our own map, Kyro). Recommended: B.
-2. Opening a crew invite: no sender, or who invited you. Not answered in round 5. Recommended: the sender's name.
+1. The popup's own background. A: wall panels (Walltopia walls, our map's shading). B: floor mat lines (our map, Ortovox topo). C: rough and smooth (Rockcity dual texture volumes). Recommended: A.
+2. The DNA strand. 1: pink and light, same paint as the walls. 2: white with pink rungs. 3: gray with pink rungs. Recommended: 1.
+3. Opening a crew invite: no sender, or who invited you. Recommended: the sender's name.
 
-Everything else has one version, to accept or change.
+## Answered by the owner, 2026-12-30 (the revamp)
+
+- One shape language per chart. No sign, and no climbs, dots or holds on walls.
+- Less clutter and color, and no swinging between styles: find a model and stay with it.
+- The model is Kyro, for calm, spacing and level of detail ("This is better"). Not for its skin: the grid and gradient looked "too similar".
+- Liked: the week, month, year popup; filters on the walls page; the little flags with "10 points behind"; the sizes.
+- Gone: the pink line on the calendar, and the numbers inside the December goal bar.
+- Asked for: a small DNA strand in the Climber DNA tile, a remodeled strand, and tiles and walls that pop forward in 3D with more about the wall.
 
 ## Answered by the owner, 2026-12-29
 
