@@ -4,13 +4,23 @@ Things research cannot settle. Answer with a number and a letter ("1B"). Picture
 
 ## Open
 
-The revamp's eighth version, sent 2026-12-31. Pictures: `.audit-logs/revamp/boards8/` (local). Mock-ups only, nothing built.
+The revamp's ninth version, sent 2026-12-31. Pictures: `.audit-logs/revamp/boards9/` (local). Mock-ups only, nothing built.
 
-1. The popup's line art. 1: part of the gym's floor plan. 2: mat lines carried across the card. 3: your best wall standing on its mat lines. Recommended: 3.
-2. The DNA strand, modeled on the owner's reference (Tridimensi, "DNA 3D Animation", Dribbble). 1: light rods running into pink. 2: gray rods with the top three skills in pink. 3: all pink. Recommended: 1.
-3. The map. Leave it, or add 1: a flag on the wall to take. 2: a second mat line. 3: the holder's color on the mats. Recommended: leave it.
-4. The first loading screen: the real walls in gray, then the colors fade in, in place of the flat outlines. Recommended: build it.
+1. The map's ground. 1: the holder's color out to the outside line. 2: the same with a colored edge. Recommended: 1.
+2. The grades in Top skills. 1: a big number. 2: three rods for the sends toward the next grade. 3: a line to the strand. Recommended: 2.
+3. The small strand turning after a send. 1: at the foot of the map. 2: in the climb's sheet. Recommended: 1. It needs style tags on climbs, and the new climb sheet has no way to add them: a short style step has to be mocked up first.
+4. The first loading screen: the real walls in gray, then the colors fade in, in place of the flat outlines. Recommended: build it. Asked twice, no answer yet.
 5. Opening a crew invite: no sender, or who invited you. Recommended: the sender's name.
+6. May a wall that pays a weekly bonus win the flag over an easier wall? In the mock-up it wins only when both are equally easy.
+
+## Answered by the owner, 2026-12-31, on the eighth version
+
+- The strand: light rods running into pink ("looks sick").
+- The popup: your best wall standing on its mat lines, and it has to hold for every wall's shape and size.
+- The soft fade under the header: "much cleaner".
+- The map: the holder's color on the mats, but all the way to the outside line, with the zone borders carried on to it.
+- The map: one flag only, on the wall that is easiest to take.
+- Asked for: the small strand turns when your DNA grows, and V grades that look less standard.
 
 ## Answered by the owner, 2026-12-31 (the revamp)
 
