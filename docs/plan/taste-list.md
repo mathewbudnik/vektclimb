@@ -122,3 +122,11 @@ Round 14, answered 2027-01-01:
 - Score on a fought-over wall: points on top, one slim bar, whoever is behind in gray.
 - Styles after a send: the pill you tap carries its own bar.
 - Taking a wall: your color spreads out from the climb you sent ("looks the best"). Its motion still gets better: "similar to paperio but a better motion effect".
+
+Round 15, answered 2027-01-01: "Build it", for the whole joined mock-up, in the test version on this computer. With it:
+
+- Loading: the real walls in gray, then the colors fade in.
+- The opened DNA strand shows six skills at a time.
+- A crew invite says who sent it.
+- The flag goes to the easiest wall; a weekly bonus only breaks a tie.
+- No signal: the last map with its time, no names or scores.
