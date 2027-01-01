@@ -115,3 +115,10 @@ Round 5, answered 2026-12-30:
 - The name at the top of your page: quiet, not a title.
 - Crew, January goal and Streak: better. The bottom of Streak becomes a heat map.
 - Every graphic needs a real source and one shared drawing ("consistent assets").
+
+Round 14, answered 2027-01-01:
+
+- Whose wall it is: no outline. On your phone only you wear your color, and the floor in front of your walls lights up.
+- Score on a fought-over wall: points on top, one slim bar, whoever is behind in gray.
+- Styles after a send: the pill you tap carries its own bar.
+- Taking a wall: still open. "Similar to paperio but a better motion effect."
