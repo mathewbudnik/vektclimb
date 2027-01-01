@@ -121,4 +121,4 @@ Round 14, answered 2027-01-01:
 - Whose wall it is: no outline. On your phone only you wear your color, and the floor in front of your walls lights up.
 - Score on a fought-over wall: points on top, one slim bar, whoever is behind in gray.
 - Styles after a send: the pill you tap carries its own bar.
-- Taking a wall: still open. "Similar to paperio but a better motion effect."
+- Taking a wall: your color spreads out from the climb you sent ("looks the best"). Its motion still gets better: "similar to paperio but a better motion effect".
